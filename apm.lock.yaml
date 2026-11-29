@@ -1,0 +1,230 @@
+lockfile_version: '4'
+apm_version: 0.38.0
+manifest_targets:
+- claude
+dependencies:
+- repo_url: hyuunyackman/agent-dev-kit
+  materialization_repo_url: HyuuNyackman/agent-dev-kit
+  name: branch-protection
+  host: github.com
+  resolved_commit: 99ad25f19b64fd638726428de4020b797fcf4fde
+  resolved_ref: v1.5.0
+  version: unknown
+  virtual_path: skills/branch-protection
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/branch-protection
+  - .claude/skills/branch-protection/SKILL.md
+  - .claude/skills/branch-protection/scripts/apply.mjs
+  - .claude/skills/branch-protection/scripts/apply.sh
+  deployed_file_hashes:
+    .claude/skills/branch-protection/SKILL.md: sha256:ad49254b4095f5dd60a4eff517865f5e5d62e9b258b56bcb7553b292009df3b1
+    .claude/skills/branch-protection/scripts/apply.mjs: sha256:8f81be7e83236b619172bf9b7fea88f00fae8c77716d3c8056bdddb140233d88
+    .claude/skills/branch-protection/scripts/apply.sh: sha256:8e25d4f0cef5d18db61726b99e174d99bdfc60631d2d89a77301fd53c6eb34dd
+  content_hash: sha256:1f1f11540fe90846a38c4ed391228160be66ef70637f388b474d6bd0fc1e455c
+- repo_url: hyuunyackman/agent-dev-kit
+  materialization_repo_url: HyuuNyackman/agent-dev-kit
+  name: commit-rules
+  host: github.com
+  resolved_commit: 99ad25f19b64fd638726428de4020b797fcf4fde
+  resolved_ref: v1.5.0
+  version: unknown
+  virtual_path: skills/commit-rules
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/commit-rules
+  - .claude/skills/commit-rules/SKILL.md
+  deployed_file_hashes:
+    .claude/skills/commit-rules/SKILL.md: sha256:42fed57dc268d688f764387f70bc871046835995cb7c3d512529d4163a01b97f
+  content_hash: sha256:eebb37f25e8320623a1486390cfebb83fdf008b4abbc617fa787a07c6f520aca
+- repo_url: hyuunyackman/agent-dev-kit
+  materialization_repo_url: HyuuNyackman/agent-dev-kit
+  name: manager
+  host: github.com
+  resolved_commit: 99ad25f19b64fd638726428de4020b797fcf4fde
+  resolved_ref: v1.5.0
+  version: unknown
+  virtual_path: skills/manager
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/manager
+  - .claude/skills/manager/SKILL.md
+  - .claude/skills/manager/templates/designer.md
+  - .claude/skills/manager/templates/developer.md
+  - .claude/skills/manager/templates/project.md
+  - .claude/skills/manager/templates/researcher.md
+  - .claude/skills/manager/templates/reviewer.md
+  - .claude/skills/manager/templates/tester.md
+  deployed_file_hashes:
+    .claude/skills/manager/SKILL.md: sha256:5dc11a769226708b376cae46eb0e0be695e8bd11571dce0788bb65fba231fab3
+    .claude/skills/manager/templates/designer.md: sha256:be531b7fc3e5b808aa2d19cd971cf17845935addfc80382037589103c74ad174
+    .claude/skills/manager/templates/developer.md: sha256:23e874492e7a36be6749971172a6453938736c5fdc75a77cd8b173a22be7842a
+    .claude/skills/manager/templates/project.md: sha256:7e9268bd59f6c975786be83a283f82887e813b3bdaef4dc8fda116937fc296b1
+    .claude/skills/manager/templates/researcher.md: sha256:3e2aaf8e2ec313f26bdaa60c739c6f78f64aea42cb1d4d4bdce7b162b63184fb
+    .claude/skills/manager/templates/reviewer.md: sha256:64e881608e2997500ce38ad4082863ac832aea237758018ce2da5461a727dd5d
+    .claude/skills/manager/templates/tester.md: sha256:94021c3c72cab99f12cad633a648af9d94395fcf38613c0694ceab6885001ebe
+  content_hash: sha256:3dc79f9887b33fba6f2d315c6c4c39f077d0d2725aea82ac3d5a3f34eb840ccd
+- repo_url: hyuunyackman/agent-dev-kit
+  materialization_repo_url: HyuuNyackman/agent-dev-kit
+  name: pr-rules
+  host: github.com
+  resolved_commit: 99ad25f19b64fd638726428de4020b797fcf4fde
+  resolved_ref: v1.5.0
+  version: unknown
+  virtual_path: skills/pr-rules
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/pr-rules
+  - .claude/skills/pr-rules/SKILL.md
+  deployed_file_hashes:
+    .claude/skills/pr-rules/SKILL.md: sha256:7b907e548710d463003ed35a5b8bcb4014206bf2967ffda22fcc8a8d7096e34f
+  content_hash: sha256:4dd0ed156a7fd56102f4edc937f134fa95805fde2b342f1d0246088855f8e6a8
+deployments:
+- kind: project-relative
+  target: claude
+  value: .claude/skills/branch-protection
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/branch-protection
+  active_owner: hyuunyackman/agent-dev-kit/skills/branch-protection
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/branch-protection/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/branch-protection
+  active_owner: hyuunyackman/agent-dev-kit/skills/branch-protection
+  content_hash: sha256:ad49254b4095f5dd60a4eff517865f5e5d62e9b258b56bcb7553b292009df3b1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/branch-protection/scripts/apply.mjs
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/branch-protection
+  active_owner: hyuunyackman/agent-dev-kit/skills/branch-protection
+  content_hash: sha256:8f81be7e83236b619172bf9b7fea88f00fae8c77716d3c8056bdddb140233d88
+- kind: project-relative
+  target: claude
+  value: .claude/skills/branch-protection/scripts/apply.sh
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/branch-protection
+  active_owner: hyuunyackman/agent-dev-kit/skills/branch-protection
+  content_hash: sha256:8e25d4f0cef5d18db61726b99e174d99bdfc60631d2d89a77301fd53c6eb34dd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/commit-rules
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/commit-rules
+  active_owner: hyuunyackman/agent-dev-kit/skills/commit-rules
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/commit-rules/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/commit-rules
+  active_owner: hyuunyackman/agent-dev-kit/skills/commit-rules
+  content_hash: sha256:42fed57dc268d688f764387f70bc871046835995cb7c3d512529d4163a01b97f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: sha256:5dc11a769226708b376cae46eb0e0be695e8bd11571dce0788bb65fba231fab3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager/templates/designer.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: sha256:be531b7fc3e5b808aa2d19cd971cf17845935addfc80382037589103c74ad174
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager/templates/developer.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: sha256:23e874492e7a36be6749971172a6453938736c5fdc75a77cd8b173a22be7842a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager/templates/project.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: sha256:7e9268bd59f6c975786be83a283f82887e813b3bdaef4dc8fda116937fc296b1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager/templates/researcher.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: sha256:3e2aaf8e2ec313f26bdaa60c739c6f78f64aea42cb1d4d4bdce7b162b63184fb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager/templates/reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: sha256:64e881608e2997500ce38ad4082863ac832aea237758018ce2da5461a727dd5d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/manager/templates/tester.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/manager
+  active_owner: hyuunyackman/agent-dev-kit/skills/manager
+  content_hash: sha256:94021c3c72cab99f12cad633a648af9d94395fcf38613c0694ceab6885001ebe
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pr-rules
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/pr-rules
+  active_owner: hyuunyackman/agent-dev-kit/skills/pr-rules
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/pr-rules/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - hyuunyackman/agent-dev-kit/skills/pr-rules
+  active_owner: hyuunyackman/agent-dev-kit/skills/pr-rules
+  content_hash: sha256:7b907e548710d463003ed35a5b8bcb4014206bf2967ffda22fcc8a8d7096e34f

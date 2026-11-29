@@ -1,0 +1,19 @@
+name: videoforge
+version: 1.0.0
+description: APM project for videoforge
+author: HyuuNyackman
+# Which agent platforms to deploy to.
+# Resolution order: --target flag > this field > 'apm config set target'
+# > auto-detect from filesystem.
+# Accepted values: agent-skills, antigravity, claude, codex, copilot, cursor, gemini, grok-bot, grok-build, hermes, kiro, opencode, windsurf
+targets:
+  - claude
+dependencies:
+  apm:
+    - HyuuNyackman/agent-dev-kit/skills/manager#v1.5.0
+    - HyuuNyackman/agent-dev-kit/skills/commit-rules#v1.5.0
+    - HyuuNyackman/agent-dev-kit/skills/pr-rules#v1.5.0
+    - HyuuNyackman/agent-dev-kit/skills/branch-protection#v1.5.0
+  mcp: []
+includes: auto
+scripts: {}
