@@ -110,9 +110,9 @@ describe("main", () => {
     await mkdir(join(dir, "audio"));
     await writeFile(join(dir, "audio", "l1.wav"), "");
     const got: string[] = [];
-    const render = async (a: { outPath: string }) => void got.push(a.outPath);
-    expect(await main(["render", "--input", dir, "--out", "o.mp4"], { ...t.env, render })).toBe(0);
-    expect(got).toEqual(["o.mp4"]);
+    const render = async (a: { outDir: string }) => void got.push(a.outDir);
+    expect(await main(["render", "--input", dir, "--out", "out"], { ...t.env, render })).toBe(0);
+    expect(got).toEqual(["out"]);
     expect(await main(["render", "--input", dir], { ...t.env, render })).toBe(2);
     expect(await main(["render", "--input", join(dir, "x"), "--out", "o"], t.env)).toBe(1);
   });

@@ -54,15 +54,47 @@ describe("renderCommand", () => {
   it("検査した入力と出力のパスを描画に渡す", async () => {
     const d = await dir(true);
     const calls: string[] = [];
-    await renderCommand({ inputDir: d, outPath: "out.mp4", log: () => {} }, async (a) => {
-      calls.push(a.outPath, a.input.theme);
+    await renderCommand({ inputDir: d, outDir: "out", log: () => {} }, async (a) => {
+      calls.push(a.outDir, a.input.theme);
     });
-    expect(calls).toEqual(["out.mp4", "dark"]);
+    expect(calls).toEqual(["out", "dark"]);
   });
 
   it("仮の実装は未実装のエラーを投げる", async () => {
     await expect(
-      renderCommand({ inputDir: await dir(true), outPath: "o", log: () => {} }),
+      renderCommand({ inputDir: await dir(true), outDir: "o", log: () => {} }),
     ).rejects.toThrow("まだ実装");
+  });
+});
+
+describe("BGM の切り替え (設定)", () => {
+  const settings = { enabled: true, files: ["calm.mp3"] };
+
+  async function withBgm(file: boolean) {
+    const d = await dir(true);
+    if (file) {
+      await mkdir(join(d, "bgm"));
+      await writeFile(join(d, "bgm", "calm.mp3"), "");
+    }
+    return d;
+  }
+
+  it("設定を渡さなければ、BGM は無し", async () => {
+    expect((await loadRenderInput(await dir(true))).bgm).toBeUndefined();
+  });
+
+  it("設定が有効なら、その曲を重ねる", async () => {
+    const input = await loadRenderInput(await withBgm(true), settings);
+    expect(input.bgm?.file).toBe("calm.mp3");
+  });
+
+  it("設定が有効でファイルがなければエラー", async () => {
+    await expect(loadRenderInput(await withBgm(false), settings)).rejects.toThrow("bgm/calm.mp3");
+  });
+
+  it("設定が無効なら、入力に BGM があっても使わない", async () => {
+    const d = await dir(true, { ...input, bgm: { file: "calm.mp3", volume: 0.2 } });
+    const loaded = await loadRenderInput(d, { enabled: false, files: [] });
+    expect(loaded.bgm).toBeUndefined();
   });
 });

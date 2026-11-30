@@ -9,6 +9,7 @@ import { llmClientsFromEnv } from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
 import { createLlmTopicChooser, createSelectStages } from "../select/index.js";
 import { createRemotionRender, renderCommand, type RenderFn } from "../render/index.js";
+import { createRenderStage } from "./render-stage.js";
 import { createSynthStage } from "../timeline/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
@@ -26,7 +27,8 @@ export interface CliEnv {
 const USAGE = `使い方:
   vf generate [--from <段階>] [--to <段階>] [--run-id <id>] [--dry-run] [--config <パス>]
   vf publish  --run-id <id> [--from <段階>] [--to <段階>] [--dry-run] [--config <パス>]
-  vf render   --input <render-input のディレクトリ> --out <出力のパス>
+  vf render   --input <render-input のディレクトリ> --out <出力のディレクトリ>
+              (出力: landscape.mp4、shorts.mp4 (入力にあれば)、thumbnail.png)
   vf voices   list | audition | say   (声の試聴。下に詳細)
 
 段階: collect, select, script, synth, render, upload, record
@@ -126,7 +128,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         return 2;
       }
       await renderCommand(
-        { inputDir: values.input, outPath: values.out, log },
+        { inputDir: values.input, outDir: values.out, log },
         cli.render ?? createRemotionRender(),
       );
       return 0;
@@ -163,6 +165,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
       select: selectStages.select,
       script: createScriptStage({ env }),
       synth: createSynthStage({ ...(cli.fetch ? { fetch: cli.fetch } : {}) }),
+      render: createRenderStage(cli.render),
       upload: uploadStage,
     };
     const defaultStages = PIPELINE_STAGES.map((stage) => replaced[stage.name] ?? stage);

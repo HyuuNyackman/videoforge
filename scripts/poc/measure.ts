@@ -2,7 +2,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { createRemotionRender, loadRenderInput } from "../../src/render/index.js";
+import { LANDSCAPE_FILE, createRemotionRender, loadRenderInput } from "../../src/render/index.js";
 import { dockerMemorySampler, processTreeSampler, startPeakSampler } from "./memory.js";
 import { PocResult } from "./result-schema.js";
 import { sampleLines, sampleScript } from "./sample-script.js";
@@ -110,7 +110,8 @@ async function main(): Promise<number> {
   const input = buildRenderInput(sampleScript, durations);
   await writeFile(join(workDir, "render-input.json"), JSON.stringify(input, null, 2));
   await loadRenderInput(workDir); // 描画が読むのと同じ検査を通す
-  const outPath = join(workDir, "out.mp4");
+  const outDir = join(workDir, "out");
+  const outPath = join(outDir, LANDSCAPE_FILE);
   let timings:
     | Parameters<NonNullable<Parameters<typeof createRemotionRender>[0]>["onTimings"] & {}>[0]
     | undefined;
@@ -123,7 +124,7 @@ async function main(): Promise<number> {
   const memory = startPeakSampler(processTreeSampler(), 500);
   let peakMemoryMb: number;
   try {
-    await render({ input, inputDir: workDir, outPath, log });
+    await render({ input, inputDir: workDir, outDir, log });
   } finally {
     peakMemoryMb = await memory.stop();
   }
