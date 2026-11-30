@@ -1,0 +1,48 @@
+# 音声の合成と動画の描画に、Actions の標準の runner で何分かかるかを測る。
+# 手動で実行する。結果の JSON と、描画した動画を artifact に残す。
+name: poc-measure
+
+on:
+  workflow_dispatch:
+    inputs:
+      concurrency:
+        description: Remotion の並列数 (空なら既定)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 日本語のフォントを入れる
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - name: 計測する
+        run: pnpm poc:measure --out runs/poc/result.json ${CONCURRENCY:+--concurrency "$CONCURRENCY"}
+        env:
+          CONCURRENCY: ${{ inputs.concurrency }}
+      - name: 結果を要約に出す
+        if: always()
+        run: |
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat runs/poc/result.json >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      # サンプルの台本だけなので、公開されてよい。
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: poc-result
+          path: |
+            runs/poc/result.json
+            runs/poc/work/out.mp4
+          if-no-files-found: warn
+          retention-days: 7
