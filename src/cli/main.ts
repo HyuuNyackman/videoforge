@@ -1,18 +1,45 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { loadConfig } from "../core/config.js";
+import { applyFormatsOverride, loadConfig } from "../core/config.js";
+import { buildRunId, jstDate } from "../core/run-id.js";
+import { Topic } from "../core/types.js";
 import { DICT_USAGE, runDictCommand } from "./dict.js";
+import {
+  OPS_USAGE,
+  runHandoffCommand,
+  runNotifyCommand,
+  runSummaryCommand,
+  writeStepOutputs,
+} from "./ops.js";
+import { adoptRunDir } from "./run-dir.js";
 import { VOICES_USAGE, runVoicesCommand } from "./voices.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
-import { PublishError, createUploadStage, formatPublishError } from "../publish/index.js";
+import {
+  PublishError,
+  createPlanStage,
+  createRecordStage,
+  createUploadStage,
+  formatPublishError,
+  historyLoader,
+  writePublicUploadRecord,
+} from "../publish/index.js";
 import { llmClientsFromEnv } from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
-import { createLlmTopicChooser, createSelectStages } from "../select/index.js";
+import { createLlmTopicChooser, createSelectStages, stateStoreFromEnv } from "../select/index.js";
+import type { StateStore } from "../state/index.js";
+import type { GitHubApi } from "../ops/github.js";
 import { createRemotionRender, renderCommand, type RenderFn } from "../render/index.js";
 import { createRenderStage } from "./render-stage.js";
 import { createSynthStage } from "../timeline/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
-import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
+import {
+  GENERATE_STAGES,
+  PUBLISH_STAGES,
+  STAGE_NAMES,
+  isStageName,
+  type StageName,
+} from "../core/types.js";
 
 export interface CliEnv {
   stages?: readonly StageDefinition[];
@@ -22,31 +49,33 @@ export interface CliEnv {
   log?: (message: string) => void;
   /** エンジンの HTTP を差し替える (テスト用) */
   fetch?: typeof fetch;
+  /** state の置き場所を差し替える (テスト用)。なければ環境変数から作る */
+  store?: Pick<StateStore, "read" | "update">;
+  /** GitHub の API を差し替える (テスト用) */
+  github?: GitHubApi;
 }
 
 const USAGE = `使い方:
   vf generate [--from <段階>] [--to <段階>] [--run-id <id>] [--dry-run] [--config <パス>]
   vf publish  --run-id <id> [--from <段階>] [--to <段階>] [--dry-run] [--config <パス>]
+  vf generate は --run-id を省くと、選んだ題材から実行の ID を決める (日付 (日本時間) + 題材のキー)
   vf render   --input <render-input のディレクトリ> --out <出力のディレクトリ>
               (出力: landscape.mp4、shorts.mp4 (入力にあれば)、thumbnail.png)
   vf voices   list | audition | say   (声の試聴。下に詳細)
 
-段階: collect, select, script, synth, render, upload, record
-  generate は collect〜render、publish は upload〜record
+段階: collect, select, script, synth, render, plan, upload, record
+  generate は collect〜plan (plan は publish.json を書く)、publish は upload〜record
+  環境変数 VF_FORMATS (例: landscape,shorts) で、作る・上げる形式を上書きする
   --from を指定すると、その段階から --to までを作り直す
   --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)
+
+${OPS_USAGE}
 
 ${DICT_USAGE}
 
 ${VOICES_USAGE}`;
 
 const DEFAULT_CONFIG = "config/videoforge.json";
-
-/** 日本時間の日付 `YYYYMMDD`。 */
-function jstDate(now: Date): string {
-  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  return jst.toISOString().slice(0, 10).replaceAll("-", "");
-}
 
 function stageArg(label: string, value: string | undefined, allowed: readonly StageName[]) {
   if (value === undefined) return undefined;
@@ -85,6 +114,10 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         dictionary: { type: "string" },
         "voicevox-url": { type: "string" },
         "aivisspeech-url": { type: "string" },
+        workflow: { type: "string" },
+        kind: { type: "string" },
+        "run-url": { type: "string" },
+        detail: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -121,6 +154,22 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         log,
       });
     }
+    if (
+      rest.length === 0 &&
+      (command === "handoff" || command === "notify" || command === "summary")
+    ) {
+      const ops = { env, now, log, api: cli.github, fetch: cli.fetch };
+      if (command === "handoff") {
+        return await runHandoffCommand({ workflow: values.workflow, runId: values["run-id"] }, ops);
+      }
+      if (command === "notify") {
+        return await runNotifyCommand(
+          { kind: values.kind, runUrl: values["run-url"], detail: values.detail },
+          ops,
+        );
+      }
+      return await runSummaryCommand({ runId: values["run-id"], configPath: values.config }, ops);
+    }
     if (command === "render" && rest.length === 0) {
       // 描画は入力と出力のパスだけで動く。設定や runId は読まない
       if (values.input === undefined || values.out === undefined) {
@@ -142,42 +191,104 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const from = stageArg("--from", values.from, allowed);
     const to = stageArg("--to", values.to, allowed);
 
-    let runId = values["run-id"];
-    if (runId === undefined) {
-      if (command === "publish") throw new Error("publish には --run-id が要ります");
-      runId = `${jstDate(now())}-${Math.random().toString(16).slice(2, 6)}`;
+    // --run-id を省いた generate は、題材が決まってから実行の ID を決める (日付 + 題材のキー)
+    const givenRunId = values["run-id"];
+    if (givenRunId === undefined && command === "publish") {
+      throw new Error("publish には --run-id が要ります");
+    }
+    if (givenRunId === undefined && from !== undefined && from !== "collect" && from !== "select") {
+      throw new Error(`--from ${from} には --run-id が要ります (作り直す実行を指定してください)`);
     }
     // runId はディレクトリ名に使うので、パスの区切りを含められない
-    if (!/^[A-Za-z0-9_-]+$/.test(runId)) {
-      throw new Error(`--run-id は英数字・_・- だけにしてください: ${runId}`);
+    if (givenRunId !== undefined && !/^[A-Za-z0-9_-]+$/.test(givenRunId)) {
+      throw new Error(`--run-id は英数字・_・- だけにしてください: ${givenRunId}`);
     }
+    const provisionalId = jstDate(now());
 
-    const config = await loadConfig(values.config);
+    const config = applyFormatsOverride(await loadConfig(values.config), env.VF_FORMATS);
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
-    // upload・script は実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
-    const uploadStage = createUploadStage({ env, now });
+    const store = cli.store ?? stateStoreFromEnv(env);
+    const loadHistory = historyLoader(store);
     // 選定と台本は、Gemini → Groq の順で LLM を使う。dry-run とキーなしでは使わない
     const llmClients = dryRun ? [] : llmClientsFromEnv(env);
     const chooser = llmClients.length > 0 ? createLlmTopicChooser(llmClients) : undefined;
-    const selectStages = createSelectStages({ env, configPath: values.config, now, chooser });
+    const selectStages = createSelectStages({
+      env,
+      configPath: values.config,
+      now,
+      chooser,
+      store,
+      ...(cli.fetch ? { fetch: cli.fetch } : {}),
+      ...(givenRunId === undefined && command === "generate"
+        ? { runIdFor: (topicKey: string) => buildRunId(now(), topicKey) }
+        : {}),
+    });
+    // 実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
     const replaced: Partial<Record<StageName, StageDefinition>> = {
       collect: selectStages.collect,
       select: selectStages.select,
       script: createScriptStage({ env }),
       synth: createSynthStage({ ...(cli.fetch ? { fetch: cli.fetch } : {}) }),
       render: createRenderStage(cli.render),
-      upload: uploadStage,
+      plan: createPlanStage(),
+      upload: createUploadStage({
+        env,
+        now,
+        ...(loadHistory ? { loadHistory } : {}),
+      }),
+      record: createRecordStage({ store, now }),
     };
     const defaultStages = PIPELINE_STAGES.map((stage) => replaced[stage.name] ?? stage);
     const stages = (cli.stages ?? defaultStages).filter((stage) => allowed.includes(stage.name));
+    const run = (runId: string, range: { from?: StageName; to?: StageName }) =>
+      runStages({
+        stages,
+        ...range,
+        now,
+        ctx: { runId, runDir: join(config.runsDir, runId), config, dryRun, log },
+      });
+
+    let runId = givenRunId ?? provisionalId;
+    const results = [];
+    if (givenRunId === undefined) {
+      // 題材が決まるまでは、日付だけの仮の ID で collect・select を動かす
+      const stopsEarly =
+        to !== undefined && STAGE_NAMES.indexOf(to) < STAGE_NAMES.indexOf("select");
+      log(`runId (仮): ${runId}`);
+      results.push(
+        ...(await run(runId, { ...(from ? { from } : {}), to: stopsEarly ? to : "select" })),
+      );
+      if (!stopsEarly) {
+        const topic = Topic.parse(
+          JSON.parse(await readFile(join(config.runsDir, runId, "topic.json"), "utf8")),
+        );
+        const decided = buildRunId(now(), topic.key);
+        const adopted = await adoptRunDir({
+          runsDir: config.runsDir,
+          provisionalId: runId,
+          runId: decided,
+          now: now(),
+        });
+        runId = decided;
+        if (adopted === "existing") log("同じ日に同じ題材の実行があるので、その続きから動かします");
+        if (to !== "select") {
+          results.push(...(await run(runId, to ? { to } : {})));
+        }
+      }
+    } else {
+      if (command === "publish") {
+        try {
+          results.push(...(await run(runId, { ...(from ? { from } : {}), ...(to ? { to } : {}) })));
+        } finally {
+          // artifact に入れるのは、再開用の URL を外した記録だけ
+          await writePublicUploadRecord(join(config.runsDir, runId));
+        }
+      } else {
+        results.push(...(await run(runId, { ...(from ? { from } : {}), ...(to ? { to } : {}) })));
+      }
+    }
     log(`runId: ${runId}`);
-    const results = await runStages({
-      stages,
-      from,
-      to,
-      now,
-      ctx: { runId, runDir: join(config.runsDir, runId), config, dryRun, log },
-    });
+    await writeStepOutputs(env, { run_id: runId });
     log(results.map((r) => `${r.stage}=${r.status}`).join(" ") || "動かす段階がありません");
     return 0;
   } catch (error) {

@@ -77,6 +77,19 @@ export function createUploadStage(deps: UploadStageDeps): StageDefinition {
       if (ctx.dryRun && record === null) {
         await writeUploadRecord(ctx.runDir, newUploadRecord(ctx.runId));
       }
+      if (!ctx.dryRun) {
+        // 履歴から上げ済みと分かって飛ばした形式も、記録に残す (`record` と artifact の入力になる)
+        const current = (await readUploadRecord(ctx.runDir)) ?? newUploadRecord(ctx.runId);
+        let changed = (await readUploadRecord(ctx.runDir)) === null;
+        for (const result of results) {
+          const entry = (current.uploads[result.format] ??= {});
+          if (result.action === "skipped" && result.videoId && !entry.videoId) {
+            entry.videoId = result.videoId;
+            changed = true;
+          }
+        }
+        if (changed) await writeUploadRecord(ctx.runDir, current);
+      }
       ctx.log(results.map((r) => `${r.format}=${r.action}`).join(" "));
     },
   };

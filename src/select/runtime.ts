@@ -36,6 +36,8 @@ export interface SelectRuntimeOptions {
   now?: () => Date;
   fetch?: typeof fetch;
   store?: Pick<StateStore, "read" | "update"> | undefined;
+  /** 題材から実行の ID を決める関数 (`SelectDeps.runIdFor`) */
+  runIdFor?: ((topicKey: string) => string) | undefined;
 }
 
 /** 実行の設定から、collect と select の段階を作る。ファイルは段階の実行時に読む。 */
@@ -88,6 +90,7 @@ export function createSelectStages(options: SelectRuntimeOptions): {
     chooser: options.chooser,
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.now ? { now: options.now } : {}),
+    ...(options.runIdFor ? { runIdFor: options.runIdFor } : {}),
   };
   return { collect: createCollectStage(deps), select: createSelectStage(deps) };
 }

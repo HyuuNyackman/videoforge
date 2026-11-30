@@ -125,4 +125,49 @@ describe("select", () => {
       "記録できません",
     );
   });
+  it("実行の ID を題材から決めるとき、その ID で記録し、同じ日の selected は除外に使わない", async () => {
+    const t = await setup();
+    t.ctx.runId = "20260630"; // 題材が決まる前の仮の ID (日付だけ)
+    await collected(t, [cand("a", 500), cand("b", 1)]);
+    const data: StateData = {
+      history: [
+        // 同じ日の前の実行が選んだもの。やり直しでも同じ題材になる
+        { key: "github:o/a", status: "selected", date: "2026-06-30", runId: "20260630-aaaa1111" },
+      ],
+      snapshots: [],
+    };
+    const readHistory = async () => data.history;
+    const update = async (mutate: (d: StateData) => void) => mutate(data);
+    await createSelectStage(
+      deps([source("github-search", [])], {
+        readHistory,
+        update,
+        runIdFor: (key) => `20260630-for-${key.length}`,
+      }),
+    ).run(t.ctx);
+    expect(JSON.parse(await readFile(join(t.runDir, "topic.json"), "utf8")).key).toBe("github:o/a");
+    expect(data.history.map((e) => e.runId)).toContain("20260630-for-10");
+  });
+
+  it("実行の ID を題材から決めるときも、投稿済みの題材は選ばない", async () => {
+    const t = await setup();
+    t.ctx.runId = "20260630";
+    await collected(t, [cand("a", 500), cand("b", 1)]);
+    const readHistory = async () => [
+      {
+        key: "github:o/a",
+        status: "published" as const,
+        date: "2026-06-30",
+        runId: "20260630-aaaa1111",
+      },
+    ];
+    await createSelectStage(
+      deps([source("github-search", [])], {
+        readHistory,
+        update: async () => {},
+        runIdFor: () => "x",
+      }),
+    ).run(t.ctx);
+    expect(JSON.parse(await readFile(join(t.runDir, "topic.json"), "utf8")).key).toBe("github:o/b");
+  });
 });
