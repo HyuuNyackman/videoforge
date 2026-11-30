@@ -2,11 +2,13 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { loadConfig } from "../core/config.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
+import { renderCommand, type RenderFn } from "../render/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
 
 export interface CliEnv {
   stages?: readonly StageDefinition[];
+  render?: RenderFn;
   env?: Record<string, string | undefined>;
   now?: () => Date;
   log?: (message: string) => void;
@@ -15,6 +17,7 @@ export interface CliEnv {
 const USAGE = `使い方:
   vf generate [--from <段階>] [--to <段階>] [--run-id <id>] [--dry-run] [--config <パス>]
   vf publish  --run-id <id> [--from <段階>] [--to <段階>] [--dry-run] [--config <パス>]
+  vf render   --input <render-input のディレクトリ> --out <出力のパス>
 
 段階: collect, select, script, synth, render, upload, record
   generate は collect〜render、publish は upload〜record
@@ -52,6 +55,8 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         "run-id": { type: "string" },
         "dry-run": { type: "boolean", default: false },
         config: { type: "string", default: DEFAULT_CONFIG },
+        input: { type: "string" },
+        out: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -59,6 +64,15 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     if (values.help || command === undefined) {
       log(USAGE);
       return values.help ? 0 : 2;
+    }
+    if (command === "render" && rest.length === 0) {
+      // 描画は入力と出力のパスだけで動く。設定や runId は読まない
+      if (values.input === undefined || values.out === undefined) {
+        log(`render には --input と --out が要ります\n\n${USAGE}`);
+        return 2;
+      }
+      await renderCommand({ inputDir: values.input, outPath: values.out, log }, cli.render);
+      return 0;
     }
     if (rest.length > 0 || (command !== "generate" && command !== "publish")) {
       log(`不明なコマンドです: ${positionals.join(" ")}\n\n${USAGE}`);

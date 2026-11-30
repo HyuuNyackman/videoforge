@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -85,5 +85,35 @@ describe("main", () => {
     const t = await setup();
     expect(await main([], t.env)).toBe(2);
     expect(await main(["render"], t.env)).toBe(2);
+  });
+
+  it("render は --input と --out を描画に渡し、足りないと使い方を出す", async () => {
+    const t = await setup();
+    const dir = await mkdtemp(join(tmpdir(), "vf-render-cli-"));
+    const json = {
+      schemaVersion: 1,
+      theme: "dark",
+      topic: { kind: "news", title: "t", facts: [] },
+      landscape: {
+        durationMs: 1000,
+        segments: [
+          {
+            id: "s1",
+            startMs: 0,
+            durationMs: 1000,
+            lines: [{ id: "l1", text: "あ", startMs: 0, durationMs: 1000 }],
+          },
+        ],
+      },
+    };
+    await writeFile(join(dir, "render-input.json"), JSON.stringify(json));
+    await mkdir(join(dir, "audio"));
+    await writeFile(join(dir, "audio", "l1.wav"), "");
+    const got: string[] = [];
+    const render = async (a: { outPath: string }) => void got.push(a.outPath);
+    expect(await main(["render", "--input", dir, "--out", "o.mp4"], { ...t.env, render })).toBe(0);
+    expect(got).toEqual(["o.mp4"]);
+    expect(await main(["render", "--input", dir], { ...t.env, render })).toBe(2);
+    expect(await main(["render", "--input", join(dir, "x"), "--out", "o"], t.env)).toBe(1);
   });
 });
