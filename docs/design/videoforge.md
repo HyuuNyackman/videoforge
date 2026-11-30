@@ -20,7 +20,8 @@
 - 視聴者: 新しい技術の動きを短く知りたい日本語の開発者
 - 運用者: 持ち主 1 人
 - 形式: 横の通常動画 (16:9、3〜5 分) と、縦の Shorts (9:16、60 秒以下) を**毎日両方**作る。Shorts は本編の切り抜き (本編の台本の一部の節を、縦の構図で作り直したもの)
-- 声: 1 人のナレーション。エンジンは VOICEVOX を既定の推奨とし、持ち主が手元で試聴してから最終の選択をする (§3.3、[ADR 0002](../adr/0002-speech-engine.md))
+- 声: 1 人のナレーション。エンジンは VOICEVOX を既定の推奨とし、持ち主が手元で VOICEVOX と AivisSpeech を試聴してから最終の選択をする (§3.3、[ADR 0002](../adr/0002-speech-engine.md))
+- 読み: 技術の用語の読みの辞書をリポジトリで持ち、エンジンのユーザー辞書に入れる (§3.4)。読みの精度を重視する
 - 題材は「ソース」として差し替えられる。後から記事・製品・ニュースなど、技術以外の題材にも使える作りにする
 
 やらないこと (最初の版): 収益化の最適化、複数のチャンネル、多言語、サムネイルの A/B テスト、公開への切り替え (人が Studio で行う。`status.publishAt` の予約公開も使わない)。
@@ -100,9 +101,11 @@ interface ScriptModel {
 
 // 音声の合成エンジン。本番のパイプラインと声の試聴の道具 (§3.3) で同じものを使う
 interface SpeechEngine {
-  id: string; // "voicevox" | "aivisspeech" | "gemini-tts"
+  id: string; // "voicevox" | "aivisspeech" (どちらも VOICEVOX 互換のアダプター 1 つで実装)
   health(): Promise<{ ok: boolean; version?: string }>;
   listVoices(): Promise<VoiceInfo[]>; // 話者・スタイルの一覧 (名前・ID・ライセンスの種類)
+  getUserDict(): Promise<PronunciationEntry[]>; // 今のユーザー辞書 (試聴の道具が退避に使う)
+  replaceUserDict(entries: PronunciationEntry[]): Promise<void>; // ユーザー辞書を丸ごと入れ替える (§3.4)
   synthesize(req: { text: string; voice: VoiceRef; speed?: number }): Promise<{ wav: Uint8Array; durationMs: number }>;
   credit(voice: VoiceRef): string | null; // 概要欄に入れる表記 (例: "VOICEVOX:<キャラ名>")。要らなければ null
 }
@@ -123,7 +126,7 @@ interface Publisher {
 
 - **ソース**: GitHub Search (+ 星の前日差)、RSS、HN の 3 つから始める (§5)。`Candidate` に `kind` (`repo` / `article` / `product` / `news`) を持たせ、描画の部品 (リポジトリのカード、記事のカード) を `kind` と台本の `visual` で選ぶ。
 - **台本の LLM**: `ScriptModel` を並べた「予備の連鎖」で呼ぶ。1 つのモデルで「スキーマの検証の失敗 → エラーを足して 1 回だけ作り直し」、それでも駄目なら次へ。順は Gemini (3.x 系 Flash) → Gemini (別の 3.x のモデル) → Groq (`gpt-oss-120b`)。モデル名は設定の定数。
-- **音声**: 既定は VOICEVOX ENGINE の HTTP API ([ADR 0002](../adr/0002-speech-engine.md))。VOICEVOX と AivisSpeech は API が互換なので、1 つの「VOICEVOX 互換」のアダプターを、ベースの URL・クレジットの規則を変えて使う。Gemini TTS は別のアダプター。台本の `speaker` から声 (エンジン・話者・スタイル) への対応は設定に置き、LLM には声を選ばせない。エンジンと声は、§3.3 の道具で持ち主が試聴してから選ぶ (§14)。
+- **音声**: 既定は VOICEVOX ENGINE の HTTP API ([ADR 0002](../adr/0002-speech-engine.md))。VOICEVOX と AivisSpeech は API が互換なので、1 つの「VOICEVOX 互換」のアダプターを、ベースの URL・クレジットの規則を変えて使う。読みは §3.4 の辞書で直す。台本の `speaker` から声 (エンジン・話者・スタイル) への対応は設定に置き、LLM には声を選ばせない。エンジンと声は、§3.3 の道具で持ち主が試聴してから選ぶ (§14)。
 - **描画**: Remotion ([ADR 0001](../adr/0001-language-and-rendering.md))。PoC で遅ければ「Remotion の静止画 + FFmpeg 直」の `Renderer` に替える (§11)。
 - **投稿**: `YouTubePublisher` と `DryRunPublisher` (動画とメタデータを `runs/` に書くだけ)。本番の投稿は publish のワークフローで、`DRY_RUN` でないときだけ。
 
@@ -147,13 +150,14 @@ src/
   sources/    github-search/ rss/ hn/
   select/     絞り込み・重複除外・点数
   script/     プロンプト、ScriptModel の実装 (gemini/ groq/)、検査
-  speech/     voicevox/、タイムラインの計算、render-input の組み立て
+  speech/     voicevox-compatible/ (VOICEVOX・AivisSpeech)、読みの辞書の読み込みと登録、タイムラインの計算、render-input の組み立て
   render/     schema.ts、remotion/ (Composition・部品・テーマ)、ffmpeg/ (予備)。他を import しない
   publish/    youtube/ dry-run/、publish.json の組み立て
   state/      state ブランチの読み書き
   cli.ts
 config/
-  exclude.json  除外の一覧 (初めは空)
+  exclude.json        除外の一覧 (初めは空)
+  pronunciation.json  技術の用語の読みの辞書 (§3.4)
 scripts/      手元で一度だけ使う道具 (OAuth のリフレッシュトークンの取得など)
 fixtures/
   audition/   試聴用の決まった台本 (§3.3)
@@ -163,31 +167,78 @@ fixtures/
 
 持ち主が手元の PC で、どの TTS のどの声を使うかを聞き比べて決めるための CLI。音声のアダプターは `src/speech/` のものをそのまま使い、本番と試聴で同じ合成の結果になるようにする。
 
-- **対象のエンジン**: VOICEVOX ENGINE、AivisSpeech Engine (必須)、Gemini TTS (候補。API キーがあるときだけ)。
+- **対象のエンジン**: VOICEVOX ENGINE と AivisSpeech Engine の 2 つ。どちらも VOICEVOX 互換の API なので、アダプターは 1 つで足りる。Style-Bert-VITS2 系の声は、AivisSpeech に AIVM / AIVMX のモデルを入れて試す。Gemini TTS は対象にしない ([ADR 0002](../adr/0002-speech-engine.md) の Alternatives)。
 - **エンジンの起動** (どちらでもよい。CLI は URL で受け取る):
   - Docker: `docker run --rm -p 50021:50021 voicevox/voicevox_engine:cpu-<版>`、`docker run --rm -p 10101:10101 ghcr.io/aivis-project/aivisspeech-engine:cpu-<版>`。版は本番と同じ値を設定から使う。
   - ローカルのアプリ: VOICEVOX・AivisSpeech のアプリを起動すると、同じポート (50021・10101) でエンジンが動く。
   - 既定の URL は `http://127.0.0.1:50021` と `http://127.0.0.1:10101`。`--voicevox-url` などで変えられる。始めに `health()` を呼び、動いていなければ起動の手順を表示して止まる。
   - AivisSpeech の声のモデルは、アプリかエンジンの API で持ち主が入れる (道具は入れない)。
 - **コマンド** (予定):
-  - `pnpm vf voices list [--engine voicevox|aivisspeech|gemini-tts]`: `listVoices()` の結果を、エンジン・話者・スタイル・ID・ライセンスの種類 (分かるもの) の表で出す。VOICEVOX 互換は `GET /speakers`、Gemini TTS は設定に書いた声の名前の一覧 (確かめた日を書く)。
-  - `pnpm vf voices audition --engines voicevox,aivisspeech --voices <ID の並び | all> [--text "..." | --script fixtures/audition/default.json] [--speed 1.0] [--repeat 3] --out audition/<日時>/`
-- **決まった台本**: `fixtures/audition/default.json` に、技術解説の典型の文を 5〜8 つ (英字の製品名・数字・カタカナ語・長い文・疑問の文を含む) と、`reading` の例を置く。任意の文は `--text` で渡す。
+  - `pnpm vf voices list [--engine voicevox|aivisspeech]`: `listVoices()` の結果 (`GET /speakers`) を、エンジン・話者・スタイル・ID・ライセンスの種類 (分かるもの) の表で出す。
+  - `pnpm vf voices audition --engines voicevox,aivisspeech --voices <ID の並び | all> [--text "..." | --script fixtures/audition/default.json] [--dict on|off|both] [--speed 1.0] [--repeat 3] --out audition/<日時>/`
+  - `pnpm vf voices say "<文>" --engine voicevox --voice <ID> [--dict both]`: 辞書を直しながら 1 文だけ確かめる
+- **決まった台本**: `fixtures/audition/default.json` に、技術解説の典型の文を 5〜8 つ (英字の略語・製品名・数字・版の番号・カタカナ語・長い文・疑問の文を含む) を置く。辞書にある語を多く含める。任意の文は `--text` で渡す。
+- **辞書あり・なしの聞き比べ** (`--dict`、既定は `both`): `on` は §3.4 の辞書を入れて合成、`off` は空のユーザー辞書で合成する。道具は始めに今のユーザー辞書を `getUserDict()` で退避し、終わったら (途中で失敗しても) 元に戻す。手元のアプリで持ち主が登録した辞書を消さないため。
 - **出力** (`audition/` は `.gitignore` に入れる):
-  - `<engine>__<話者名>-<スタイル名>__<ID>__<文の ID>.wav` (ファイル名に使えない文字は `_` に替える)
-  - `results.csv`: エンジン・話者・スタイル・ID・文の ID・字数・音声の秒数・合成の秒数・RTF
-  - `index.html`: 文ごとに声を並べた表と、`<audio>` の再生の部品。ブラウザで開いて聞き比べる
+  - `<engine>__<話者名>-<スタイル名>__<ID>__<文の ID>__<dict|nodict>.wav` (ファイル名に使えない文字は `_` に替える)
+  - `results.csv`: エンジン・話者・スタイル・ID・文の ID・辞書の有無・字数・音声の秒数・合成の秒数・RTF
+  - `index.html`: 文ごとに声を並べ、辞書あり・なしを隣に置いた表と、`<audio>` の再生の部品。各文の下に、その文に効いた辞書の語を出す。ブラウザで開いて聞き比べる
 - **速さの計測 (RTF)**: RTF = 合成にかかった秒数 ÷ できた音声の秒数 (小さいほど速い)。各エンジンの最初の 1 回は温めとして数えない。`--repeat` の回数だけ合成して中央値を出す。手元の PC の CPU の名前とコア数を `results.csv` の先頭に書く。Actions の上の速さは別に PoC (§11) で測る。
 - **選んだ後**: 持ち主が選んだエンジン・声を設定 (`speech.engine`・`speech.voices.narrator`) に書く。エンジンが VOICEVOX 以外なら、`produce` ジョブの service container を替える。
 
 選ぶこと自体は、道具の Issue とは別の、人の決定の項目にする (§12)。
+
+### 3.4 読みの辞書
+
+合成音声は、英語の略語や製品名を字ごとに読んだり、誤った読みにしたりする。持ち主は読みの精度を重視するので、読みを 3 つの層で直す。
+
+1. **リポジトリの辞書** (`config/pronunciation.json`): 人が確かめた読み。いちばん強い。
+2. **LLM の読みの案**: 台本ごとに、辞書にない読みにくい語の読みを LLM に出させる。その回だけ使い、報告する。
+3. **未登録の語の報告**: どちらにもない英字の語を見つけて報告する。
+
+#### 辞書のファイル
+
+```json
+{
+  "version": 1,
+  "entries": [
+    { "surface": "pnpm", "reading": "ピーエヌピーエム", "accentType": 0 },
+    { "surface": "Remotion", "reading": "リモーション", "accentType": 3, "wordType": "PROPER_NOUN" },
+    { "surface": "CLI", "reading": "シーエルアイ", "accentType": 0 },
+    { "surface": "Node.js", "reading": "ノードジェーエス", "accentType": 0, "mode": "replace" }
+  ]
+}
+```
+
+- `surface` (表記)、`reading` (読み。カタカナだけ)、`accentType` (アクセントの型。アクセントの核のモーラの位置、0 は平板)、`wordType` (品詞。既定は固有名詞)、`priority` (優先度。既定 5)、`mode` (`dict` か `replace`。既定は `dict`)。
+- Zod で検証する: 読みがカタカナと長音だけ、`accentType` が 0 から読みのモーラ数まで、表記の重なり (大文字・小文字を区別しない) がない。ファイルは表記の順に並べ、差分を読みやすくする。
+- `mode: "replace"`: 記号を含む表記 (`Node.js`・`C++` など) で、エンジンの辞書が当たらないとき、合成の前に文の中の表記を読みに置き換える。アクセントは指定できない。
+
+#### エンジンへの入れ方
+
+- VOICEVOX ENGINE と AivisSpeech Engine は、どちらもユーザー辞書の HTTP API (一覧・語の追加・更新・削除・まとめての取り込み) を持つ。項目の名前、アクセントの型の数え方、表記の正規化 (全角への変換、大文字・小文字) は、実装のときに使う版の `/docs` で確かめる。
+- `replaceUserDict()` は、辞書の `mode: "dict"` の語を、エンジンのユーザー辞書に丸ごと入れる (前の語は消す)。
+- 本番 (Actions): 毎回新しいコンテナなので、synth の段階の始めに毎回入れる。その回の LLM の読みの案 (辞書にない語だけ) も一緒に入れる。
+- 手元: 試聴の道具は、退避 → 入れる → 合成 → 戻す (§3.3)。
+- エンジンを替えても、辞書のファイルはそのまま使う。
+
+#### 台本の生成での流れ
+
+1. プロンプトに、題材の本文と台本に出そうな語のうち、辞書にある語の表記の一覧を渡す (その語の読みは LLM に作らせない)。
+2. LLM は台本と一緒に、`pronunciations` (辞書にない、読みにくい語: 英語の略語・製品名・難しい漢字) の表記と読みを出す (§4)。
+3. 検査: 読みがカタカナでないもの、表記が台本に出てこないものは捨てる。辞書と表記が重なるものは辞書を使う。
+4. 未登録の語を探す: 台本の文の英字の語 (`[A-Za-z][A-Za-z0-9.+#-]*`) のうち、辞書にも LLM の案にもないもの。
+5. `runs/<runId>/pronunciation-report.json` に、LLM の案と未登録の語 (出た回数つき) を書き、ジョブのサマリーに出す。
+6. 辞書に足すのは PR で行う。`pnpm vf dict suggest --run-id <runId>` が、報告から辞書の項目の下書き (アクセントは仮) を出す。持ち主が `voices say --dict both` で聞いて確かめてから入れる。辞書を自動でコミットしない。
+
+初めの辞書には、よく出る技術の用語 (言語・ランタイム・パッケージの管理・クラウド・略語など、50〜100 語) を入れる。
 
 ## 4. 台本の JSON スキーマ (案)
 
 方針:
 
 - LLM には「セリフ」と「画面の部品の選択」だけを作らせる。時刻・フレーム・声は作らせない (音声の実際の長さから後で決める)。
-- 表示の文 (`text`) と読み上げの文 (`reading`) を分ける。英字の製品名 (例: "pnpm") を合成音声が字ごとに読むのを、`reading` のカタカナで直す。`reading` がなければ `text` を読む。
+- セリフは表示の文 (`text`) を 1 つだけ持ち、読みは §3.4 の辞書と、台本の `pronunciations` (辞書にない語の読みの案) で直す。セリフごとに読みの文を別に持たない (字幕と音声がずれないように)。
 - 各セリフに `speaker` を持たせる。最初の版は `narrator` だけ。掛け合いにするときは、`speakers` を足し、設定で声を割り当てるだけで、スキーマは変えない。
 - **Shorts は本編の切り抜き**。本編の節から、続いた 1〜2 節を `shorts.sectionIds` で選ばせる。Shorts 専用の始めの一言 (`hook`) と終わりの一言 (`outro`) だけを足す。画面は同じ `visual` を縦の構図で描き直す。
 
@@ -195,8 +246,7 @@ fixtures/
 const Line = z.object({
   id: z.string(),                          // "s2-l3" など。音声のファイル名にも使う
   speaker: z.string(),                     // speakers[].id のどれか
-  text: z.string().min(1).max(120),        // 字幕に出す文
-  reading: z.string().max(160).optional(), // 読み上げ用 (カタカナ・ひらがな)
+  text: z.string().min(1).max(120),        // 字幕に出す文。音声もこの文から作る
 });
 
 const Visual = z.discriminatedUnion("component", [
@@ -222,6 +272,10 @@ export const Script = z.object({
   topicKey: z.string(),                    // topic.json の key と同じ
   speakers: z.array(z.object({ id: z.string(), role: z.string() })).min(1),
   sections: z.array(Section).min(3).max(8),
+  pronunciations: z.array(z.object({       // 辞書にない、読みにくい語の読みの案 (§3.4)
+    surface: z.string(),
+    reading: z.string(),                   // カタカナ
+  })).max(30),
   shorts: z.object({
     sectionIds: z.array(z.string()).min(1).max(2), // 本編の節。続いたものを選ぶ
     hook: Line,                            // Shorts の最初の一言 (本編には出さない)
@@ -244,7 +298,7 @@ export const Script = z.object({
 
 1. 字数: 本編の合計の字数が目安の範囲にある。`shorts.sectionIds` の節のセリフと `hook`・`outro` の合計が Shorts の目安以下。
 2. 原文の写し: 台本の各セリフと元の本文 (README・記事の抜粋) で、同じ文字列が 30 字以上続かない。文字の 5-gram の重なりが一定の割合 (初めは 20%) 以下 (`AGENTS.md`「本文をそのまま読み上げない」)。
-3. 形: `speaker` が `speakers` にある、`id` が重ならない、`shorts.sectionIds` が本編にあって続いている、`role` に `usecase` と `caveat` が 1 つ以上ずつある (§8)。
+3. 形: `pronunciations` の読みがカタカナで、表記が台本に出てくる (違うものは捨てて報告)。`speaker` が `speakers` にある、`id` が重ならない、`shorts.sectionIds` が本編にあって続いている、`role` に `usecase` と `caveat` が 1 つ以上ずつある (§8)。
 4. 言い方: 特定の個人・団体を批判する言い方を避けるよう、プロンプトで指示する。機械での判定は難しいので、持ち主の確認 (非公開で見る) で止める。
 
 ### 4.1 タイムラインと、Shorts の音声の使い回し
@@ -321,7 +375,7 @@ GitHub の Trending には公式の API がない。HTML のスクレイピン�
 | GitHub REST API | Search・リポジトリ・README・artifact の取得 | Actions の `GITHUB_TOKEN` (手元は読むだけの細かい権限のトークン) | 自動 / `.env` | Search は認証ありで 1 分 30 回 |
 | RSS・HN API | 記事の候補 | なし | — | 本文は各サイトのもの。要約して使う |
 | VOICEVOX ENGINE (既定) | 音声 | なし (同じジョブの service container) | — | 概要欄に `VOICEVOX:<キャラ名>`。音源の規約は「特定の個人・団体の批判」「虚偽の情報」を禁じる |
-| AivisSpeech Engine・Gemini TTS (試聴の候補) | 音声 | AivisSpeech はなし、Gemini TTS は `GEMINI_API_KEY` | — | 試聴の後に選んだときだけ本番で使う。クレジットの要否は声のモデルごと |
+| AivisSpeech Engine (試聴の対象) | 音声 | なし | — | 試聴の後に選んだときだけ本番で使う。クレジットの要否は声のモデルのライセンスごと |
 | YouTube Data API | 投稿 | OAuth 2.0 のリフレッシュトークン ([ADR 0003](../adr/0003-youtube-oauth.md)) | Secrets `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` / `YOUTUBE_REFRESH_TOKEN` | `privacyStatus` を省くと公開になるので、必ず `"private"` を書く |
 
 ### 6.1 秘密情報の置き場所
@@ -483,12 +537,13 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 
 | 対象 | 単体で確かめること (例) |
 | --- | --- |
-| 試聴の道具 | VOICEVOX 互換のアダプターが `/speakers` から一覧を作る。RTF の計算と温めの除外。ファイル名の置き換え。エンジンが動いていないときに起動の手順を出す |
+| 読みの辞書 | 辞書のファイルの検証 (カタカナ以外・モーラ数を超えるアクセント・表記の重なりが落ちる)。`replace` の置き換え。LLM の案の検査と辞書の優先。未登録の英字の語の検出。報告から辞書の下書きを作る |
+| 試聴の道具 | VOICEVOX 互換のアダプターが `/speakers` から一覧を作る。ユーザー辞書の退避と復元 (合成が途中で失敗しても戻る)。辞書あり・なしで 2 つの WAV。RTF の計算と温めの除外。ファイル名の置き換え。エンジンが動いていないときに起動の手順を出す |
 | スキーマ | 正しい台本が通る。`speaker` の不一致、字数の超過、節の不足、`shorts.sectionIds` の不在・飛びが落ちる。Zod から作った JSON スキーマのスナップショット |
 | ソース | GitHub Search・RSS・HN の fixture から `Candidate` を作る。RSS の壊れた項目を飛ばす。HN の GitHub の URL を `github:` のキーに寄せる |
 | 選定 | 90 日以内の `published` と 3 日以内の `selected` を外す。除外の一覧に当たるものを外す。星の前日差、前日がないときの近似。LLM が失敗したら点数の 1 位 |
 | 台本 | 予備の連鎖: 1 つ目が検証に落ちる → 作り直し → 2 つ目へ。原文の写しの検査 (30 字の一致を見つける)。`usecase`・`caveat` の必須 |
-| 音声・タイムライン | WAV の長さの読み取り。間の足し方。Shorts が本編の WAV を使い回し、`hook`・`outro` だけを合成する。58 秒を超えたら後ろから外す |
+| 音声・タイムライン | synth の始めに辞書と LLM の案を `replaceUserDict()` で入れる。WAV の長さの読み取り。間の足し方。Shorts が本編の WAV を使い回し、`hook`・`outro` だけを合成する。58 秒を超えたら後ろから外す |
 | 描画 | `render-input.json` のスキーマ。長さ・フレームの純粋な関数。テーマが題材のキーで決まる。`src/render/` が他を import しない (lint) |
 | 投稿 | **メタデータに必ず `privacyStatus: "private"` が入り、`publishAt` が入らない** (引数で何を渡しても)。概要欄に出典・クレジット・AI の注記が入る。`containsSyntheticMedia` が設定の値になる。Shorts の概要欄に本編の URL。`invalid_grant` を通知の種類に変える。同じ `runId` で 2 回目を上げない |
 | 生成と投稿の受け渡し | 今日の成功した実行を選ぶ (日本時間の日付の境目)。なければ上げずに通知 |
@@ -521,30 +576,32 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 
 ## 12. Issue の分け方 (案)
 
-依存の順。`L` はラベル `local-heavy`。`H` は人の作業 (`human:task`) を含む。
+依存の順。ラベル: `P` = `pipeline`、`I` = `infra`、`L` = `local-heavy`、`H` = `human:task` を含む、`D` = `human:decision`。
 
-| # | Issue | 依存 | 受け入れ条件 (要点) | テストケースの案 |
-| --- | --- | --- | --- | --- |
-| 1 | **プロジェクト初期化** (H: CI の workflow とブランチ保護は人) | なし | `package.json` (pnpm・Node の版の固定)、TS の設定 (strict)、ESLint・Prettier・Vitest、scripts の `lint`/`typecheck`/`test`/`format:check` が通る。`.gitignore` から Expo・Supabase・Workers の行を外し `runs/`・`audition/` を足す。`.env.example`。`config/exclude.json` (空)。`ci.yml` の案を Issue に貼り、人が置く。`AGENTS.md` の Commands を確定する (人) | 空のテストが 1 件通る。崩した整形で `format:check` が落ちる |
-| 2 | コアの型・台本のスキーマ・実行器 | 1 | §4 の Zod のスキーマ (切り抜きの `shorts`)、`Candidate`/`Topic` の型、`manifest.json`、`--from`/`--to`/`--dry-run`、設定の読み込み (`containsSyntheticMedia`・BGM・重複の日数) | §10 のスキーマと実行器の行 |
-| 3 | 描画の入力の形 (`RenderInput`) と切り離し | 2 | `src/render/schema.ts`、`src/render/` から他を import しない lint のルール、`pnpm vf render --input --out` の CLI の骨組み (描画の中身は 11) | スキーマの正誤。import のルールに違反する例が lint で落ちる |
-| 4 | PoC: 処理時間の計測 (L、H: 計測の workflow と一時の公開のリポジトリは人) | 1, 3 | §11 の 1〜6 を、非公開 2 vCPU と公開 4 vCPU で 3 回ずつ測る。結果を ADR 0001 に追記し、§9.2 の表を埋める | — (計測) |
-| 5 | 状態の保存 (state ブランチ) | 2 | 読み書き、初回の作成、30 日より古いスナップショットの削除、`selected`/`published`、push の競合の再試行 | 一時の git リポジトリで読み書き・削除・競合 |
-| 6 | ソース: GitHub Search と星の前日差 | 2, 5 | §5.2 の検索、スナップショット、差の計算、README の取得 | §10 のソース・選定の行 |
-| 7 | ソース: RSS と HN | 2 | Zenn・Qiita・はてな・GitHub Blog・HN。GitHub の URL の寄せ | 同上 |
-| 8 | 選定と重複除外 | 5, 6, 7 | §5.3・§5.4。除外の一覧、LLM での選択と、失敗のときの点数の 1 位 | 同上 |
-| 9 | 台本の生成 (Gemini → Groq) と検査 | 2 | 予備の連鎖、§4 の検査、Shorts の節の選択、プロンプトの版を残す。モデル名を定数にし確かめた日を書く | §10 の台本の行 |
-| 10 | **声の試聴の道具** | 2 | §3.3。`SpeechEngine` の VOICEVOX 互換のアダプター (VOICEVOX・AivisSpeech) と Gemini TTS のアダプター、`voices list`・`voices audition`、決まった台本、`results.csv`・`index.html`・RTF の中央値。アダプターは本番 (12) と共有する | アダプターの HTTP はモック (`/speakers`・`/audio_query`・`/synthesis` の fixture)。RTF の計算、温めの除外、ファイル名の置き換え、エンジンが動いていないときの表示 |
-| 11 | **エンジンと声の選択** (`human:decision`) | 10 | 持ち主が手元で試聴し、エンジン・話者・スタイルを決め、規約とクレジットの要否を確かめる。設定の値と ADR 0002 の追記 (エージェントが反映) | — (人) |
-| 12 | 音声: タイムライン・`render-input` の組み立て | 3, 10 (11 は仮の声で先に進めてよい) | 設定の声で合成、`reading`、間、Shorts の WAV の使い回しと `hook`/`outro` の合成、58 秒の切り詰め、クレジット | §10 の音声の行 |
-| 13 | 描画: Remotion の横と Shorts の切り抜き、サムネ | 3, 4, 12 | 2 つの Composition (Shorts は選んだ節を縦の構図で)、テーマ 3 種以上、`Visual` の部品、字幕、`calculateMetadata`、BGM の切り替え (既定は無し)。`render-input/` だけで動く | §10 の描画の行。通しの描画は L |
-| 14 | 投稿: YouTube と dry-run (H: Google Cloud の設定とトークンの取得は人) | 2 | `privacyStatus: "private"` の固定、`publishAt` を送らない、メタデータ (出典・クレジット・AI の注記・Shorts に本編の URL)、`containsSyntheticMedia` を設定から、resumable upload、二重の投稿の防止、投稿後の `private` の確かめ、トークンを取る手元の道具 | §10 の投稿の行 |
-| 15 | 生成と投稿のワークフロー (H: workflow のファイルは人) | 5〜14 | §7.1・§7.2 の YAML の案と、受け渡し (今日の成功した generate を探す)・間に合わないときの通知のコードを Issue に書く。Environment `youtube` | 受け渡しの単体テスト。dry-run の `workflow_dispatch` で通る |
-| 16 | 通しの確認 (L、H: テスト用チャンネル) | 11, 15 | dry-run で横と Shorts ができる。テスト用チャンネルに非公開で上がる。8 日以上続けて動き、トークンが切れない | — (実機) |
-| 17 | (条件つき) 描画を公開のリポジトリに分ける (H: リポジトリ・R2・トークンは人) | 4 の結論が「分ける」のとき | §9.1 の仕組み。公開の側のログに台本の文が出ない | 受け渡しの単体テスト (R2 はモック) |
+| # | Issue | 依存 | ラベル | 受け入れ条件 (要点) | テストケースの案 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **プロジェクト初期化** | なし | I, H (CI の workflow とブランチ保護) | `package.json` (pnpm・Node の版の固定)、TS の設定 (strict)、ESLint・Prettier・Vitest、scripts の `lint`/`typecheck`/`test`/`format:check` が通る。`.gitignore` から Expo・Supabase・Workers の行を外し `runs/`・`audition/` を足す。`.env.example`。`config/exclude.json` (空)。`ci.yml` の案を Issue に貼り、人が置く。`AGENTS.md` の Commands を確定する (人) | 空のテストが 1 件通る。崩した整形で `format:check` が落ちる |
+| 2 | コアの型・台本のスキーマ・実行器 | 1 | P | §4 の Zod のスキーマ (切り抜きの `shorts`、`pronunciations`)、`Candidate`/`Topic` の型、`manifest.json`、`--from`/`--to`/`--dry-run`、設定の読み込み (`containsSyntheticMedia`・BGM・重複の日数) | §10 のスキーマと実行器の行 |
+| 3 | 描画の入力の形 (`RenderInput`) と切り離し | 2 | P | `src/render/schema.ts`、`src/render/` から他を import しない lint のルール、`pnpm vf render --input --out` の CLI の骨組み (描画の中身は 14) | スキーマの正誤。import のルールに違反する例が lint で落ちる |
+| 4 | PoC: 処理時間の計測 | 1, 3 | I, L, H (計測の workflow と一時の公開のリポジトリ) | §11 の 1〜6 を、非公開 2 vCPU と公開 4 vCPU で 3 回ずつ測る。結果を ADR 0001 に追記し、§9.2 の表を埋める | — (計測) |
+| 5 | 状態の保存 (state ブランチ) | 2 | P | 読み書き、初回の作成、30 日より古いスナップショットの削除、`selected`/`published`、push の競合の再試行 | 一時の git リポジトリで読み書き・削除・競合 |
+| 6 | ソース: GitHub Search と星の前日差 | 2, 5 | P | §5.2 の検索、スナップショット、差の計算、README の取得 | §10 のソース・選定の行 |
+| 7 | ソース: RSS と HN | 2 | P | Zenn・Qiita・はてな・GitHub Blog・HN。GitHub の URL の寄せ | 同上 |
+| 8 | 選定と重複除外 | 5, 6, 7 | P | §5.3・§5.4。除外の一覧、LLM での選択と、失敗のときの点数の 1 位 | 同上 |
+| 9 | 台本の生成 (Gemini → Groq) と検査 | 2, 10 | P | 予備の連鎖、§4 の検査、Shorts の節の選択、プロンプトの版を残す。プロンプトに辞書の語を渡し、`pronunciations` (読みの案) を出させ、検査し、`pronunciation-report.json` (LLM の案・未登録の語) を書く (§3.4)。モデル名を定数にし確かめた日を書く | §10 の台本と読みの辞書の行 (LLM の案の検査、未登録の語の検出) |
+| 10 | **読みの辞書** | 2 | P | `config/pronunciation.json` のスキーマと検証、初めの語 (50〜100 語)、VOICEVOX 互換のアダプターの `getUserDict`/`replaceUserDict`、`mode: "replace"` の置き換え、`pnpm vf dict suggest --run-id` (報告から下書き)。ユーザー辞書の API の項目は使う版の `/docs` で確かめる | 辞書のファイルの検証 (カタカナ以外・モーラ数を超えるアクセント・表記の重なり)。置き換え。ユーザー辞書の API はモック。下書きの出力 |
+| 11 | **声の試聴の道具** | 2, 10 | P | §3.3。VOICEVOX と AivisSpeech (同じアダプター)、`voices list`・`voices audition`・`voices say`、決まった台本、辞書あり・なし (`--dict`)、ユーザー辞書の退避と復元、`results.csv`・`index.html`・RTF の中央値。アダプターは本番 (13) と共有する | HTTP はモック (`/speakers`・`/audio_query`・`/synthesis`・ユーザー辞書の fixture)。途中で失敗しても辞書が戻る。辞書あり・なしで 2 つの WAV。RTF の計算と温めの除外。ファイル名の置き換え。エンジンが動いていないときの表示 |
+| 12 | **エンジンと声の選択** | 11 | D | 持ち主が手元で試聴し、エンジン・話者・スタイルを決め、規約とクレジットの要否を確かめる。初めの辞書の読みも聞いて直す。設定の値と ADR 0002 の追記はエージェントが反映 | — (人) |
+| 13 | 音声: タイムライン・`render-input` の組み立て | 3, 10, 11 (12 は仮の声で先に進めてよい) | P | 設定の声で合成。synth の始めに辞書と LLM の案をユーザー辞書に入れる。間、Shorts の WAV の使い回しと `hook`/`outro` の合成、58 秒の切り詰め、クレジット | §10 の音声の行 |
+| 14 | 描画: Remotion の横と Shorts の切り抜き、サムネ | 3, 4, 13 | P (通しの描画は L) | 2 つの Composition (Shorts は選んだ節を縦の構図で)、テーマ 3 種以上、`Visual` の部品、字幕、`calculateMetadata`、BGM の切り替え (既定は無し)。`render-input/` だけで動く | §10 の描画の行 |
+| 15 | 投稿: YouTube と dry-run | 2 | P, H (Google Cloud の設定とトークンの取得) | `privacyStatus: "private"` の固定、`publishAt` を送らない、メタデータ (出典・クレジット・AI の注記・Shorts に本編の URL)、`containsSyntheticMedia` を設定から、resumable upload、二重の投稿の防止、投稿後の `private` の確かめ、トークンを取る手元の道具 | §10 の投稿の行 |
+| 16 | 生成と投稿のワークフロー | 5〜15 | I, H (workflow のファイル) | §7.1・§7.2 の YAML の案と、受け渡し (今日の成功した generate を探す)・間に合わないときの通知のコードを Issue に書く。読みの報告をジョブのサマリーに出す。Environment `youtube` | 受け渡しの単体テスト。dry-run の `workflow_dispatch` で通る |
+| 17 | 通しの確認 | 12, 16 | I, L, H (テスト用チャンネル) | dry-run で横と Shorts ができる。テスト用チャンネルに非公開で上がる。8 日以上続けて動き、トークンが切れない | — (実機) |
+| 18 | (条件つき) 描画を公開のリポジトリに分ける | 4 の結論が「分ける」のとき | I, H (リポジトリ・R2・トークン) | §9.1 の仕組み。公開の側のログに台本の文が出ない | 受け渡しの単体テスト (R2 はモック) |
 
-- 4 (PoC) は 2・3 と並べて早く始め、13 の前に結論を出す。PoC の音声は VOICEVOX で測る。11 で別のエンジンを選んだら、そのエンジンの Actions での速さを追加で測る。
-- 16 は、ADR 0003 の Google Cloud の設定 (人) と、11 の声の選択が終わってから始める。
+- 4 (PoC) は 2・3 と並べて早く始め、14 の前に結論を出す。PoC の音声は VOICEVOX で測る。12 で AivisSpeech を選んだら、Actions での速さを追加で測る。
+- 10 (辞書) は 11 (試聴) の前に要る。辞書あり・なしを聞き比べるため。
+- 17 は、ADR 0003 の Google Cloud の設定 (人) と、12 の声の選択が終わってから始める。
 
 ## 13. リスク
 
@@ -559,7 +616,7 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 | 量産のポリシーに触れる | チャンネルの停止、将来の収益化の不可 | §8 |
 | cron の遅れ・落ち | その日の動画がない | 許す (1 日 1 本を超えない)。続けて落ちたら通知 |
 | state ブランチの書き込みの競合 | スナップショットが抜ける | `concurrency`、push の失敗の再試行 |
-| VOICEVOX の読み間違い (英字の製品名) | 聞きにくい | `reading` の欄、ユーザー辞書 (設定に置く) |
+| 読み間違い (英字の略語・製品名) | 聞きにくい、誤った情報に聞こえる | §3.4 の辞書・LLM の読みの案・未登録の語の報告、持ち主の確認 |
 | 外部の仕様の変更 (モデルの停止・クォータ) | 動かなくなる | 定数に確かめた日を書き、失敗の通知で気づく |
 
 ## 14. 決定と未決事項
@@ -569,7 +626,8 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 | 論点 | 決定 | 書いた所 |
 | --- | --- | --- |
 | OAuth | 案 1 (External・本番・Google の検証は受けず自分だけ) | [ADR 0003](../adr/0003-youtube-oauth.md) |
-| 声 | 1 人のナレーション。エンジンは VOICEVOX を既定の推奨とし、最終の選択は持ち主の試聴の後 (VOICEVOX・AivisSpeech・Gemini TTS) | §3.3、[ADR 0002](../adr/0002-speech-engine.md) |
+| 声 | 1 人のナレーション。エンジンは VOICEVOX を既定の推奨とし、最終の選択は持ち主の試聴の後 (VOICEVOX・AivisSpeech。Gemini TTS は対象外) | §3.3、[ADR 0002](../adr/0002-speech-engine.md) |
+| 読み | 技術の用語の辞書をリポジトリで持ち、両方のエンジンのユーザー辞書に入れる。LLM に読みの案を出させ、未登録の語を報告する | §3.4 |
 | AI の開示 | 概要欄に注記、`containsSyntheticMedia: false` (設定の値) | §8 |
 | スクリーンショット・ロゴ・OG 画像 | 使わない | §8 |
 | 画像 | テンプレートの描画だけ | §8 |
@@ -594,4 +652,5 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 - Gemini の無料枠の RPM / RPD、`youtube.upload` が sensitive か restricted か
 - 本番・未検証の OAuth で 7 日の制限が本当になくなるか (8 日以上の実機の確認)
 - カスタムのサムネの前提 (チャンネルの確認)
+- VOICEVOX ENGINE と AivisSpeech Engine のユーザー辞書の API の細部 (項目の名前、アクセントの型の数え方、表記の正規化、AivisSpeech での当たり方)。実装のときに使う版の `/docs` で確かめる
 - 記事の本文の取り方: RSS は要約しか持たないことが多い。記事のページの HTML を取ってよいかはサイトごとの規約による。最初の版は、記事は RSS の要約と題、Qiita API v2 の本文だけで台本を作り、足りないものは選ばない
