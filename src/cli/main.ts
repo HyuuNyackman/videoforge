@@ -4,6 +4,7 @@ import { loadConfig } from "../core/config.js";
 import { DICT_USAGE, runDictCommand } from "./dict.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
 import { PublishError, createUploadStage, formatPublishError } from "../publish/index.js";
+import { createScriptStage } from "../script/index.js";
 import { renderCommand, type RenderFn } from "../render/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
@@ -108,10 +109,11 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
 
     const config = await loadConfig(values.config);
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
-    // upload は実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
+    // upload・script は実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
     const uploadStage = createUploadStage({ env, now });
+    const scriptStage = createScriptStage({ env });
     const defaultStages = PIPELINE_STAGES.map((stage) =>
-      stage.name === "upload" ? uploadStage : stage,
+      stage.name === "upload" ? uploadStage : stage.name === "script" ? scriptStage : stage,
     );
     const stages = (cli.stages ?? defaultStages).filter((stage) => allowed.includes(stage.name));
     log(`runId: ${runId}`);
