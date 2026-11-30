@@ -3,6 +3,7 @@ name: ci
 on:
   pull_request:
     branches: [develop, main]
+    types: [opened, reopened, synchronize, ready_for_review]
   push:
     branches: [develop]
 
@@ -61,3 +62,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+
+  # agent/ ブランチの develop 向けの PR に、自動マージを設定する。
+  # マージは、ブランチ保護の必須チェックがすべて通ったときに GitHub が行う。
+  # fork からの PR とドラフトは、呼び出し先の条件で対象外になる。
+  auto-merge:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: HyuuNyackman/agent-dev-kit/.github/workflows/agent-auto-merge.yml@99ad25f19b64fd638726428de4020b797fcf4fde # v1.5.0
