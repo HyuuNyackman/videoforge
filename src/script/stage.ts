@@ -2,12 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StageDefinition } from "../core/runner.js";
 import { Topic } from "../core/types.js";
-import {
-  createGeminiClient,
-  createGroqClient,
-  type FetchFn,
-  type LlmClient,
-} from "../llm/index.js";
+import { llmClientsFromEnv, type FetchFn, type LlmClient } from "../llm/index.js";
 import {
   DEFAULT_DICTIONARY_PATH,
   loadPronunciationDictionary,
@@ -32,16 +27,12 @@ export interface ScriptStageDeps {
   clients?: readonly LlmClient[];
 }
 
-function clientsFromEnv(deps: ScriptStageDeps, log: (m: string) => void): LlmClient[] {
+function clientsForRun(deps: ScriptStageDeps, log: (m: string) => void): LlmClient[] {
   if (deps.clients) return [...deps.clients];
-  const fetchOption = deps.fetch ? { fetch: deps.fetch } : {};
-  const clients: LlmClient[] = [];
-  const gemini = deps.env.GEMINI_API_KEY;
-  const groq = deps.env.GROQ_API_KEY;
-  if (gemini) clients.push(createGeminiClient({ apiKey: gemini, ...fetchOption }));
-  else log("script: GEMINI_API_KEY がないので Gemini は使いません");
-  if (groq) clients.push(createGroqClient({ apiKey: groq, ...fetchOption }));
-  else log("script: GROQ_API_KEY がないので Groq は使いません");
+  const clients = llmClientsFromEnv(deps.env, {
+    log,
+    ...(deps.fetch ? { fetch: deps.fetch } : {}),
+  });
   if (clients.length === 0) {
     throw new ScriptGenerationError("GEMINI_API_KEY か GROQ_API_KEY が要ります");
   }
@@ -76,7 +67,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         };
       } else {
         result = await generateScript({
-          clients: clientsFromEnv(deps, ctx.log),
+          clients: clientsForRun(deps, ctx.log),
           topic,
           dictionary,
           log: ctx.log,

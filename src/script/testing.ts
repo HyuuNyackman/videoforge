@@ -1,4 +1,4 @@
-import type { LlmClient, LlmRequest } from "../llm/index.js";
+import type { LlmClient } from "../llm/index.js";
 import { LlmError } from "../llm/index.js";
 import type { Topic } from "../core/types.js";
 import type { PronunciationDictionary } from "../speech/dictionary/index.js";
@@ -22,7 +22,7 @@ export function mockClient(id: string, replies: (string | Error)[]): LlmClient &
     id,
     model: `${id}-model`,
     calls: 0,
-    async generateJson(_request: LlmRequest) {
+    async generateJson() {
       const next = replies[client.calls++];
       if (next === undefined) throw new LlmError(`${id}: 返答が尽きました`);
       if (next instanceof Error) throw next;
