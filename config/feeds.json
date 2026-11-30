@@ -1,0 +1,31 @@
+{
+  "feeds": [
+    { "id": "zenn", "name": "Zenn", "url": "https://zenn.dev/feed", "kind": "article" },
+    {
+      "id": "qiita",
+      "name": "Qiita",
+      "url": "https://qiita.com/popular-items/feed.atom",
+      "kind": "article"
+    },
+    {
+      "id": "hatena-it",
+      "name": "はてなブックマーク (テクノロジー)",
+      "url": "https://b.hatena.ne.jp/hotentry/it.rss",
+      "kind": "article"
+    },
+    {
+      "id": "github-blog",
+      "name": "GitHub Blog",
+      "url": "https://github.blog/feed/",
+      "kind": "news"
+    },
+    {
+      "id": "github-changelog",
+      "name": "GitHub Changelog",
+      "url": "https://github.blog/changelog/feed/",
+      "kind": "news"
+    }
+  ],
+  "maxItemsPerFeed": 30,
+  "hn": { "topStories": 30 }
+}
