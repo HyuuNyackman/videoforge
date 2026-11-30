@@ -525,7 +525,7 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 
 | # | Issue | 依存 | 受け入れ条件 (要点) | テストケースの案 |
 | --- | --- | --- | --- | --- |
-| 1 | **プロジェクト初期化** (H: CI の workflow とブランチ保護は人) | なし | `package.json` (pnpm・Node の版の固定)、TS の設定 (strict)、ESLint・Prettier・Vitest、scripts の `lint`/`typecheck`/`test`/`format:check` が通る。`.gitignore` から Expo・Supabase・Workers の行を外し `runs/` を足す。`.env.example`。`config/exclude.json` (空)。`ci.yml` の案を Issue に貼り、人が置く。`AGENTS.md` の Commands を確定する (人) | 空のテストが 1 件通る。崩した整形で `format:check` が落ちる |
+| 1 | **プロジェクト初期化** (H: CI の workflow とブランチ保護は人) | なし | `package.json` (pnpm・Node の版の固定)、TS の設定 (strict)、ESLint・Prettier・Vitest、scripts の `lint`/`typecheck`/`test`/`format:check` が通る。`.gitignore` から Expo・Supabase・Workers の行を外し `runs/`・`audition/` を足す。`.env.example`。`config/exclude.json` (空)。`ci.yml` の案を Issue に貼り、人が置く。`AGENTS.md` の Commands を確定する (人) | 空のテストが 1 件通る。崩した整形で `format:check` が落ちる |
 | 2 | コアの型・台本のスキーマ・実行器 | 1 | §4 の Zod のスキーマ (切り抜きの `shorts`)、`Candidate`/`Topic` の型、`manifest.json`、`--from`/`--to`/`--dry-run`、設定の読み込み (`containsSyntheticMedia`・BGM・重複の日数) | §10 のスキーマと実行器の行 |
 | 3 | 描画の入力の形 (`RenderInput`) と切り離し | 2 | `src/render/schema.ts`、`src/render/` から他を import しない lint のルール、`pnpm vf render --input --out` の CLI の骨組み (描画の中身は 11) | スキーマの正誤。import のルールに違反する例が lint で落ちる |
 | 4 | PoC: 処理時間の計測 (L、H: 計測の workflow と一時の公開のリポジトリは人) | 1, 3 | §11 の 1〜6 を、非公開 2 vCPU と公開 4 vCPU で 3 回ずつ測る。結果を ADR 0001 に追記し、§9.2 の表を埋める | — (計測) |
