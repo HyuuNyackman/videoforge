@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import type { Candidate } from "../core/index.js";
+import { LlmError, type LlmClient, type LlmRequest } from "../llm/index.js";
+import { createLlmTopicChooser } from "./llm-chooser.js";
+import { selectTopic } from "./select.js";
+
+const candidates: Candidate[] = [
+  {
+    key: "github:a/one",
+    kind: "repo",
+    sourceId: "github-search",
+    title: "a/one",
+    url: "https://github.com/a/one",
+    stars: 10,
+  },
+  {
+    key: "github:b/two",
+    kind: "repo",
+    sourceId: "github-search",
+    title: "b/two",
+    url: "https://github.com/b/two",
+    stars: 5,
+  },
+];
+
+function client(id: string, reply: string | Error, seen: LlmRequest[] = []): LlmClient {
+  return {
+    id,
+    model: `${id}-m`,
+    async generateJson(request) {
+      seen.push(request);
+      if (reply instanceof Error) throw reply;
+      return reply;
+    },
+  };
+}
+
+const answer = (key: string) => JSON.stringify({ key, reason: "理由" });
+
+describe("createLlmTopicChooser", () => {
+  it("答えを返し、スキーマの key を候補に限る", async () => {
+    const seen: LlmRequest[] = [];
+    const chooser = createLlmTopicChooser([client("gemini", answer("github:b/two"), seen)]);
+    expect(await chooser.choose({ candidates })).toEqual({ key: "github:b/two", reason: "理由" });
+    const properties = seen[0]!.jsonSchema.properties as { key: { enum: string[] } };
+    expect(properties.key.enum).toEqual(["github:a/one", "github:b/two"]);
+  });
+
+  it("1 つ目が失敗しても、次のクライアントで選ぶ", async () => {
+    const chooser = createLlmTopicChooser([
+      client("gemini", new LlmError("HTTP 503")),
+      client("groq", answer("github:a/one")),
+    ]);
+    expect(await chooser.choose({ candidates })).toMatchObject({ key: "github:a/one" });
+  });
+
+  it("候補にない key や壊れた答えは次へ回し、全部だめなら投げる", async () => {
+    const chooser = createLlmTopicChooser([
+      client("gemini", answer("github:x/none")),
+      client("groq", "not json"),
+    ]);
+    await expect(chooser.choose({ candidates })).rejects.toThrow(/LLM で選べませんでした/);
+  });
+
+  it("選定は、全部失敗したら点数の 1 位に戻る", async () => {
+    const chooser = createLlmTopicChooser([client("gemini", new LlmError("down"))]);
+    const result = await selectTopic({
+      candidates,
+      history: [],
+      exclude: { keywords: [], owners: [], domains: [] },
+      dedupe: { publishedDays: 90, selectedDays: 3 },
+      today: "2026-11-30",
+      now: new Date("2026-11-30T00:00:00Z"),
+      chooser,
+    });
+    expect(result.method).toBe("score");
+  });
+});

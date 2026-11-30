@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { checkCopy, checkRoles, checkScript } from "./check.js";
+import { fixtureScript } from "./fixture.js";
+import { topic } from "./testing.js";
+
+function withLine(text: string) {
+  const script = fixtureScript(topic.key);
+  script.sections[1]!.lines[0]!.text = text;
+  return script;
+}
+
+describe("checkCopy", () => {
+  const source =
+    "この道具は小さな部品を組み合わせて画面を作るためのライブラリで、設定は一つのファイルにまとめます。";
+
+  it("30 字の一致を写しとして見つける", () => {
+    const copied = [...source].slice(5, 35).join("");
+    expect([...copied]).toHaveLength(30);
+    const { problems } = checkCopy(withLine(`ええと、${copied}らしいです。`), source);
+    expect(problems.some((p) => p.code === "copy-run" && p.lineId === "s2-l1")).toBe(true);
+  });
+
+  it("29 字の一致は写しとしない", () => {
+    const copied = [...source].slice(5, 34).join("");
+    const { problems } = checkCopy(withLine(`ええと、${copied}らしいです。`), source);
+    expect(problems.filter((p) => p.code === "copy-run")).toEqual([]);
+  });
+
+  it("空白と全角・半角の違いを無視して比べる", () => {
+    const { problems } = checkCopy(
+      withLine(
+        "Ｚｏｄ は 小さな部品を 組み合わせて画面を作るための ライブラリで、設定は一つのファイル",
+      ),
+      "zod は小さな部品を組み合わせて画面を作るためのライブラリで、設定は一つのファイルにまとめる",
+    );
+    expect(problems.some((p) => p.code === "copy-run")).toBe(true);
+  });
+
+  it("5 文字の並びの重なりが多いと報告する", () => {
+    const script = fixtureScript(topic.key);
+    const all = script.sections.flatMap((s) => s.lines).map((l) => l.text);
+    const { problems, stats } = checkCopy(script, all.join("。"));
+    expect(stats.copyRatio).toBeGreaterThan(0.2);
+    expect(problems.some((p) => p.code === "copy-ngram")).toBe(true);
+  });
+
+  it("元の本文と関係のない台本は通る", () => {
+    expect(checkScript(fixtureScript(topic.key), topic).ok).toBe(true);
+  });
+});
+
+describe("checkRoles", () => {
+  it("usecase と caveat の節がなければ問題にする", () => {
+    const script = fixtureScript(topic.key);
+    script.sections = script.sections.filter((s) => s.role !== "usecase" && s.role !== "caveat");
+    expect(checkRoles(script).map((p) => p.message)).toEqual([
+      expect.stringContaining("usecase"),
+      expect.stringContaining("caveat"),
+    ]);
+  });
+});

@@ -1,0 +1,70 @@
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseConfig } from "../core/config.js";
+import { runStages } from "../core/runner.js";
+import { PronunciationReport } from "../speech/dictionary/index.js";
+import { Script } from "../core/script-schema.js";
+import { fixtureScript } from "./fixture.js";
+import { createScriptStage } from "./stage.js";
+import { mockClient, topic } from "./testing.js";
+
+async function setup() {
+  const dir = await mkdtemp(join(tmpdir(), "vf-script-"));
+  const runDir = join(dir, "run");
+  const { mkdir } = await import("node:fs/promises");
+  await mkdir(runDir);
+  await writeFile(join(runDir, "topic.json"), JSON.stringify(topic));
+  const dictionaryPath = join(dir, "dict.json");
+  await writeFile(dictionaryPath, JSON.stringify({ version: 1, entries: [] }));
+  const config = parseConfig({ sources: ["rss"] });
+  return { runDir, dictionaryPath, config };
+}
+
+describe("createScriptStage", () => {
+  it("dry-run ではキーなしで fixture を返し、3 つのファイルを書く", async () => {
+    const { runDir, dictionaryPath, config } = await setup();
+    const stage = createScriptStage({ env: {}, dictionaryPath });
+    await runStages({
+      stages: [stage],
+      to: "script",
+      ctx: { runId: "r", runDir, config, dryRun: true, log: () => {} },
+    });
+    const script = Script.parse(JSON.parse(await readFile(join(runDir, "script.json"), "utf8")));
+    expect(script.topicKey).toBe(topic.key);
+    const report = PronunciationReport.parse(
+      JSON.parse(await readFile(join(runDir, "pronunciation-report.json"), "utf8")),
+    );
+    expect(report.proposals).toEqual([{ surface: "Zod", reading: "ゾッド" }]);
+    const check = JSON.parse(await readFile(join(runDir, "script.check.json"), "utf8"));
+    expect(check).toMatchObject({ ok: true, client: "fixture" });
+  });
+
+  it("本番の実行ではクライアントを使い、辞書にない語を報告に書く", async () => {
+    const { runDir, dictionaryPath, config } = await setup();
+    const script = fixtureScript(topic.key);
+    script.sections[1]!.lines[0]!.text = "Vite の話もします。";
+    const client = mockClient("gemini", [JSON.stringify(script)]);
+    const stage = createScriptStage({ env: {}, dictionaryPath, clients: [client] });
+    await runStages({
+      stages: [stage],
+      to: "script",
+      ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
+    });
+    const report = JSON.parse(await readFile(join(runDir, "pronunciation-report.json"), "utf8"));
+    expect(report.unregistered).toContainEqual({ surface: "Vite", count: 1 });
+  });
+
+  it("キーがなければ、本番の実行は分かる言葉で失敗する", async () => {
+    const { runDir, dictionaryPath, config } = await setup();
+    const stage = createScriptStage({ env: {}, dictionaryPath });
+    await expect(
+      runStages({
+        stages: [stage],
+        to: "script",
+        ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
+      }),
+    ).rejects.toThrow(/GEMINI_API_KEY/);
+  });
+});

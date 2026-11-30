@@ -9,6 +9,10 @@ export const PronunciationReport = z.object({
   unregistered: z
     .array(z.object({ surface: z.string(), count: z.number().int().min(1) }))
     .default([]),
+  /** 検査で捨てた案と、その理由 (カタカナでない・台本にない・辞書にある・重複) */
+  dropped: z
+    .array(z.object({ surface: z.string(), reading: z.string(), reason: z.string() }))
+    .default([]),
 });
 export type PronunciationReport = z.infer<typeof PronunciationReport>;
 

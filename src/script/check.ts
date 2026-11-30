@@ -1,0 +1,103 @@
+import type { Script } from "../core/script-schema.js";
+import type { Topic } from "../core/types.js";
+
+/** 元の本文と、これ以上の長さで同じ文字列が続いたら写しとみなす (文字数)。 */
+export const COPY_RUN_LIMIT = 30;
+/** セリフの 5 文字の並びのうち、元の本文にもある割合の上限。初めの値で、使いながら見直す。 */
+export const COPY_NGRAM_MAX_RATIO = 0.2;
+const NGRAM = 5;
+
+export interface CheckProblem {
+  code: "copy-run" | "copy-ngram" | "missing-role";
+  message: string;
+  /** 問題のあるセリフの id */
+  lineId?: string;
+}
+
+export interface ScriptCheck {
+  ok: boolean;
+  problems: CheckProblem[];
+  stats: { copyRatio: number };
+}
+
+/** 比べる前の形: 全角・半角をそろえ、小文字にし、空白を除く。 */
+function normalize(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+}
+
+function grams(text: string): string[] {
+  const chars = [...text];
+  const out: string[] = [];
+  for (let i = 0; i + NGRAM <= chars.length; i++) out.push(chars.slice(i, i + NGRAM).join(""));
+  return out;
+}
+
+/** 台本のセリフ (本編と Shorts の始め・終わり)。 */
+export function scriptLines(script: Script): { id: string; text: string }[] {
+  return [
+    ...script.sections.flatMap((section) => section.lines),
+    script.shorts.hook,
+    script.shorts.outro,
+  ];
+}
+
+/** 元の本文の写しの検査。 */
+export function checkCopy(script: Script, source: string): Pick<ScriptCheck, "problems" | "stats"> {
+  const problems: CheckProblem[] = [];
+  const src = normalize(source);
+  const srcGrams = new Set(grams(src));
+  const lineGrams = new Set<string>();
+
+  for (const line of scriptLines(script)) {
+    const chars = [...normalize(line.text)];
+    for (let i = 0; i + COPY_RUN_LIMIT <= chars.length; i++) {
+      const window = chars.slice(i, i + COPY_RUN_LIMIT).join("");
+      if (src.includes(window)) {
+        problems.push({
+          code: "copy-run",
+          lineId: line.id,
+          message: `${line.id}: 元の本文と ${COPY_RUN_LIMIT} 字以上同じ文字列が続いています (「${window}」)。自分の言葉で言い換えてください`,
+        });
+        break;
+      }
+    }
+    for (const gram of grams(chars.join(""))) lineGrams.add(gram);
+  }
+
+  let shared = 0;
+  for (const gram of lineGrams) if (srcGrams.has(gram)) shared++;
+  const copyRatio = lineGrams.size === 0 ? 0 : shared / lineGrams.size;
+  if (copyRatio > COPY_NGRAM_MAX_RATIO) {
+    problems.push({
+      code: "copy-ngram",
+      message: `元の本文と重なる表現が多すぎます (${(copyRatio * 100).toFixed(0)}%、上限 ${COPY_NGRAM_MAX_RATIO * 100}%)`,
+    });
+  }
+  return { problems, stats: { copyRatio } };
+}
+
+/** 必須の節 (`usecase`・`caveat`) があるか。 */
+export function checkRoles(script: Script): CheckProblem[] {
+  const problems: CheckProblem[] = [];
+  for (const role of ["usecase", "caveat"] as const) {
+    if (!script.sections.some((section) => section.role === role)) {
+      problems.push({
+        code: "missing-role",
+        message: `role が ${role} の節が要ります`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** 元の本文: 選んだ題材の説明と、README・記事の抜粋。 */
+export function topicSource(topic: Topic): string {
+  return [topic.description ?? "", topic.excerpt].join("\n");
+}
+
+/** 検証を通った台本の検査 (写し・必須の節)。 */
+export function checkScript(script: Script, topic: Topic): ScriptCheck {
+  const copy = checkCopy(script, topicSource(topic));
+  const problems = [...checkRoles(script), ...copy.problems];
+  return { ok: problems.length === 0, problems, stats: copy.stats };
+}

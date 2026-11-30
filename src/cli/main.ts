@@ -4,7 +4,9 @@ import { loadConfig } from "../core/config.js";
 import { DICT_USAGE, runDictCommand } from "./dict.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
 import { PublishError, createUploadStage, formatPublishError } from "../publish/index.js";
-import { createSelectStages } from "../select/index.js";
+import { llmClientsFromEnv } from "../llm/index.js";
+import { createScriptStage } from "../script/index.js";
+import { createLlmTopicChooser, createSelectStages } from "../select/index.js";
 import { createRemotionRender, renderCommand, type RenderFn } from "../render/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
@@ -112,13 +114,16 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
 
     const config = await loadConfig(values.config);
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
-    // upload は実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
+    // upload・script は実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
     const uploadStage = createUploadStage({ env, now });
-    // 選定の LLM はまだなく、点数の 1 位を選ぶ (台本の段階で本物を差し込む)
-    const selectStages = createSelectStages({ env, configPath: values.config, now });
+    // 選定と台本は、Gemini → Groq の順で LLM を使う。dry-run とキーなしでは使わない
+    const llmClients = dryRun ? [] : llmClientsFromEnv(env);
+    const chooser = llmClients.length > 0 ? createLlmTopicChooser(llmClients) : undefined;
+    const selectStages = createSelectStages({ env, configPath: values.config, now, chooser });
     const replaced: Partial<Record<StageName, StageDefinition>> = {
       collect: selectStages.collect,
       select: selectStages.select,
+      script: createScriptStage({ env }),
       upload: uploadStage,
     };
     const defaultStages = PIPELINE_STAGES.map((stage) => replaced[stage.name] ?? stage);
