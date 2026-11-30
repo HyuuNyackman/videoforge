@@ -1,7 +1,10 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { loadConfig } from "../core/config.js";
+import { DICT_USAGE, runDictCommand } from "./dict.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
+import { PublishError, createUploadStage, formatPublishError } from "../publish/index.js";
+import { createSelectStages } from "../select/index.js";
 import { createRemotionRender, renderCommand, type RenderFn } from "../render/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
@@ -22,7 +25,9 @@ const USAGE = `使い方:
 段階: collect, select, script, synth, render, upload, record
   generate は collect〜render、publish は upload〜record
   --from を指定すると、その段階から --to までを作り直す
-  --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)`;
+  --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)
+
+${DICT_USAGE}`;
 
 const DEFAULT_CONFIG = "config/videoforge.json";
 
@@ -55,6 +60,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         "run-id": { type: "string" },
         "dry-run": { type: "boolean", default: false },
         config: { type: "string", default: DEFAULT_CONFIG },
+        dict: { type: "string" },
         input: { type: "string" },
         out: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
@@ -64,6 +70,14 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     if (values.help || command === undefined) {
       log(USAGE);
       return values.help ? 0 : 2;
+    }
+    if (command === "dict") {
+      return await runDictCommand(rest, {
+        runId: values["run-id"],
+        dictPath: values.dict,
+        configPath: values.config,
+        log,
+      });
     }
     if (command === "render" && rest.length === 0) {
       // 描画は入力と出力のパスだけで動く。設定や runId は読まない
@@ -98,7 +112,17 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
 
     const config = await loadConfig(values.config);
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
-    const stages = (cli.stages ?? PIPELINE_STAGES).filter((stage) => allowed.includes(stage.name));
+    // upload は実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
+    const uploadStage = createUploadStage({ env, now });
+    // 選定の LLM はまだなく、点数の 1 位を選ぶ (台本の段階で本物を差し込む)
+    const selectStages = createSelectStages({ env, configPath: values.config, now });
+    const replaced: Partial<Record<StageName, StageDefinition>> = {
+      collect: selectStages.collect,
+      select: selectStages.select,
+      upload: uploadStage,
+    };
+    const defaultStages = PIPELINE_STAGES.map((stage) => replaced[stage.name] ?? stage);
+    const stages = (cli.stages ?? defaultStages).filter((stage) => allowed.includes(stage.name));
     log(`runId: ${runId}`);
     const results = await runStages({
       stages,
@@ -110,6 +134,10 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     log(results.map((r) => `${r.stage}=${r.status}`).join(" ") || "動かす段階がありません");
     return 0;
   } catch (error) {
+    if (error instanceof PublishError) {
+      log(`エラー: ${formatPublishError(error)}`);
+      return 1;
+    }
     log(`エラー: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }

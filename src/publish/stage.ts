@@ -1,0 +1,83 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { StageDefinition } from "../core/runner.js";
+import { PublishError } from "./errors.js";
+import { PublishPlan } from "./metadata.js";
+import { credentialsFromEnv, fetchAccessToken, type FetchFn } from "./oauth.js";
+import {
+  UPLOAD_FILE,
+  newUploadRecord,
+  readUploadRecord,
+  writeUploadRecord,
+  type PublishedHistoryEntry,
+} from "./record.js";
+import { uploadVideos } from "./upload.js";
+import { YouTubeClient } from "./youtube.js";
+
+export const PUBLISH_FILE = "publish.json";
+
+export interface UploadStageDeps {
+  env: Record<string, string | undefined>;
+  fetch?: FetchFn;
+  /** state の投稿の履歴。二重の防止に使う。なければ `upload.json` だけで判定する */
+  loadHistory?: () => Promise<readonly PublishedHistoryEntry[]>;
+  now?: () => Date;
+}
+
+async function readPlan(runDir: string): Promise<PublishPlan> {
+  const path = join(runDir, PUBLISH_FILE);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await readFile(path, "utf8"));
+  } catch (error) {
+    throw new PublishError("invalid-input", `${PUBLISH_FILE} を読めません: ${path}`, {
+      cause: error,
+    });
+  }
+  const parsed = PublishPlan.safeParse(raw);
+  if (!parsed.success) {
+    throw new PublishError("invalid-input", `${PUBLISH_FILE} の形が正しくありません`, {
+      cause: parsed.error,
+    });
+  }
+  return parsed.data;
+}
+
+/** `upload` の段階。dry-run では API を呼ばず、トークンも読まない。 */
+export function createUploadStage(deps: UploadStageDeps): StageDefinition {
+  return {
+    name: "upload",
+    inputs: [PUBLISH_FILE, "out"],
+    outputs: [UPLOAD_FILE],
+    hashExtra: (ctx) =>
+      `${ctx.config.formats.join(",")}:${ctx.config.youtube.containsSyntheticMedia}`,
+    run: async (ctx) => {
+      const plan = await readPlan(ctx.runDir);
+      const record = await readUploadRecord(ctx.runDir);
+      let client: YouTubeClient | undefined;
+      if (!ctx.dryRun) {
+        const accessToken = await fetchAccessToken(credentialsFromEnv(deps.env), deps.fetch);
+        client = new YouTubeClient({ accessToken, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+      }
+      const history = (await deps.loadHistory?.()) ?? [];
+      const results = await uploadVideos({
+        runId: ctx.runId,
+        runDir: ctx.runDir,
+        plan,
+        formats: ctx.config.formats,
+        containsSyntheticMedia: ctx.config.youtube.containsSyntheticMedia,
+        record,
+        history,
+        client,
+        dryRun: ctx.dryRun,
+        ...(deps.now ? { now: deps.now } : {}),
+        log: ctx.log,
+      });
+      // dry-run は記録を書き換えない。段階の出力として、なければ空のものだけ置く
+      if (ctx.dryRun && record === null) {
+        await writeUploadRecord(ctx.runDir, newUploadRecord(ctx.runId));
+      }
+      ctx.log(results.map((r) => `${r.format}=${r.action}`).join(" "));
+    },
+  };
+}

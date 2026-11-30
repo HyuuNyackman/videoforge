@@ -1,0 +1,124 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { Candidate, Topic, type StageContext, type StageDefinition } from "../core/index.js";
+import { collectCandidates, type Source, type SourceContext } from "../sources/index.js";
+import { recordSelected, toDateString, type StateData } from "../state/index.js";
+import type { ExcludeConfig } from "./exclude.js";
+import type { TopicChooser } from "./model.js";
+import { selectTopic } from "./select.js";
+
+export const CANDIDATES_FILE = "candidates.json";
+export const TOPIC_FILE = "topic.json";
+
+/** 段階が外に出るときに使うものをまとめた入れ物。 */
+export interface SelectDeps {
+  /** 設定で有効なソース。実行のたびに作る (dry-run では state に書かないものを返す) */
+  sources: (ctx: StageContext) => Source[] | Promise<Source[]>;
+  fetch?: typeof fetch;
+  /** 履歴を読む。なければ空の履歴 */
+  readHistory?: () => Promise<StateData["history"]>;
+  /** `selected` を書く。dry-run では呼ばない */
+  update?: (mutate: (data: StateData) => void) => Promise<void>;
+  loadExclude: () => Promise<ExcludeConfig>;
+  /** 選定の LLM。なければ点数の 1 位 */
+  chooser?: TopicChooser | undefined;
+  now?: () => Date;
+}
+
+function sourceContext(deps: SelectDeps, ctx: StageContext): SourceContext {
+  return {
+    fetch: deps.fetch ?? globalThis.fetch,
+    warn: (message) => ctx.log(`警告: ${message}`),
+  };
+}
+
+/** collect: 有効なソースの候補をまとめ、`candidates.json` に書く。 */
+export function createCollectStage(deps: SelectDeps): StageDefinition {
+  return {
+    name: "collect",
+    inputs: [],
+    outputs: [CANDIDATES_FILE],
+    hashExtra: (ctx) => ctx.config.sources.join(","),
+    run: async (ctx) => {
+      const sources = await deps.sources(ctx);
+      const { candidates, failures } = await collectCandidates(sources, sourceContext(deps, ctx));
+      if (candidates.length === 0) {
+        const detail = failures.map((f) => `${f.sourceId}: ${f.message}`).join(" / ");
+        throw new Error(`候補をひとつも集められませんでした${detail ? ` (${detail})` : ""}`);
+      }
+      ctx.log(
+        `collect: ${candidates.length} 件を集めました (失敗したソース: ${failures.length} 件)`,
+      );
+      await mkdir(ctx.runDir, { recursive: true });
+      await writeFile(
+        join(ctx.runDir, CANDIDATES_FILE),
+        `${JSON.stringify(candidates, null, 2)}\n`,
+      );
+    },
+  };
+}
+
+/** select: 候補から 1 つ選び、`topic.json` に書き、dry-run でなければ `selected` を記録する。 */
+export function createSelectStage(deps: SelectDeps): StageDefinition {
+  return {
+    name: "select",
+    inputs: [CANDIDATES_FILE],
+    outputs: [TOPIC_FILE],
+    hashExtra: (ctx) =>
+      `${ctx.config.dedupe.publishedDays}:${ctx.config.dedupe.selectedDays}:${deps.chooser?.id ?? ""}`,
+    run: async (ctx) => {
+      const now = (deps.now ?? (() => new Date()))();
+      const candidates = z
+        .array(Candidate)
+        .parse(JSON.parse(await readFile(join(ctx.runDir, CANDIDATES_FILE), "utf8")));
+      const history = (await deps.readHistory?.()) ?? [];
+      const picked = await selectTopic({
+        candidates,
+        history,
+        exclude: await deps.loadExclude(),
+        dedupe: ctx.config.dedupe,
+        today: toDateString(now),
+        now,
+        chooser: deps.chooser,
+        runId: ctx.runId,
+        log: ctx.log,
+      });
+
+      const sourceCtx = sourceContext(deps, ctx);
+      const source = (await deps.sources(ctx)).find((s) => s.id === picked.candidate.sourceId);
+      let detail: { excerpt: string; license?: string | undefined } = {
+        excerpt: picked.candidate.description ?? picked.candidate.title,
+      };
+      if (source) {
+        try {
+          detail = await source.fetchDetail(picked.candidate, sourceCtx);
+        } catch (error) {
+          ctx.log(
+            `警告: 本文を取れなかったので、説明で代用します: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
+      }
+      const topic = Topic.parse({
+        ...picked.candidate,
+        ...detail,
+        reason: picked.reason,
+        selectedAt: now.toISOString(),
+      });
+      await mkdir(ctx.runDir, { recursive: true });
+      await writeFile(join(ctx.runDir, TOPIC_FILE), `${JSON.stringify(topic, null, 2)}\n`);
+      ctx.log(`select: ${picked.key} を選びました (${picked.method})`);
+
+      if (ctx.dryRun) {
+        ctx.log("select: dry-run なので state に記録しません");
+        return;
+      }
+      if (!deps.update) throw new Error("state に書き込めないため、選んだ題材を記録できません");
+      await deps.update((data) =>
+        recordSelected(data, { key: picked.key, runId: ctx.runId, date: toDateString(now) }),
+      );
+    },
+  };
+}
