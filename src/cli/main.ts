@@ -1,0 +1,99 @@
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { loadConfig } from "../core/config.js";
+import { runStages, type StageDefinition } from "../core/runner.js";
+import { PIPELINE_STAGES } from "../core/stages.js";
+import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
+
+export interface CliEnv {
+  stages?: readonly StageDefinition[];
+  env?: Record<string, string | undefined>;
+  now?: () => Date;
+  log?: (message: string) => void;
+}
+
+const USAGE = `使い方:
+  vf generate [--from <段階>] [--to <段階>] [--run-id <id>] [--dry-run] [--config <パス>]
+  vf publish  --run-id <id> [--from <段階>] [--to <段階>] [--dry-run] [--config <パス>]
+
+段階: collect, select, script, synth, render, upload, record
+  generate は collect〜render、publish は upload〜record
+  --from を指定すると、その段階から --to までを作り直す
+  --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)`;
+
+const DEFAULT_CONFIG = "config/videoforge.json";
+
+/** 日本時間の日付 `YYYYMMDD`。 */
+function jstDate(now: Date): string {
+  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return jst.toISOString().slice(0, 10).replaceAll("-", "");
+}
+
+function stageArg(label: string, value: string | undefined, allowed: readonly StageName[]) {
+  if (value === undefined) return undefined;
+  if (!isStageName(value) || !allowed.includes(value)) {
+    throw new Error(`${label} に指定できない段階です: ${value} (${allowed.join(", ")})`);
+  }
+  return value;
+}
+
+/** CLI の本体。終了コードを返す。 */
+export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<number> {
+  const log = cli.log ?? ((message: string) => console.log(message));
+  const env = cli.env ?? process.env;
+  const now = cli.now ?? (() => new Date());
+  try {
+    const { values, positionals } = parseArgs({
+      args: [...argv],
+      allowPositionals: true,
+      options: {
+        from: { type: "string" },
+        to: { type: "string" },
+        "run-id": { type: "string" },
+        "dry-run": { type: "boolean", default: false },
+        config: { type: "string", default: DEFAULT_CONFIG },
+        help: { type: "boolean", short: "h", default: false },
+      },
+    });
+    const [command, ...rest] = positionals;
+    if (values.help || command === undefined) {
+      log(USAGE);
+      return values.help ? 0 : 2;
+    }
+    if (rest.length > 0 || (command !== "generate" && command !== "publish")) {
+      log(`不明なコマンドです: ${positionals.join(" ")}\n\n${USAGE}`);
+      return 2;
+    }
+
+    const allowed = command === "generate" ? GENERATE_STAGES : PUBLISH_STAGES;
+    const from = stageArg("--from", values.from, allowed);
+    const to = stageArg("--to", values.to, allowed);
+
+    let runId = values["run-id"];
+    if (runId === undefined) {
+      if (command === "publish") throw new Error("publish には --run-id が要ります");
+      runId = `${jstDate(now())}-${Math.random().toString(16).slice(2, 6)}`;
+    }
+    // runId はディレクトリ名に使うので、パスの区切りを含められない
+    if (!/^[A-Za-z0-9_-]+$/.test(runId)) {
+      throw new Error(`--run-id は英数字・_・- だけにしてください: ${runId}`);
+    }
+
+    const config = await loadConfig(values.config);
+    const dryRun = values["dry-run"] || env.DRY_RUN === "true";
+    const stages = (cli.stages ?? PIPELINE_STAGES).filter((stage) => allowed.includes(stage.name));
+    log(`runId: ${runId}`);
+    const results = await runStages({
+      stages,
+      from,
+      to,
+      now,
+      ctx: { runId, runDir: join(config.runsDir, runId), config, dryRun, log },
+    });
+    log(results.map((r) => `${r.stage}=${r.status}`).join(" ") || "動かす段階がありません");
+    return 0;
+  } catch (error) {
+    log(`エラー: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
+}
