@@ -1,0 +1,6 @@
+{
+  "required_checks": ["lint", "typecheck", "test", "format-check"],
+  "develop_branch": "develop",
+  "main_branch": "main",
+  "delete_branch_on_merge": true
+}
