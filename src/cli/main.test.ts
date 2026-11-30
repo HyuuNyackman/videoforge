@@ -87,3 +87,28 @@ describe("main", () => {
     expect(await main(["render"], t.env)).toBe(2);
   });
 });
+
+describe("main dict suggest", () => {
+  it("報告から下書きを出す", async () => {
+    const { dir, config, lines, env } = await setup();
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(join(dir, "runs", "r1"), { recursive: true });
+    await writeFile(
+      join(dir, "runs", "r1", "pronunciation-report.json"),
+      JSON.stringify({ proposals: [{ surface: "Hono", reading: "ホノ" }], unregistered: [] }),
+    );
+    const code = await main(["dict", "suggest", "--run-id", "r1", "--config", config], env);
+    expect(code).toBe(0);
+    expect(JSON.parse(lines.join("\n")).entries[0]).toMatchObject({
+      surface: "Hono",
+      reading: "ホノ",
+    });
+  });
+
+  it("--run-id がないとエラー、不明なサブコマンドは使い方", async () => {
+    const { config, lines, env } = await setup();
+    expect(await main(["dict", "suggest", "--config", config], env)).toBe(1);
+    expect(await main(["dict", "nope"], env)).toBe(2);
+    expect(lines.join("\n")).toContain("--run-id");
+  });
+});
