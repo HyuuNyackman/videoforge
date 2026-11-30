@@ -7,7 +7,7 @@ import { PublishError, createUploadStage, formatPublishError } from "../publish/
 import { llmClientsFromEnv } from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
 import { createLlmTopicChooser, createSelectStages } from "../select/index.js";
-import { renderCommand, type RenderFn } from "../render/index.js";
+import { createRemotionRender, renderCommand, type RenderFn } from "../render/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
 
@@ -87,7 +87,10 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         log(`render には --input と --out が要ります\n\n${USAGE}`);
         return 2;
       }
-      await renderCommand({ inputDir: values.input, outPath: values.out, log }, cli.render);
+      await renderCommand(
+        { inputDir: values.input, outPath: values.out, log },
+        cli.render ?? createRemotionRender(),
+      );
       return 0;
     }
     if (rest.length > 0 || (command !== "generate" && command !== "publish")) {

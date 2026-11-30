@@ -15,11 +15,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "vf": "tsx src/cli/index.ts",
+    "poc:measure": "tsx scripts/poc/measure.ts",
     "auth:youtube": "node --env-file-if-exists=.env --import tsx scripts/auth/youtube-refresh-token.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.11",
+    "@types/react": "19.3.3",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",
@@ -30,7 +32,12 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@remotion/bundler": "4.0.547",
+    "@remotion/renderer": "4.0.547",
     "fast-xml-parser": "5.12.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547",
     "zod": "^4.6.7"
   }
 }
