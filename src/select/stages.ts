@@ -24,6 +24,11 @@ export interface SelectDeps {
   /** 選定の LLM。なければ点数の 1 位 */
   chooser?: TopicChooser | undefined;
   now?: () => Date;
+  /**
+   * 題材が決まってから実行の ID を決めるとき (`ctx.runId` は日付だけの仮の ID)。
+   * 指定すると、`selected` はこの関数の ID で記録し、同じ日の `selected` は除外に使わない。
+   */
+  runIdFor?: (topicKey: string) => string;
 }
 
 function sourceContext(deps: SelectDeps, ctx: StageContext): SourceContext {
@@ -82,6 +87,7 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
         now,
         chooser: deps.chooser,
         runId: ctx.runId,
+        ...(deps.runIdFor ? { retryDate: ctx.runId } : {}),
         log: ctx.log,
       });
 
@@ -117,7 +123,11 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
       }
       if (!deps.update) throw new Error("state に書き込めないため、選んだ題材を記録できません");
       await deps.update((data) =>
-        recordSelected(data, { key: picked.key, runId: ctx.runId, date: toDateString(now) }),
+        recordSelected(data, {
+          key: picked.key,
+          runId: deps.runIdFor?.(picked.key) ?? ctx.runId,
+          date: toDateString(now),
+        }),
       );
     },
   };

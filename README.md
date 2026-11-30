@@ -16,6 +16,60 @@ pnpm format:check
 
 手元で動かすときは、`.env.example` を `.env` にコピーして値を入れます。`.env` はコミットしません。
 
+## 毎日の生成と投稿
+
+毎日、朝に動画を作り (生成)、19:00 ごろに YouTube へ非公開で上げます (投稿)。2 つを別のコマンドに分けています。
+
+```bash
+# 生成: collect → select → script → synth → render → plan (publish.json を書く)
+pnpm vf generate [--dry-run] [--run-id <id>] [--from <段階>] [--to <段階>]
+
+# 投稿: upload → record (state に published を書く)
+pnpm vf publish --run-id <id> [--dry-run]
+```
+
+- **実行の ID (`runId`)**: `generate` で `--run-id` を省くと、選んだ題材から `<日付 (日本時間)>-<題材のキーのハッシュ 8 桁>` に決まります。同じ日に同じ題材でやり直すと同じ ID になり、同じ実行のディレクトリを使います。投稿は、同じ実行の ID と形式の動画がすでにあれば (`upload.json` か state の履歴)、上げ直しません。
+- **`--dry-run`** (または `DRY_RUN=true`): 外へ出る処理をしません。台本と音声は決まった入力 (固定の台本・無音) を使い、投稿は送る中身を出すだけ、state にも書きません。
+- **`VF_FORMATS`**: 作る・上げる形式を上書きします (例: `VF_FORMATS=landscape`)。知らない形式はエラーです。
+- **state**: 投稿の履歴と星の記録は、このリポジトリの孤立したブランチ `state` に置きます。Actions では `GITHUB_REPOSITORY` と `GITHUB_TOKEN` (`contents: write`) で読み書きします。手元では `STATE_REMOTE` を指定します。どちらもなければ、dry-run 以外の `generate`・`publish` は止まります。
+- **読みの報告** (`pronunciation-report.json`) と投稿の結果は、`pnpm vf summary --run-id <id>` でジョブのサマリー (`$GITHUB_STEP_SUMMARY`) に書きます。辞書にない語は、`pnpm vf dict suggest --run-id <id>` で下書きにできます。
+
+### 生成の結果を投稿に渡す
+
+生成の実行は、結果を artifact `video-<runId>` に置きます (`publish.json`・`out/`・`manifest.json` など。音声の入力 `render-input/` は入れません)。投稿の実行は、次のコマンドで「今日 (日本時間) に成功した生成」を探して、その artifact を取ります。
+
+```bash
+pnpm vf handoff --workflow generate.yml [--run-id <id>]
+```
+
+- 見つかれば終了コード 0 で、`found`・`workflow_run_id`・`artifact_name`・`run_id` を `$GITHUB_OUTPUT` に書きます。
+- 今日の成功した生成がない (artifact の保持が切れた場合も) ときは、終了コード 3 と `found=false` です。何も上げず、Issue で知らせます。前の日の残りは自動では上げません (1 日に上げるのは横 1 本と Shorts 1 本まで)。
+- `--run-id` を付けると、日付に関わらずその実行の artifact を探します (手動の再実行用)。
+- artifact は公開のリポジトリでは誰でも取れるので、投稿の実行が残す記録は `upload.public.json` (再開用のアップロードの URL を外したもの) だけです。`upload.json` は artifact に入れません。
+
+### 失敗の通知
+
+生成が失敗したとき、投稿の時点で今日の成功した生成がないとき、投稿が失敗したときは、GitHub の Issue で知らせます。
+
+```bash
+pnpm vf notify --kind generate-failed|no-generation|publish-failed [--run-url <URL>] [--detail <文>]
+```
+
+- 題名は `パイプラインの失敗 (<日付 (日本時間)>)`、ラベルは `pipeline-failure` です。同じ日の Issue (閉じていても) があれば、新しく作らずコメントを足します。
+- `--detail` には、秘密の値を含まない短い文だけを渡します (500 字で切り、URL の認証情報は伏せます)。`invalid_grant` を含むと、リフレッシュトークンの取り直しが要る旨を足します。
+
+### 手動で投稿する
+
+19:00 に間に合わなかったとき、または投稿が失敗したときの手順です。YouTube への投稿は、必ず非公開です。公開は、人が YouTube Studio で行います。
+
+1. 通知の Issue (またはワークフローの実行の画面) で、何が起きたかを確かめます。
+2. **生成がなかった・失敗した**: Actions の `generate` を `workflow_dispatch` で動かします。`run_id` を空にすると、新しく題材を選びます。途中まで済んでいる実行を直すときは、その `run_id` と `from_stage` を指定します。
+3. **投稿だけが失敗した**: Actions の `publish` を `workflow_dispatch` で、`run_id` を指定して動かします。動画の ID が記録済みの形式は上げ直さないので、同じ `run_id` で何度動かしても二重に上がりません。
+   - `invalid_grant` のときは、リフレッシュトークンを取り直して Secrets を直してから動かします (`pnpm auth:youtube`)。
+4. 動かす前に中身だけ見たいときは、`publish` の入力 `dry_run` を有効にします (YouTube へは何も送りません)。
+5. 動画が上がったら、YouTube Studio で内容を確かめ、公開するかを決めます。
+6. 記録だけが失敗したとき (動画は上がっている) は、`publish` をやり直さないでください。新しい実行は `upload.json` を持たず、state にも履歴がないので、同じ動画を上げ直します。YouTube Studio で動画の ID を確かめ、`state` ブランチの `history.json` に、その題材 (`key`)・`runId`・動画の ID の `published` の 1 件を人が足します。記録されていない題材は、次の日に選び直されることがあります。
+
 ## 声の試聴
 
 どのエンジンのどの声を使うかを、手元の PC で聞き比べる道具です。VOICEVOX ENGINE と AivisSpeech Engine は、どちらも VOICEVOX 互換の HTTP API なので、同じアダプター (`src/speech/client.ts`) で扱います。先にエンジンを起動してから、`pnpm vf voices ...` を実行します。エンジンが動いていないときは、起動の方法を表示して止まります。

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { StageDefinition } from "../core/runner.js";
 import { STAGE_NAMES } from "../core/types.js";
+import { buildRunId } from "../core/run-id.js";
 import { main } from "./main.js";
 
 async function setup() {
@@ -30,7 +31,7 @@ describe("main", () => {
   it("generate は collect〜render を動かす", async () => {
     const t = await setup();
     expect(await main(["generate", "--config", t.config, "--run-id", "r1"], t.env)).toBe(0);
-    expect(t.ran).toEqual(["collect", "select", "script", "synth", "render"]);
+    expect(t.ran).toEqual(["collect", "select", "script", "synth", "render", "plan"]);
     const manifest = JSON.parse(await readFile(join(t.dir, "runs", "r1", "manifest.json"), "utf8"));
     expect(manifest.runId).toBe("r1");
   });
@@ -115,6 +116,118 @@ describe("main", () => {
     expect(got).toEqual(["out"]);
     expect(await main(["render", "--input", dir], { ...t.env, render })).toBe(2);
     expect(await main(["render", "--input", join(dir, "x"), "--out", "o"], t.env)).toBe(1);
+  });
+});
+
+describe("main の実行の ID", () => {
+  const NOW = new Date("2026-11-30T19:17:00Z"); // 日本時間 2026-12-01 04:17
+
+  /** select が topic.json を書く、差し替えの段階 */
+  async function setupWithTopic(topicKey: string) {
+    const t = await setup();
+    const seenRunIds: string[] = [];
+    const stages: StageDefinition[] = STAGE_NAMES.map((name) => ({
+      name,
+      inputs: [],
+      outputs: name === "select" ? ["topic.json"] : [],
+      run: async (ctx) => {
+        t.ran.push(name);
+        seenRunIds.push(`${name}:${ctx.runId}`);
+        if (name === "select") {
+          await writeFile(
+            join(ctx.runDir, "topic.json"),
+            JSON.stringify({
+              key: topicKey,
+              kind: "repo",
+              sourceId: "github-search",
+              title: "t",
+              url: "https://github.com/a/b",
+              excerpt: "e",
+              selectedAt: NOW.toISOString(),
+            }),
+          );
+        }
+      },
+    }));
+    return { ...t, seenRunIds, env: { ...t.env, stages, now: () => NOW } };
+  }
+
+  it("--run-id なしの generate は、日付 + 題材から決めた ID の場所で動く", async () => {
+    const t = await setupWithTopic("github:a/b");
+    expect(await main(["generate", "--config", t.config], t.env)).toBe(0);
+    const runId = buildRunId(NOW, "github:a/b");
+    expect(t.seenRunIds).toEqual([
+      "collect:20261201",
+      "select:20261201",
+      `script:${runId}`,
+      `synth:${runId}`,
+      `render:${runId}`,
+      `plan:${runId}`,
+    ]);
+    const manifest = JSON.parse(
+      await readFile(join(t.dir, "runs", runId, "manifest.json"), "utf8"),
+    );
+    expect(manifest.runId).toBe(runId);
+    expect(t.lines).toContain(`runId: ${runId}`);
+  });
+
+  it("同じ日・同じ題材でやり直すと、同じ ID の実行を使い、違う題材では別の実行になる", async () => {
+    const t = await setupWithTopic("github:a/b");
+    await main(["generate", "--config", t.config], t.env);
+    await main(["generate", "--config", t.config], t.env);
+    expect(t.lines.filter((l) => l.startsWith("runId: ")).slice(-1)).toEqual([
+      `runId: ${buildRunId(NOW, "github:a/b")}`,
+    ]);
+    expect(t.lines.join("\n")).toContain("同じ日に同じ題材の実行があるので");
+    const other = await setupWithTopic("github:a/c");
+    await main(["generate", "--config", other.config], other.env);
+    expect(other.lines).toContain(`runId: ${buildRunId(NOW, "github:a/c")}`);
+    expect(buildRunId(NOW, "github:a/b")).not.toBe(buildRunId(NOW, "github:a/c"));
+  });
+
+  it("--run-id なしで select より後ろから作り直すのはエラー", async () => {
+    const t = await setupWithTopic("github:a/b");
+    expect(await main(["generate", "--config", t.config, "--from", "synth"], t.env)).toBe(1);
+    expect(t.lines.join("\n")).toContain("--run-id");
+  });
+});
+
+describe("main の VF_FORMATS", () => {
+  async function formatsSeen(vfFormats: string | undefined) {
+    const t = await setup();
+    const seen: string[][] = [];
+    const stages: StageDefinition[] = STAGE_NAMES.map((name) => ({
+      name,
+      inputs: [],
+      outputs: [],
+      run: async (ctx) => void seen.push([...ctx.config.formats]),
+    }));
+    const code = await main(
+      ["generate", "--config", t.config, "--run-id", "r1", "--to", "collect"],
+      {
+        ...t.env,
+        stages,
+        env: vfFormats === undefined ? {} : { VF_FORMATS: vfFormats },
+      },
+    );
+    return { code, seen, lines: t.lines };
+  }
+
+  it("設定の形式を上書きする", async () => {
+    expect((await formatsSeen("landscape")).seen).toEqual([["landscape"]]);
+    expect((await formatsSeen("shorts,landscape")).seen).toEqual([["shorts", "landscape"]]);
+  });
+
+  it("未設定・空なら設定のまま (横と Shorts)", async () => {
+    expect((await formatsSeen(undefined)).seen).toEqual([["landscape", "shorts"]]);
+    expect((await formatsSeen("")).seen).toEqual([["landscape", "shorts"]]);
+  });
+
+  it("不正な値はエラーで、何も動かさない", async () => {
+    const r = await formatsSeen("landscape,tiktok");
+    expect(r.code).toBe(1);
+    expect(r.seen).toEqual([]);
+    expect(r.lines.join("\n")).toContain("VF_FORMATS");
   });
 });
 

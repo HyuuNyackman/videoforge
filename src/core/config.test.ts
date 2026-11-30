@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConfigError, loadConfig, parseConfig } from "./config.js";
+import { ConfigError, applyFormatsOverride, loadConfig, parseConfig } from "./config.js";
 
 describe("parseConfig", () => {
   it("既定値を補う", () => {
@@ -67,5 +67,30 @@ describe("loadConfig", () => {
     const broken = join(dir, "broken.json");
     await writeFile(broken, "{");
     await expect(loadConfig(broken)).rejects.toThrow(/JSON/);
+  });
+});
+
+describe("applyFormatsOverride", () => {
+  const base = parseConfig({ sources: ["hn"] });
+
+  it("未設定と空の文字列は、設定のまま", () => {
+    expect(applyFormatsOverride(base, undefined)).toBe(base);
+    expect(applyFormatsOverride(base, "")).toBe(base);
+    expect(applyFormatsOverride(base, "  ")).toBe(base);
+  });
+
+  it("コンマ区切りで上書きし、重なりは 1 つにする", () => {
+    expect(applyFormatsOverride(base, "landscape").formats).toEqual(["landscape"]);
+    expect(applyFormatsOverride(base, "shorts, landscape").formats).toEqual([
+      "shorts",
+      "landscape",
+    ]);
+    expect(applyFormatsOverride(base, "shorts,shorts").formats).toEqual(["shorts"]);
+  });
+
+  it("知らない形式と空の要素はエラー", () => {
+    expect(() => applyFormatsOverride(base, "landscape,square")).toThrow(ConfigError);
+    expect(() => applyFormatsOverride(base, "landscape,")).toThrow(/VF_FORMATS/);
+    expect(() => applyFormatsOverride(base, "Landscape")).toThrow(ConfigError);
   });
 });

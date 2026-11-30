@@ -116,3 +116,26 @@ export async function loadConfig(path: string): Promise<Config> {
   }
   return parseConfig(raw);
 }
+
+const FORMAT_VALUES = ["landscape", "shorts"] as const;
+
+/**
+ * 環境変数 `VF_FORMATS` (例: `landscape,shorts`) で、作る形式を上書きする。
+ * 空または未設定なら設定のまま。知らない形式や空の要素はエラー (黙って無視しない)。
+ */
+export function applyFormatsOverride(config: Config, value: string | undefined): Config {
+  if (value === undefined || value.trim() === "") return config;
+  const formats: Config["formats"] = [];
+  for (const raw of value.split(",")) {
+    const item = raw.trim();
+    if (!(FORMAT_VALUES as readonly string[]).includes(item)) {
+      throw new ConfigError(
+        `VF_FORMATS に指定できない形式です: ${JSON.stringify(item)} (${FORMAT_VALUES.join(", ")} をコンマで区切る)`,
+      );
+    }
+    if (!formats.includes(item as Config["formats"][number])) {
+      formats.push(item as Config["formats"][number]);
+    }
+  }
+  return { ...config, formats };
+}

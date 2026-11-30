@@ -49,15 +49,16 @@ export const STAGE_NAMES = [
   "script",
   "synth",
   "render",
+  "plan",
   "upload",
   "record",
 ] as const;
 export type StageName = (typeof STAGE_NAMES)[number];
 
 /** 生成のワークフローで動かす段階 (`vf generate`) */
-export const GENERATE_STAGES: readonly StageName[] = STAGE_NAMES.slice(0, 5);
+export const GENERATE_STAGES: readonly StageName[] = STAGE_NAMES.slice(0, 6);
 /** 投稿のワークフローで動かす段階 (`vf publish`) */
-export const PUBLISH_STAGES: readonly StageName[] = STAGE_NAMES.slice(5);
+export const PUBLISH_STAGES: readonly StageName[] = STAGE_NAMES.slice(6);
 
 export function isStageName(value: string): value is StageName {
   return (STAGE_NAMES as readonly string[]).includes(value);

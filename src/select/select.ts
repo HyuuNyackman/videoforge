@@ -1,4 +1,4 @@
-import type { Candidate } from "../core/index.js";
+import { isRunOfDate, type Candidate } from "../core/index.js";
 import { excludedKeys, type HistoryEntry } from "../state/index.js";
 import { matchExclude, type ExcludeConfig } from "./exclude.js";
 import { canonicalKey, repoKeyOfUrl } from "./keys.js";
@@ -19,6 +19,12 @@ export interface SelectInput {
   chooser?: TopicChooser | undefined;
   /** この実行の記録は除外に使わない (同じ実行で select をやり直したとき、別の題材にならないように) */
   runId?: string | undefined;
+  /**
+   * 日付 (`YYYYMMDD`)。この日の実行の `selected` は、除外に使わない。
+   * 同じ日にやり直したとき、前の選択に押し出されて別の題材にならないようにする。
+   * 投稿まで済んだもの (`published`) は、これに関わらず除外する。
+   */
+  retryDate?: string | undefined;
   log?: (message: string) => void;
 }
 
@@ -37,7 +43,15 @@ export class NoCandidateError extends Error {
 /** 候補の重複と除外を外す。同じキーの候補は、先に並んだものを残す。 */
 export function filterCandidates(input: SelectInput): Candidate[] {
   const log = input.log ?? (() => {});
-  const history = input.history.filter((e) => e.runId !== input.runId);
+  const history = input.history.filter(
+    (e) =>
+      e.runId !== input.runId &&
+      !(
+        input.retryDate !== undefined &&
+        e.status === "selected" &&
+        isRunOfDate(e.runId, input.retryDate)
+      ),
+  );
   const blocked = new Set(
     [...excludedKeys(history, input.today, input.dedupe)].map((key) => canonicalKey(key)),
   );

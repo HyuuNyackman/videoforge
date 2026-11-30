@@ -55,7 +55,8 @@ export async function writeUploadRecord(
 
 /**
  * 二重に上げないための、重なりの判定の単位。
- * 今は実行の ID と形式。実行の ID を日付と題材から決める形に変えるときは、
+ * 実行の ID と形式。実行の ID は「日付 (日本時間) + 題材のキー」から決まるので、
+ * 同じ日に同じ題材でやり直したときも同じ判定になる。判定の単位を変えるときは、
  * `createUploadGuard` に渡す関数を差し替える。
  */
 export type DedupeKey = (runId: string, format: VideoFormat) => string;
