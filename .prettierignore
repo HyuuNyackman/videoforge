@@ -3,7 +3,7 @@ pnpm-lock.yaml
 dist/
 coverage/
 runs/
-audition/
+/audition/
 apm_modules/
 .claude/
 apm.lock.yaml

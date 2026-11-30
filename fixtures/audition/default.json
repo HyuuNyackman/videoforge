@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "sentences": [
+    {
+      "id": "s1",
+      "text": "Node.js の新しい版で、パッケージ管理が変わりました。"
+    },
+    {
+      "id": "s2",
+      "text": "Remotion は、React で動画を作れるライブラリです。"
+    },
+    {
+      "id": "s3",
+      "text": "pnpm install は、CI のキャッシュで速さが変わります。"
+    },
+    {
+      "id": "s4",
+      "text": "API の JSON を Zod で検証して、AWS に保存します。"
+    },
+    {
+      "id": "s5",
+      "text": "3.14.2 の CLI は、Docker のイメージが小さくなりました。"
+    }
+  ]
+}

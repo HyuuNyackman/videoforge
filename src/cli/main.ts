@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { loadConfig } from "../core/config.js";
 import { DICT_USAGE, runDictCommand } from "./dict.js";
+import { VOICES_USAGE, runVoicesCommand } from "./voices.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
 import { PublishError, createUploadStage, formatPublishError } from "../publish/index.js";
 import { llmClientsFromEnv } from "../llm/index.js";
@@ -17,19 +18,24 @@ export interface CliEnv {
   env?: Record<string, string | undefined>;
   now?: () => Date;
   log?: (message: string) => void;
+  /** エンジンの HTTP を差し替える (テスト用) */
+  fetch?: typeof fetch;
 }
 
 const USAGE = `使い方:
   vf generate [--from <段階>] [--to <段階>] [--run-id <id>] [--dry-run] [--config <パス>]
   vf publish  --run-id <id> [--from <段階>] [--to <段階>] [--dry-run] [--config <パス>]
   vf render   --input <render-input のディレクトリ> --out <出力のパス>
+  vf voices   list | audition | say   (声の試聴。下に詳細)
 
 段階: collect, select, script, synth, render, upload, record
   generate は collect〜render、publish は upload〜record
   --from を指定すると、その段階から --to までを作り直す
   --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)
 
-${DICT_USAGE}`;
+${DICT_USAGE}
+
+${VOICES_USAGE}`;
 
 const DEFAULT_CONFIG = "config/videoforge.json";
 
@@ -65,6 +71,17 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         dict: { type: "string" },
         input: { type: "string" },
         out: { type: "string" },
+        engine: { type: "string" },
+        engines: { type: "string" },
+        voices: { type: "string" },
+        voice: { type: "string" },
+        text: { type: "string" },
+        script: { type: "string" },
+        speed: { type: "string" },
+        repeat: { type: "string" },
+        dictionary: { type: "string" },
+        "voicevox-url": { type: "string" },
+        "aivisspeech-url": { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -78,6 +95,26 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         runId: values["run-id"],
         dictPath: values.dict,
         configPath: values.config,
+        log,
+      });
+    }
+    if (command === "voices") {
+      return await runVoicesCommand(rest, {
+        engine: values.engine,
+        engines: values.engines,
+        voices: values.voices,
+        voice: values.voice,
+        text: values.text,
+        script: values.script,
+        dict: values.dict,
+        dictionary: values.dictionary,
+        speed: values.speed,
+        repeat: values.repeat,
+        out: values.out,
+        voicevoxUrl: values["voicevox-url"],
+        aivisspeechUrl: values["aivisspeech-url"],
+        fetch: cli.fetch,
+        now,
         log,
       });
     }

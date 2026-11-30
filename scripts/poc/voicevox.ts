@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { createSpeechEngineClient, waitReady } from "../../src/speech/client.js";
 
 const run = promisify(execFile);
 
@@ -10,50 +11,17 @@ export const VOICEVOX_SPEAKER = 3;
 const CONTAINER = "videoforge-poc-voicevox";
 const PORT = 50021;
 
-type Fetch = typeof fetch;
-
-/** VOICEVOX ENGINE の HTTP API で、文から WAV を作る。 */
+/** 文から WAV を作る。エンジンのクライアントは本番と試聴の道具と共有する。 */
 export async function synthesize(
   baseUrl: string,
   text: string,
   speaker: number,
-  fetchImpl: Fetch = fetch,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<Uint8Array> {
-  const queryRes = await fetchImpl(
-    `${baseUrl}/audio_query?${new URLSearchParams({ text, speaker: String(speaker) })}`,
-    { method: "POST" },
-  );
-  if (!queryRes.ok) throw new Error(`audio_query が失敗しました: ${queryRes.status}`);
-  const synthRes = await fetchImpl(
-    `${baseUrl}/synthesis?${new URLSearchParams({ speaker: String(speaker) })}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(await queryRes.json()),
-    },
-  );
-  if (!synthRes.ok) throw new Error(`synthesis が失敗しました: ${synthRes.status}`);
-  return new Uint8Array(await synthRes.arrayBuffer());
-}
-
-/** `/version` が答えるまで待つ。 */
-export async function waitReady(
-  baseUrl: string,
-  timeoutMs: number,
-  fetchImpl: Fetch = fetch,
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    try {
-      if ((await fetchImpl(`${baseUrl}/version`)).ok) return;
-    } catch {
-      // まだ起動中
-    }
-    if (Date.now() > deadline)
-      throw new Error(`VOICEVOX が ${timeoutMs} ms 以内に起動しませんでした`);
-    await sleep(500);
-  }
+  return createSpeechEngineClient({ baseUrl, fetch: fetchImpl }).synthesize({
+    text,
+    styleId: speaker,
+  });
 }
 
 export interface DockerEngine {
