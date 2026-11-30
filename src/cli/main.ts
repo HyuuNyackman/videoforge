@@ -9,6 +9,7 @@ import { llmClientsFromEnv } from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
 import { createLlmTopicChooser, createSelectStages } from "../select/index.js";
 import { createRemotionRender, renderCommand, type RenderFn } from "../render/index.js";
+import { createSynthStage } from "../timeline/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
 
@@ -161,6 +162,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
       collect: selectStages.collect,
       select: selectStages.select,
       script: createScriptStage({ env }),
+      synth: createSynthStage({ ...(cli.fetch ? { fetch: cli.fetch } : {}) }),
       upload: uploadStage,
     };
     const defaultStages = PIPELINE_STAGES.map((stage) => replaced[stage.name] ?? stage);
