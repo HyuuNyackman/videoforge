@@ -34,7 +34,7 @@ export default tseslint.config(
       "dist/",
       "coverage/",
       "runs/",
-      "audition/",
+      "/audition/",
       "apm_modules/",
       ".claude/",
     ],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { synthesize, waitReady } from "./voicevox.js";
+import { synthesize } from "./voicevox.js";
 
 describe("synthesize", () => {
   it("audio_query の結果を synthesis に渡して WAV を受け取る", async () => {
@@ -19,24 +19,5 @@ describe("synthesize", () => {
   it("失敗はエラー", async () => {
     const fake = (async () => new Response("", { status: 500 })) as unknown as typeof fetch;
     await expect(synthesize("http://x", "a", 1, fake)).rejects.toThrow("audio_query");
-  });
-});
-
-describe("waitReady", () => {
-  it("答えるまで待つ", async () => {
-    let n = 0;
-    const fake = (async () => {
-      if (++n < 3) throw new Error("refused");
-      return new Response("0.0.0");
-    }) as unknown as typeof fetch;
-    await waitReady("http://x", 10_000, fake, async () => {});
-    expect(n).toBe(3);
-  });
-
-  it("時間内に答えなければエラー", async () => {
-    const fake = (async () => {
-      throw new Error("refused");
-    }) as unknown as typeof fetch;
-    await expect(waitReady("http://x", -1, fake, async () => {})).rejects.toThrow("起動しません");
   });
 });

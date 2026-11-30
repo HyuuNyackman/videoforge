@@ -7,7 +7,7 @@ import { dockerMemorySampler, processTreeSampler, startPeakSampler } from "./mem
 import { PocResult } from "./result-schema.js";
 import { sampleLines, sampleScript } from "./sample-script.js";
 import { buildRenderInput } from "./timeline.js";
-import { silentWav, wavDurationMs } from "./wav.js";
+import { silentWav, wavDurationMs } from "../../src/speech/wav.js";
 import { startDockerEngine, synthesize, VOICEVOX_IMAGE, VOICEVOX_SPEAKER } from "./voicevox.js";
 
 const USAGE = `使い方:
