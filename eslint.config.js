@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 // ほかのディレクトリを import しない。ファイルの深さごとに、`src/` の外へ出る
 // 相対パスを禁止する。
 const renderBoundary = Array.from({ length: 4 }, (_, depth) => ({
-  files: [`src/render/${"*/".repeat(depth)}*.ts`],
+  files: [`src/render/${"*/".repeat(depth)}*.{ts,tsx}`],
   rules: {
     "no-restricted-imports": [
       "error",

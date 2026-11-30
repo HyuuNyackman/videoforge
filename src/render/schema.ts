@@ -40,6 +40,8 @@ export const TopicCard = z.object({
   facts: z.array(z.object({ label: z.string(), value: z.string() })).max(6),
 });
 
+export type TopicCard = z.infer<typeof TopicCard>;
+
 /** 字幕に出す 1 セリフ。音声は `audio/<id>.wav`。開始は動画の先頭からの時刻。 */
 export const TimelineLine = z.object({
   id: Id,
@@ -47,6 +49,8 @@ export const TimelineLine = z.object({
   startMs: Ms,
   durationMs: DurationMs,
 });
+
+export type TimelineLine = z.infer<typeof TimelineLine>;
 
 /** 同じ画面を出す区間。Shorts の始め・終わりの一言は画面の部品を持たない。 */
 export const TimelineSegment = z.object({
@@ -57,6 +61,8 @@ export const TimelineSegment = z.object({
   durationMs: DurationMs,
   lines: z.array(TimelineLine).min(1),
 });
+
+export type TimelineSegment = z.infer<typeof TimelineSegment>;
 
 export const Timeline = z
   .object({
@@ -121,6 +127,8 @@ export const Bgm = z.object({
   /** 0〜1 */
   volume: z.number().min(0).max(1),
 });
+
+export type Bgm = z.infer<typeof Bgm>;
 
 export const RenderInput = z.object({
   schemaVersion: z.literal(1),

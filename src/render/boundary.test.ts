@@ -20,6 +20,7 @@ describe("src/render/ の import の境界", () => {
     ],
     ["src/render/a/b/c.ts", 'import { x } from "../../../core/index.js";\nconsole.log(x);\n'],
     ["src/render/a.ts", 'import { x } from "src/core/index.js";\nconsole.log(x);\n'],
+    ["src/render/remotion/a.tsx", 'import { x } from "../../core/index.js";\nconsole.log(x);\n'],
   ])("%s から外への import は落ちる: %s", async (file, code) => {
     expect((await lint(file, code)).length).toBeGreaterThan(0);
   });
@@ -38,6 +39,10 @@ describe("src/render/ の import の境界", () => {
     [
       "src/cli/a.ts",
       'import { RenderInput } from "../render/schema.js";\nconsole.log(RenderInput);\n',
+    ],
+    [
+      "src/render/remotion/a.tsx",
+      'import { RenderInput } from "../schema.js";\nconsole.log(RenderInput);\n',
     ],
   ])("%s の許される import は通る", async (file, code) => {
     expect(await lint(file, code)).toEqual([]);

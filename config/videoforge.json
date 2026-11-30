@@ -16,6 +16,6 @@
     "shortsSectionGapMs": 400,
     "shortsMaxMs": 58000
   },
-  "theme": "dark",
+  "theme": "auto",
   "bgm": { "enabled": false, "files": [] }
 }
