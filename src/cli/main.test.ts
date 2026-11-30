@@ -1,0 +1,89 @@
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { StageDefinition } from "../core/runner.js";
+import { STAGE_NAMES } from "../core/types.js";
+import { main } from "./main.js";
+
+async function setup() {
+  const dir = await mkdtemp(join(tmpdir(), "vf-cli-"));
+  const config = join(dir, "config.json");
+  await writeFile(config, JSON.stringify({ sources: ["hn"], runsDir: join(dir, "runs") }));
+  const ran: string[] = [];
+  const dryRuns: boolean[] = [];
+  const stages: StageDefinition[] = STAGE_NAMES.map((name) => ({
+    name,
+    inputs: [],
+    outputs: [],
+    run: async (ctx) => {
+      ran.push(name);
+      dryRuns.push(ctx.dryRun);
+    },
+  }));
+  const lines: string[] = [];
+  const env = { stages, log: (m: string) => lines.push(m), env: {} as Record<string, string> };
+  return { dir, config, ran, dryRuns, lines, env };
+}
+
+describe("main", () => {
+  it("generate は collect〜render を動かす", async () => {
+    const t = await setup();
+    expect(await main(["generate", "--config", t.config, "--run-id", "r1"], t.env)).toBe(0);
+    expect(t.ran).toEqual(["collect", "select", "script", "synth", "render"]);
+    const manifest = JSON.parse(await readFile(join(t.dir, "runs", "r1", "manifest.json"), "utf8"));
+    expect(manifest.runId).toBe("r1");
+  });
+
+  it("--from と --to で段階を選ぶ", async () => {
+    const t = await setup();
+    await main(
+      ["generate", "--config", t.config, "--run-id", "r1", "--from", "script", "--to", "synth"],
+      t.env,
+    );
+    expect(t.ran).toEqual(["script", "synth"]);
+  });
+
+  it("publish は upload と record だけで、--run-id が要る", async () => {
+    const t = await setup();
+    expect(await main(["publish", "--config", t.config], t.env)).toBe(1);
+    expect(await main(["publish", "--config", t.config, "--run-id", "r1"], t.env)).toBe(0);
+    expect(t.ran).toEqual(["upload", "record"]);
+  });
+
+  it("--dry-run と DRY_RUN=true が段階に伝わる", async () => {
+    const t = await setup();
+    await main(
+      ["generate", "--config", t.config, "--run-id", "a", "--to", "collect", "--dry-run"],
+      t.env,
+    );
+    await main(["generate", "--config", t.config, "--run-id", "b", "--to", "collect"], {
+      ...t.env,
+      env: { DRY_RUN: "true" },
+    });
+    await main(["generate", "--config", t.config, "--run-id", "c", "--to", "collect"], t.env);
+    expect(t.dryRuns).toEqual([true, true, false]);
+  });
+
+  it("グループの外の段階・知らない段階・不正な run-id はエラー", async () => {
+    const t = await setup();
+    expect(await main(["generate", "--config", t.config, "--to", "upload"], t.env)).toBe(1);
+    expect(await main(["generate", "--config", t.config, "--from", "nope"], t.env)).toBe(1);
+    expect(await main(["generate", "--config", t.config, "--run-id", "../x"], t.env)).toBe(1);
+    expect(t.ran).toEqual([]);
+  });
+
+  it("設定が壊れていたらエラーで止まる", async () => {
+    const t = await setup();
+    await writeFile(t.config, JSON.stringify({ sources: [] }));
+    expect(await main(["generate", "--config", t.config, "--run-id", "r1"], t.env)).toBe(1);
+    expect(t.lines.join("\n")).toContain("sources");
+    expect(t.ran).toEqual([]);
+  });
+
+  it("コマンドがないと使い方を出す", async () => {
+    const t = await setup();
+    expect(await main([], t.env)).toBe(2);
+    expect(await main(["render"], t.env)).toBe(2);
+  });
+});

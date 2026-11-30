@@ -1,0 +1,8 @@
+{
+  "sources": ["github-search", "rss", "hn"],
+  "formats": ["landscape", "shorts"],
+  "runsDir": "runs",
+  "dedupe": { "publishedDays": 90, "selectedDays": 3 },
+  "youtube": { "containsSyntheticMedia": false },
+  "bgm": { "enabled": false, "files": [] }
+}
