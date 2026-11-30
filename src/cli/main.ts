@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { loadConfig } from "../core/config.js";
+import { DICT_USAGE, runDictCommand } from "./dict.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
 import { renderCommand, type RenderFn } from "../render/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
@@ -22,7 +23,9 @@ const USAGE = `使い方:
 段階: collect, select, script, synth, render, upload, record
   generate は collect〜render、publish は upload〜record
   --from を指定すると、その段階から --to までを作り直す
-  --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)`;
+  --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)
+
+${DICT_USAGE}`;
 
 const DEFAULT_CONFIG = "config/videoforge.json";
 
@@ -55,6 +58,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         "run-id": { type: "string" },
         "dry-run": { type: "boolean", default: false },
         config: { type: "string", default: DEFAULT_CONFIG },
+        dict: { type: "string" },
         input: { type: "string" },
         out: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
@@ -64,6 +68,14 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     if (values.help || command === undefined) {
       log(USAGE);
       return values.help ? 0 : 2;
+    }
+    if (command === "dict") {
+      return await runDictCommand(rest, {
+        runId: values["run-id"],
+        dictPath: values.dict,
+        configPath: values.config,
+        log,
+      });
     }
     if (command === "render" && rest.length === 0) {
       // 描画は入力と出力のパスだけで動く。設定や runId は読まない

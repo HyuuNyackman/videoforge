@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "surface": ".NET",
+      "reading": "ドットネット",
+      "mode": "replace"
+    },
+    {
+      "surface": "AI",
+      "reading": "エーアイ",
+      "accentType": 0
+    },
+    {
+      "surface": "API",
+      "reading": "エーピーアイ",
+      "accentType": 0
+    },
+    {
+      "surface": "AWS",
+      "reading": "エーダブリューエス",
+      "accentType": 0
+    },
+    {
+      "surface": "Azure",
+      "reading": "アジュール",
+      "accentType": 0
+    },
+    {
+      "surface": "Bun",
+      "reading": "バン",
+      "accentType": 1
+    },
+    {
+      "surface": "C#",
+      "reading": "シーシャープ",
+      "mode": "replace"
+    },
+    {
+      "surface": "C++",
+      "reading": "シープラスプラス",
+      "mode": "replace"
+    },
+    {
+      "surface": "CDN",
+      "reading": "シーディーエヌ",
+      "accentType": 0
+    },
+    {
+      "surface": "CI",
+      "reading": "シーアイ",
+      "accentType": 0
+    },
+    {
+      "surface": "CLI",
+      "reading": "シーエルアイ",
+      "accentType": 0
+    },
+    {
+      "surface": "CPU",
+      "reading": "シーピーユー",
+      "accentType": 0
+    },
+    {
+      "surface": "CSS",
+      "reading": "シーエスエス",
+      "accentType": 0
+    },
+    {
+      "surface": "CUDA",
+      "reading": "クーダ",
+      "accentType": 1
+    },
+    {
+      "surface": "Deno",
+      "reading": "デノ",
+      "accentType": 1
+    },
+    {
+      "surface": "DevOps",
+      "reading": "デブオプス",
+      "accentType": 3
+    },
+    {
+      "surface": "DNS",
+      "reading": "ディーエヌエス",
+      "accentType": 0
+    },
+    {
+      "surface": "Docker",
+      "reading": "ドッカー",
+      "accentType": 1
+    },
+    {
+      "surface": "Fastify",
+      "reading": "ファスティファイ",
+      "accentType": 2
+    },
+    {
+      "surface": "Git",
+      "reading": "ギット",
+      "accentType": 1
+    },
+    {
+      "surface": "GitHub",
+      "reading": "ギットハブ",
+      "accentType": 3
+    },
+    {
+      "surface": "GitLab",
+      "reading": "ギットラブ",
+      "accentType": 3
+    },
+    {
+      "surface": "Go",
+      "reading": "ゴー",
+      "accentType": 1
+    },
+    {
+      "surface": "Google",
+      "reading": "グーグル",
+      "accentType": 1
+    },
+    {
+      "surface": "GPT-4",
+      "reading": "ジーピーティーフォー",
+      "mode": "replace"
+    },
+    {
+      "surface": "GPU",
+      "reading": "ジーピーユー",
+      "accentType": 0
+    },
+    {
+      "surface": "GraphQL",
+      "reading": "グラフキューエル",
+      "accentType": 4
+    },
+    {
+      "surface": "Groq",
+      "reading": "グロック",
+      "accentType": 1
+    },
+    {
+      "surface": "gRPC",
+      "reading": "ジーアールピーシー",
+      "accentType": 0
+    },
+    {
+      "surface": "HTML",
+      "reading": "エイチティーエムエル",
+      "accentType": 0
+    },
+    {
+      "surface": "HTTP",
+      "reading": "エイチティーティーピー",
+      "accentType": 0
+    },
+    {
+      "surface": "HTTPS",
+      "reading": "エイチティーティーピーエス",
+      "accentType": 0
+    },
+    {
+      "surface": "IDE",
+      "reading": "アイディーイー",
+      "accentType": 0
+    },
+    {
+      "surface": "JavaScript",
+      "reading": "ジャバスクリプト",
+      "accentType": 4
+    },
+    {
+      "surface": "JSON",
+      "reading": "ジェイソン",
+      "accentType": 1
+    },
+    {
+      "surface": "JWT",
+      "reading": "ジェイダブリューティー",
+      "accentType": 0
+    },
+    {
+      "surface": "Kotlin",
+      "reading": "コトリン",
+      "accentType": 1
+    },
+    {
+      "surface": "Kubernetes",
+      "reading": "クバネティス",
+      "accentType": 3
+    },
+    {
+      "surface": "Linux",
+      "reading": "リナックス",
+      "accentType": 2
+    },
+    {
+      "surface": "LLM",
+      "reading": "エルエルエム",
+      "accentType": 0
+    },
+    {
+      "surface": "macOS",
+      "reading": "マックオーエス",
+      "accentType": 3
+    },
+    {
+      "surface": "MCP",
+      "reading": "エムシーピー",
+      "accentType": 0
+    },
+    {
+      "surface": "Microsoft",
+      "reading": "マイクロソフト",
+      "accentType": 4
+    },
+    {
+      "surface": "MIT",
+      "reading": "エムアイティー",
+      "accentType": 0
+    },
+    {
+      "surface": "MySQL",
+      "reading": "マイエスキューエル",
+      "accentType": 0
+    },
+    {
+      "surface": "Next.js",
+      "reading": "ネクストジェーエス",
+      "mode": "replace"
+    },
+    {
+      "surface": "Node.js",
+      "reading": "ノードジェーエス",
+      "mode": "replace"
+    },
+    {
+      "surface": "npm",
+      "reading": "エヌピーエム",
+      "accentType": 0
+    },
+    {
+      "surface": "Nuxt.js",
+      "reading": "ナクストジェーエス",
+      "mode": "replace"
+    },
+    {
+      "surface": "NVIDIA",
+      "reading": "エヌビディア",
+      "accentType": 2
+    },
+    {
+      "surface": "OAuth",
+      "reading": "オーオース",
+      "accentType": 2
+    },
+    {
+      "surface": "OpenAI",
+      "reading": "オープンエーアイ",
+      "accentType": 3
+    },
+    {
+      "surface": "OSS",
+      "reading": "オーエスエス",
+      "accentType": 0
+    },
+    {
+      "surface": "pnpm",
+      "reading": "ピーエヌピーエム",
+      "accentType": 0
+    },
+    {
+      "surface": "PostgreSQL",
+      "reading": "ポストグレスキューエル",
+      "accentType": 5
+    },
+    {
+      "surface": "PR",
+      "reading": "ピーアール",
+      "accentType": 0
+    },
+    {
+      "surface": "Python",
+      "reading": "パイソン",
+      "accentType": 1
+    },
+    {
+      "surface": "React",
+      "reading": "リアクト",
+      "accentType": 2
+    },
+    {
+      "surface": "Redis",
+      "reading": "レディス",
+      "accentType": 1
+    },
+    {
+      "surface": "Remotion",
+      "reading": "リモーション",
+      "accentType": 3
+    },
+    {
+      "surface": "REST",
+      "reading": "レスト",
+      "accentType": 1
+    },
+    {
+      "surface": "RSS",
+      "reading": "アールエスエス",
+      "accentType": 0
+    },
+    {
+      "surface": "Rust",
+      "reading": "ラスト",
+      "accentType": 1
+    },
+    {
+      "surface": "SDK",
+      "reading": "エスディーケー",
+      "accentType": 0
+    },
+    {
+      "surface": "SQL",
+      "reading": "エスキューエル",
+      "accentType": 0
+    },
+    {
+      "surface": "SQLite",
+      "reading": "エスキューライト",
+      "accentType": 4
+    },
+    {
+      "surface": "SSH",
+      "reading": "エスエスエイチ",
+      "accentType": 0
+    },
+    {
+      "surface": "Svelte",
+      "reading": "スベルト",
+      "accentType": 2
+    },
+    {
+      "surface": "Swift",
+      "reading": "スウィフト",
+      "accentType": 2
+    },
+    {
+      "surface": "Tailwind",
+      "reading": "テイルウィンド",
+      "accentType": 3
+    },
+    {
+      "surface": "TCP",
+      "reading": "ティーシーピー",
+      "accentType": 0
+    },
+    {
+      "surface": "TLS",
+      "reading": "ティーエルエス",
+      "accentType": 0
+    },
+    {
+      "surface": "TypeScript",
+      "reading": "タイプスクリプト",
+      "accentType": 4
+    },
+    {
+      "surface": "UI",
+      "reading": "ユーアイ",
+      "accentType": 0
+    },
+    {
+      "surface": "URL",
+      "reading": "ユーアールエル",
+      "accentType": 0
+    },
+    {
+      "surface": "UX",
+      "reading": "ユーエックス",
+      "accentType": 0
+    },
+    {
+      "surface": "Vite",
+      "reading": "ビート",
+      "accentType": 1
+    },
+    {
+      "surface": "Vitest",
+      "reading": "ブイテスト",
+      "accentType": 2
+    },
+    {
+      "surface": "VOICEVOX",
+      "reading": "ボイスボックス",
+      "accentType": 3
+    },
+    {
+      "surface": "VS Code",
+      "reading": "ブイエスコード",
+      "accentType": 0
+    },
+    {
+      "surface": "Vue.js",
+      "reading": "ビュージェーエス",
+      "mode": "replace"
+    },
+    {
+      "surface": "Wasm",
+      "reading": "ワズム",
+      "accentType": 1
+    },
+    {
+      "surface": "WebAssembly",
+      "reading": "ウェブアセンブリ",
+      "accentType": 4
+    },
+    {
+      "surface": "YAML",
+      "reading": "ヤムル",
+      "accentType": 1
+    },
+    {
+      "surface": "YouTube",
+      "reading": "ユーチューブ",
+      "accentType": 3
+    },
+    {
+      "surface": "Zod",
+      "reading": "ゾッド",
+      "accentType": 1
+    }
+  ]
+}
