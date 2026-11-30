@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "vf": "tsx src/cli/index.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -22,8 +23,12 @@
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",
     "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }
