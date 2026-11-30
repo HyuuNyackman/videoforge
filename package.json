@@ -14,7 +14,8 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "vf": "tsx src/cli/index.ts"
+    "vf": "tsx src/cli/index.ts",
+    "auth:youtube": "node --env-file-if-exists=.env --import tsx scripts/auth/youtube-refresh-token.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

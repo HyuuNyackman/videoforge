@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { loadConfig } from "../core/config.js";
 import { DICT_USAGE, runDictCommand } from "./dict.js";
 import { runStages, type StageDefinition } from "../core/runner.js";
+import { PublishError, createUploadStage, formatPublishError } from "../publish/index.js";
 import { renderCommand, type RenderFn } from "../render/index.js";
 import { PIPELINE_STAGES } from "../core/stages.js";
 import { GENERATE_STAGES, PUBLISH_STAGES, isStageName, type StageName } from "../core/types.js";
@@ -107,7 +108,12 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
 
     const config = await loadConfig(values.config);
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
-    const stages = (cli.stages ?? PIPELINE_STAGES).filter((stage) => allowed.includes(stage.name));
+    // upload は実装した段階に差し替える (テストでは `cli.stages` で全体を差し替えられる)
+    const uploadStage = createUploadStage({ env, now });
+    const defaultStages = PIPELINE_STAGES.map((stage) =>
+      stage.name === "upload" ? uploadStage : stage,
+    );
+    const stages = (cli.stages ?? defaultStages).filter((stage) => allowed.includes(stage.name));
     log(`runId: ${runId}`);
     const results = await runStages({
       stages,
@@ -119,6 +125,10 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     log(results.map((r) => `${r.stage}=${r.status}`).join(" ") || "動かす段階がありません");
     return 0;
   } catch (error) {
+    if (error instanceof PublishError) {
+      log(`エラー: ${formatPublishError(error)}`);
+      return 1;
+    }
     log(`エラー: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
