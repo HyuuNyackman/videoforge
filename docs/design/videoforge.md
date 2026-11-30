@@ -8,8 +8,8 @@
 - 関係する ADR:
   - [0001 言語と描画の方式](../adr/0001-language-and-rendering.md)
   - [0002 音声の合成エンジン](../adr/0002-speech-engine.md)
-  - [0004 YouTube の OAuth の方式](../adr/0004-youtube-oauth.md)
-  - (題材の取得と状態の置き場所は、この設計メモの §5 に入れた。ADR の 0003・0005 は欠番)
+  - [0003 YouTube の OAuth の方式](../adr/0003-youtube-oauth.md)
+  - (題材の取得と状態の置き場所は、ADR にせず、この設計メモの §5 に書いた)
 
 外部のサービスの値 (モデル名・クォータ・無料枠・料金) は、すべて 2026-11-30 の調査の値。実装の前に公式のページで見直し、コードでは定数か設定にまとめて、確かめた日をコメントに書く (`AGENTS.md` の決まり)。
 
@@ -322,7 +322,7 @@ GitHub の Trending には公式の API がない。HTML のスクレイピン�
 | RSS・HN API | 記事の候補 | なし | — | 本文は各サイトのもの。要約して使う |
 | VOICEVOX ENGINE (既定) | 音声 | なし (同じジョブの service container) | — | 概要欄に `VOICEVOX:<キャラ名>`。音源の規約は「特定の個人・団体の批判」「虚偽の情報」を禁じる |
 | AivisSpeech Engine・Gemini TTS (試聴の候補) | 音声 | AivisSpeech はなし、Gemini TTS は `GEMINI_API_KEY` | — | 試聴の後に選んだときだけ本番で使う。クレジットの要否は声のモデルごと |
-| YouTube Data API | 投稿 | OAuth 2.0 のリフレッシュトークン ([ADR 0004](../adr/0004-youtube-oauth.md)) | Secrets `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` / `YOUTUBE_REFRESH_TOKEN` | `privacyStatus` を省くと公開になるので、必ず `"private"` を書く |
+| YouTube Data API | 投稿 | OAuth 2.0 のリフレッシュトークン ([ADR 0003](../adr/0003-youtube-oauth.md)) | Secrets `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` / `YOUTUBE_REFRESH_TOKEN` | `privacyStatus` を省くと公開になるので、必ず `"private"` を書く |
 
 ### 6.1 秘密情報の置き場所
 
@@ -544,7 +544,7 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 | 17 | (条件つき) 描画を公開のリポジトリに分ける (H: リポジトリ・R2・トークンは人) | 4 の結論が「分ける」のとき | §9.1 の仕組み。公開の側のログに台本の文が出ない | 受け渡しの単体テスト (R2 はモック) |
 
 - 4 (PoC) は 2・3 と並べて早く始め、13 の前に結論を出す。PoC の音声は VOICEVOX で測る。11 で別のエンジンを選んだら、そのエンジンの Actions での速さを追加で測る。
-- 16 は、ADR 0004 の Google Cloud の設定 (人) と、11 の声の選択が終わってから始める。
+- 16 は、ADR 0003 の Google Cloud の設定 (人) と、11 の声の選択が終わってから始める。
 
 ## 13. リスク
 
@@ -553,7 +553,7 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 | `privacyStatus` の指定漏れで公開になる | 確認前の動画が公開される | 定数で固定、単体テスト、投稿の直後に `videos.list` で確かめて通知 |
 | 描画が遅く、月の分数を超える | 毎日動かせない | §11 の PoC、§9 の分ける案 |
 | 生成が 19:00 に間に合わない | その日の投稿がない | 早朝に生成、失敗をすぐ通知、手動の publish |
-| リフレッシュトークンが失効する | 投稿が止まる | `invalid_grant` の通知、8 日以上の実機の確認 ([ADR 0004](../adr/0004-youtube-oauth.md)) |
+| リフレッシュトークンが失効する | 投稿が止まる | `invalid_grant` の通知、8 日以上の実機の確認 ([ADR 0003](../adr/0003-youtube-oauth.md)) |
 | Gemini の無料枠の上限が分からない・変わる | 台本が作れない | 予備の連鎖 (Groq)。1 日の呼び出しを数回に抑える |
 | LLM の誤り・言い過ぎ | 誤情報、音源の規約の違反 | 持ち主の確認 (非公開)、プロンプト、出典の明記 |
 | 量産のポリシーに触れる | チャンネルの停止、将来の収益化の不可 | §8 |
@@ -568,7 +568,7 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 
 | 論点 | 決定 | 書いた所 |
 | --- | --- | --- |
-| OAuth | 案 1 (External・本番・Google の検証は受けず自分だけ) | [ADR 0004](../adr/0004-youtube-oauth.md) |
+| OAuth | 案 1 (External・本番・Google の検証は受けず自分だけ) | [ADR 0003](../adr/0003-youtube-oauth.md) |
 | 声 | 1 人のナレーション。エンジンは VOICEVOX を既定の推奨とし、最終の選択は持ち主の試聴の後 (VOICEVOX・AivisSpeech・Gemini TTS) | §3.3、[ADR 0002](../adr/0002-speech-engine.md) |
 | AI の開示 | 概要欄に注記、`containsSyntheticMedia: false` (設定の値) | §8 |
 | スクリーンショット・ロゴ・OG 画像 | 使わない | §8 |

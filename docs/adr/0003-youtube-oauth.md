@@ -1,4 +1,4 @@
-# ADR 0004: YouTube の OAuth の方式
+# ADR 0003: YouTube の OAuth の方式
 
 - 状態: Accepted (2026-11-30、ゲート B で持ち主が決定)
 - 日付: 2026-11-30
