@@ -1,0 +1,18 @@
+{
+  "searches": [
+    {
+      "id": "new-popular",
+      "query": "created:>{daysAgo:30} stars:>50",
+      "sort": "stars",
+      "perPage": 100
+    },
+    {
+      "id": "active-large",
+      "query": "pushed:>{daysAgo:7} stars:>1000",
+      "sort": "updated",
+      "perPage": 100
+    }
+  ],
+  "backfillLimit": 100,
+  "maxReadmeChars": 6000
+}
