@@ -33,6 +33,47 @@ export const Config = z.strictObject({
       containsSyntheticMedia: z.boolean().default(false),
     })
     .prefault({}),
+  /** 音声の合成と、タイムラインの間 (ま) */
+  speech: z
+    .strictObject({
+      engine: z.enum(["voicevox", "aivisspeech"]).default("voicevox"),
+      /** エンジンの URL。省くとエンジンの既定の URL */
+      baseUrl: z.url().optional(),
+      /** 話速。1 のときはエンジンの既定のまま */
+      speed: z.number().positive().default(1),
+      /**
+       * 台本の `speaker` の id から声への対応。LLM には声を選ばせない。
+       * 持ち主が声を決めるまでは、VOICEVOX の仮の話者を使う。
+       */
+      voices: z
+        .record(
+          z.string().min(1),
+          z.strictObject({
+            /** エンジンの話者のスタイルの ID (`vf voices list` で確かめる) */
+            styleId: z.number().int().nonnegative(),
+            /** クレジットに書くキャラ名 */
+            characterName: z.string().min(1),
+            /** クレジットの文を直接指定する。null なら載せない */
+            credit: z.string().min(1).nullable().optional(),
+          }),
+        )
+        .refine((voices) => Object.keys(voices).length > 0, "声を 1 つ以上書いてください")
+        .default({ narrator: { styleId: 3, characterName: "ずんだもん" } }),
+    })
+    .prefault({}),
+  /** タイムラインの間 (ミリ秒) と、Shorts の長さの上限 */
+  timeline: z
+    .strictObject({
+      lineGapMs: z.number().int().nonnegative().default(250),
+      sectionGapMs: z.number().int().nonnegative().default(600),
+      shortsLineGapMs: z.number().int().nonnegative().default(150),
+      shortsSectionGapMs: z.number().int().nonnegative().default(400),
+      /** Shorts の合計の上限。YouTube の Shorts は 60 秒までなので余裕を持たせる */
+      shortsMaxMs: z.number().int().positive().default(58_000),
+    })
+    .prefault({}),
+  /** 描画のテーマの id (描画の側が持つテーマから選ぶ) */
+  theme: z.string().min(1).default("dark"),
   /** BGM。既定は無し */
   bgm: z
     .strictObject({

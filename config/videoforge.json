@@ -4,5 +4,18 @@
   "runsDir": "runs",
   "dedupe": { "publishedDays": 90, "selectedDays": 3 },
   "youtube": { "containsSyntheticMedia": false },
+  "speech": {
+    "engine": "voicevox",
+    "speed": 1,
+    "voices": { "narrator": { "styleId": 3, "characterName": "ずんだもん" } }
+  },
+  "timeline": {
+    "lineGapMs": 250,
+    "sectionGapMs": 600,
+    "shortsLineGapMs": 150,
+    "shortsSectionGapMs": 400,
+    "shortsMaxMs": 58000
+  },
+  "theme": "dark",
   "bgm": { "enabled": false, "files": [] }
 }
