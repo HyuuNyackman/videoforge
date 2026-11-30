@@ -16,7 +16,7 @@ Remotion、Gemini、YouTube Data API、VOICEVOX は、版ごとに API や制限
 
 ## Commands
 
-プロジェクト初期化の Issue で決まるまで、次を予定とする。決まったら、この節と「Orca での運用」の表を直す。
+次のコマンドを使う。CI (`.github/workflows/ci.yml`) も同じものを、ジョブごとに走らせる。
 
 ```bash
 pnpm install
@@ -76,7 +76,7 @@ pnpm format:check  # 整形の確認
 | Linear             | チーム `VFG`。作業は機能ごとの Project (Manager が Planned で作る)、技術負債は Project に入れない |
 | 承認               | In Progress の Project の Issue だけを、エージェントが実行する。`human:*` の付いたものは除く |
 | ワーカーのブランチ | `agent/<key>-<slug>`、`origin/develop` から作り、PR は `develop` 宛て (commit-rules)     |
-| 確認のコマンド     | `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm format:check` (初期化の Issue で確定)  |
+| 確認のコマンド     | `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm format:check`  |
 | マージ             | `develop` へは、必須チェックが通ると自動。`develop → main` は人が見る                    |
 
 - エージェントは PR をマージしない。
