@@ -1,0 +1,396 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "shortsTitle": {
+          "maxLength": 70,
+          "type": "string",
+        },
+        "summary": {
+          "maxLength": 400,
+          "type": "string",
+        },
+        "tags": {
+          "items": {
+            "maxLength": 30,
+            "type": "string",
+          },
+          "maxItems": 15,
+          "type": "array",
+        },
+        "title": {
+          "maxLength": 70,
+          "type": "string",
+        },
+      },
+      "required": [
+        "title",
+        "shortsTitle",
+        "summary",
+        "tags",
+      ],
+      "type": "object",
+    },
+    "pronunciations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "reading": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "surface": {
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "surface",
+          "reading",
+        ],
+        "type": "object",
+      },
+      "maxItems": 30,
+      "type": "array",
+    },
+    "schemaVersion": {
+      "const": 1,
+      "type": "number",
+    },
+    "sections": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "heading": {
+            "maxLength": 30,
+            "type": "string",
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "type": "string",
+          },
+          "lines": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                  "type": "string",
+                },
+                "speaker": {
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "text": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string",
+                },
+              },
+              "required": [
+                "id",
+                "speaker",
+                "text",
+              ],
+              "type": "object",
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array",
+          },
+          "role": {
+            "enum": [
+              "hook",
+              "overview",
+              "detail",
+              "usecase",
+              "caveat",
+              "summary",
+            ],
+            "type": "string",
+          },
+          "visual": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "component": {
+                    "const": "title",
+                    "type": "string",
+                  },
+                  "heading": {
+                    "type": "string",
+                  },
+                  "sub": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                  "heading",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "component": {
+                    "const": "repoCard",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "component": {
+                    "const": "articleCard",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "component": {
+                    "const": "bullets",
+                    "type": "string",
+                  },
+                  "items": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string",
+                    },
+                    "maxItems": 5,
+                    "minItems": 2,
+                    "type": "array",
+                  },
+                },
+                "required": [
+                  "component",
+                  "items",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "maxLength": 400,
+                    "type": "string",
+                  },
+                  "component": {
+                    "const": "code",
+                    "type": "string",
+                  },
+                  "language": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                  "language",
+                  "code",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "component": {
+                    "const": "compare",
+                    "type": "string",
+                  },
+                  "left": {
+                    "type": "string",
+                  },
+                  "right": {
+                    "type": "string",
+                  },
+                  "rows": {
+                    "items": {
+                      "items": false,
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "prefixItems": [
+                        {
+                          "type": "string",
+                        },
+                        {
+                          "type": "string",
+                        },
+                        {
+                          "type": "string",
+                        },
+                      ],
+                      "type": "array",
+                    },
+                    "maxItems": 5,
+                    "type": "array",
+                  },
+                },
+                "required": [
+                  "component",
+                  "left",
+                  "right",
+                  "rows",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "component": {
+                    "const": "stat",
+                    "type": "string",
+                  },
+                  "label": {
+                    "type": "string",
+                  },
+                  "value": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                  "value",
+                  "label",
+                ],
+                "type": "object",
+              },
+            ],
+          },
+        },
+        "required": [
+          "id",
+          "role",
+          "heading",
+          "visual",
+          "lines",
+        ],
+        "type": "object",
+      },
+      "maxItems": 8,
+      "minItems": 3,
+      "type": "array",
+    },
+    "shorts": {
+      "additionalProperties": false,
+      "properties": {
+        "hook": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[A-Za-z0-9_-]{1,40}$",
+              "type": "string",
+            },
+            "speaker": {
+              "minLength": 1,
+              "type": "string",
+            },
+            "text": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+          "required": [
+            "id",
+            "speaker",
+            "text",
+          ],
+          "type": "object",
+        },
+        "outro": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[A-Za-z0-9_-]{1,40}$",
+              "type": "string",
+            },
+            "speaker": {
+              "minLength": 1,
+              "type": "string",
+            },
+            "text": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+          "required": [
+            "id",
+            "speaker",
+            "text",
+          ],
+          "type": "object",
+        },
+        "sectionIds": {
+          "items": {
+            "pattern": "^[A-Za-z0-9_-]{1,40}$",
+            "type": "string",
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "sectionIds",
+        "hook",
+        "outro",
+      ],
+      "type": "object",
+    },
+    "speakers": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "role": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+          "role",
+        ],
+        "type": "object",
+      },
+      "minItems": 1,
+      "type": "array",
+    },
+    "topicKey": {
+      "minLength": 1,
+      "type": "string",
+    },
+  },
+  "required": [
+    "schemaVersion",
+    "topicKey",
+    "speakers",
+    "sections",
+    "pronunciations",
+    "shorts",
+    "metadata",
+  ],
+  "type": "object",
+}
+`;

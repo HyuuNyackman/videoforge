@@ -1,0 +1,71 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ConfigError, loadConfig, parseConfig } from "./config.js";
+
+describe("parseConfig", () => {
+  it("既定値を補う", () => {
+    const config = parseConfig({ sources: ["hn"] });
+    expect(config.youtube.containsSyntheticMedia).toBe(false);
+    expect(config.bgm).toEqual({ enabled: false, files: [] });
+    expect(config.dedupe).toEqual({ publishedDays: 90, selectedDays: 3 });
+    expect(config.formats).toEqual(["landscape", "shorts"]);
+    expect(config.runsDir).toBe("runs");
+  });
+
+  it("書いた値が既定値より優先される", () => {
+    const config = parseConfig({
+      sources: ["rss"],
+      dedupe: { publishedDays: 30 },
+      youtube: { containsSyntheticMedia: true },
+    });
+    expect(config.dedupe).toEqual({ publishedDays: 30, selectedDays: 3 });
+    expect(config.youtube.containsSyntheticMedia).toBe(true);
+  });
+
+  it("値が足りないとエラー", () => {
+    expect(() => parseConfig({})).toThrow(ConfigError);
+    expect(() => parseConfig({ sources: [] })).toThrow(/sources/);
+  });
+
+  it("型が違うとエラーで、どの項目かが分かる", () => {
+    expect(() => parseConfig({ sources: ["hn"], dedupe: { publishedDays: "90" } })).toThrow(
+      /dedupe\.publishedDays/,
+    );
+    expect(() =>
+      parseConfig({ sources: ["hn"], youtube: { containsSyntheticMedia: "no" } }),
+    ).toThrow(/youtube\.containsSyntheticMedia/);
+    expect(() => parseConfig({ sources: ["hn"], dedupe: { publishedDays: 0 } })).toThrow(
+      ConfigError,
+    );
+  });
+
+  it("知らない項目 (綴りの間違い) はエラー", () => {
+    expect(() => parseConfig({ sources: ["hn"], dedup: {} })).toThrow(/dedup/);
+  });
+
+  it("BGM を有効にするには、ファイルが要る", () => {
+    expect(() => parseConfig({ sources: ["hn"], bgm: { enabled: true } })).toThrow(/files/);
+    expect(
+      parseConfig({ sources: ["hn"], bgm: { enabled: true, files: ["a.mp3"] } }).bgm.enabled,
+    ).toBe(true);
+  });
+});
+
+describe("loadConfig", () => {
+  it("リポジトリの設定ファイルが通る", async () => {
+    const config = await loadConfig("config/videoforge.json");
+    expect(config.dedupe.publishedDays).toBe(90);
+    expect(config.youtube.containsSyntheticMedia).toBe(false);
+    expect(config.bgm.enabled).toBe(false);
+  });
+
+  it("ファイルがない・JSON でないとき ConfigError", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vf-config-"));
+    await expect(loadConfig(join(dir, "none.json"))).rejects.toThrow(ConfigError);
+    const broken = join(dir, "broken.json");
+    await writeFile(broken, "{");
+    await expect(loadConfig(broken)).rejects.toThrow(/JSON/);
+  });
+});
