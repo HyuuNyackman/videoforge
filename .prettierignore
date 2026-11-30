@@ -1,0 +1,12 @@
+node_modules/
+pnpm-lock.yaml
+dist/
+coverage/
+runs/
+audition/
+apm_modules/
+.claude/
+apm.lock.yaml
+AGENTS.md
+CLAUDE.md
+docs/
