@@ -46,6 +46,8 @@ export interface UploadOptions {
   /** dry-run のときは使わない (API を呼ばない) */
   client?: YouTubeClient | undefined;
   dryRun: boolean;
+  /** 1 本上げて記録するたびに呼ぶ (state に「アップ済み」を書くため)。dry-run では呼ばない */
+  onUploaded?: (format: VideoFormat, videoId: string) => Promise<void>;
   now?: () => Date;
   log: (message: string) => void;
 }
@@ -154,6 +156,7 @@ export async function uploadVideos(options: UploadOptions): Promise<UploadResult
     entry.uploadedAt = now().toISOString();
     // 確かめる前に記録する。確かめで落ちても、二重には上げない
     await save();
+    await options.onUploaded?.(format, videoId);
     if (format === "landscape") landscapeVideoId = videoId;
     log(`${format}: 上げました (動画 ID: ${videoId})`);
 

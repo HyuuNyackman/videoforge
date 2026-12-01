@@ -234,6 +234,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
       upload: createUploadStage({
         env,
         now,
+        store,
         ...(loadHistory ? { loadHistory } : {}),
       }),
       record: createRecordStage({ store, now }),

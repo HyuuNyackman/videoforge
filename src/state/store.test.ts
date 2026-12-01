@@ -3,7 +3,13 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { excludedKeys, recordPublished, recordSelected, setSnapshot } from "./data.js";
+import {
+  excludedKeys,
+  recordPublished,
+  recordUploaded,
+  recordSelected,
+  setSnapshot,
+} from "./data.js";
 import type { StateData } from "./schema.js";
 import { redactCredentials, StateError, StateStore } from "./store.js";
 
@@ -130,6 +136,22 @@ describe("題材の状態", () => {
     recordPublished(data, entry);
     recordSelected(data, entry);
     expect(data.history[0]?.status).toBe("published");
+  });
+
+  it("uploaded は ID を足し、published に進められるが、selected には戻らない", () => {
+    const data: StateData = { history: [], snapshots: [] };
+    const entry = { key: "k", runId: "r", date: "2026-12-01" };
+    recordSelected(data, entry);
+    recordUploaded(data, { ...entry, videoIds: { landscape: "L" } });
+    recordUploaded(data, { ...entry, videoIds: { shorts: "S" } });
+    recordSelected(data, entry);
+    expect(data.history).toEqual([
+      { ...entry, status: "uploaded", videoIds: { landscape: "L", shorts: "S" } },
+    ]);
+    recordPublished(data, { ...entry, videoIds: { landscape: "L", shorts: "S" } });
+    recordUploaded(data, { ...entry, videoIds: { landscape: "L" } });
+    expect(data.history[0]?.status).toBe("published");
+    expect(data.history[0]?.videoIds).toEqual({ landscape: "L", shorts: "S" });
   });
 
   it("excludedKeys は published を 90 日、selected を 3 日見る", () => {
