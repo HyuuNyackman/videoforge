@@ -2,7 +2,7 @@ import { Script, scriptJsonSchema } from "../core/script-schema.js";
 import type { Topic } from "../core/types.js";
 import { LlmError, toLlmJsonSchema, type LlmClient } from "../llm/index.js";
 import type { PronunciationDictionary, PronunciationReport } from "../speech/dictionary/index.js";
-import { checkScript, type ScriptCheck } from "./check.js";
+import { checkScript, type ScriptCheck, type ScriptPolicy } from "./check.js";
 import { reviewPronunciations, toReport } from "./pronunciation.js";
 import { PROMPT_VERSION, SYSTEM_PROMPT, buildPrompt } from "./prompt.js";
 
@@ -15,6 +15,8 @@ export interface GenerateScriptOptions {
   clients: readonly LlmClient[];
   topic: Topic;
   dictionary: PronunciationDictionary;
+  /** 台本の検査の設定 (侮辱の語)。省くと語の検査はしない */
+  policy?: ScriptPolicy;
   log?: (message: string) => void;
 }
 
@@ -32,7 +34,7 @@ export interface GeneratedScript {
 
 type Attempt = { ok: true; script: Script; check: ScriptCheck } | { ok: false; problems: string[] };
 
-function validate(text: string, topic: Topic): Attempt {
+function validate(text: string, topic: Topic, policy?: ScriptPolicy): Attempt {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -48,7 +50,7 @@ function validate(text: string, topic: Topic): Attempt {
       ),
     };
   }
-  const check = checkScript(parsed.data, topic);
+  const check = checkScript(parsed.data, topic, policy);
   if (!check.ok) return { ok: false, problems: check.problems.map((problem) => problem.message) };
   return { ok: true, script: parsed.data, check };
 }
@@ -88,7 +90,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
         failures.push(`${label}: ${error.message}`);
         break;
       }
-      const result = validate(text, topic);
+      const result = validate(text, topic, options.policy);
       if (result.ok) {
         const review = reviewPronunciations(result.script, dictionary);
         return {

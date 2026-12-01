@@ -38,6 +38,13 @@ export const VetConfig = z.strictObject({
     .default([]),
   /** 題・説明・README にあれば外す語 (大文字小文字を区別しない。英数字の語は単語の境界で比べる) */
   terms: z.array(z.string().min(1)).default([]),
+  /**
+   * 題・説明・README にあれば外す語 (照合は `terms` と同じ)。声の利用規約に合わせて、
+   * 政治・宗教・特定の思想や団体の主張に関わる題材と、技術の規制のニュース (AI の法規制など) を外す。
+   * 分散システムの leader election のような技術の語を巻き込まないよう、
+   * `election` 単独は入れず、政治の意味が定まる語に絞って書く。
+   */
+  policyTerms: z.array(z.string().min(1)).default([]),
 });
 export type VetConfig = z.infer<typeof VetConfig>;
 
@@ -69,7 +76,7 @@ function daysSince(iso: string | undefined, now: Date): number | undefined {
 }
 
 /** 語が文面にあるか。英数字だけの語は、前後が英数字でないときだけ当てる。 */
-function findTerm(text: string, terms: readonly string[]): string | undefined {
+export function findTerm(text: string, terms: readonly string[]): string | undefined {
   const lower = text.toLowerCase();
   for (const term of terms) {
     const t = term.toLowerCase();
@@ -105,6 +112,10 @@ export const OFFLINE_RULES: readonly OfflineRule[] = [
     const term = findTerm(`${candidate.title}\n${candidate.description ?? ""}`, config.terms);
     return term ? `term:${term}` : undefined;
   },
+  ({ candidate, config }) => {
+    const term = findTerm(`${candidate.title}\n${candidate.description ?? ""}`, config.policyTerms);
+    return term ? `policy:${term}` : undefined;
+  },
 ];
 
 /** users API と README を取ってから判る規則。 */
@@ -128,6 +139,10 @@ export const FACT_RULES: readonly FactRule[] = [
   ({ facts, config }) => {
     const term = findTerm(facts.readme ?? "", config.terms);
     return term ? `term-in-readme:${term}` : undefined;
+  },
+  ({ facts, config }) => {
+    const term = findTerm(facts.readme ?? "", config.policyTerms);
+    return term ? `policy-in-readme:${term}` : undefined;
   },
 ];
 

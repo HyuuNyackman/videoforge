@@ -7,7 +7,7 @@ import {
   DEFAULT_DICTIONARY_PATH,
   loadPronunciationDictionary,
 } from "../speech/dictionary/index.js";
-import { checkScript } from "./check.js";
+import { checkScript, DEFAULT_SCRIPT_POLICY_PATH, loadScriptPolicy } from "./check.js";
 import { fixtureScript } from "./fixture.js";
 import { generateScript, ScriptGenerationError, type GeneratedScript } from "./generate.js";
 import { PROMPT_VERSION } from "./prompt.js";
@@ -22,6 +22,8 @@ export interface ScriptStageDeps {
   /** `GEMINI_API_KEY`・`GROQ_API_KEY` を読む。dry-run では読まない */
   env: Record<string, string | undefined>;
   dictionaryPath?: string;
+  /** 台本の検査の設定のファイル。省くと `config/script-policy.json` */
+  policyPath?: string;
   fetch?: FetchFn;
   /** 使う Gemini のモデルの順 (設定の `llm.geminiModels`)。省くと既定の順 */
   geminiModels?: readonly string[];
@@ -55,13 +57,15 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         deps.dictionaryPath ?? DEFAULT_DICTIONARY_PATH,
       );
 
+      const policy = await loadScriptPolicy(deps.policyPath ?? DEFAULT_SCRIPT_POLICY_PATH);
+
       let result: GeneratedScript;
       if (ctx.dryRun) {
         const fixture = fixtureScript(topic.key);
         const review = reviewPronunciations(fixture, dictionary);
         result = {
           script: { ...fixture, pronunciations: review.proposals },
-          check: checkScript(fixture, topic),
+          check: checkScript(fixture, topic, policy),
           report: toReport(review),
           client: "fixture",
           model: "fixture",
@@ -73,6 +77,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
           clients: clientsForRun(deps, ctx.log),
           topic,
           dictionary,
+          policy,
           log: ctx.log,
         });
       }

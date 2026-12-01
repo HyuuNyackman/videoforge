@@ -127,6 +127,43 @@ describe("足切り", () => {
     expect(result.map((c) => c.key)).toEqual(["github:o/c"]);
   });
 
+  it("政治・宗教・思想・技術の規制の題材を外し、理由を件数でログに出す", async () => {
+    const logs: string[] = [];
+    const result = await vetCandidates(
+      [
+        repo("a", { description: "参院選の候補者を比べる選挙情報のまとめ" }),
+        repo("b", { description: "A political party membership manager" }),
+        repo("c", { description: "宗教の教義を検索するアプリ" }),
+        repo("d", { description: "EU AI Act の要点を解説するリポジトリ" }),
+        repo("e", { description: "AI法規制の動向まとめ" }),
+        repo("f", { description: "Raft の leader election を学ぶ実装" }),
+        repo("g", { description: "A fast JSON parser" }),
+      ],
+      options({
+        "github:o/f": { authorCreatedAt: OLD_AUTHOR, readme: GOOD_README },
+      }),
+      ctx((m) => logs.push(m)),
+    );
+    expect(result.map((c) => c.key)).toEqual(["github:o/f", "github:o/g"]);
+    const log = logs.join("\n");
+    expect(log).toContain("policy:選挙");
+    expect(log).toContain("policy 5 件");
+  });
+
+  it("README に政治・宗教の語があるものも外す", async () => {
+    const result = await vetCandidates(
+      [repo("p")],
+      options({
+        "github:o/p": {
+          authorCreatedAt: OLD_AUTHOR,
+          readme: `${GOOD_README}\nThis project supports a political party campaign.`,
+        },
+      }),
+      ctx(),
+    );
+    expect(result).toEqual([]);
+  });
+
   it("情報を取れないものは通さず、通った件数が足りたら残りは見ない", async () => {
     const opts = options({ "github:o/err": new Error("boom") });
     const list = [repo("err"), repo("ok1"), repo("ok2"), repo("ok3")];
