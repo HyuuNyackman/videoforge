@@ -31,7 +31,14 @@ pnpm format:check
 - README が `minReadmeChars` 字より短い、またはない (`thin-readme`)
 - README が配布物 (exe・zip・msi・apk・dmg) やダウンロードに誘導する (`download-link`、`downloadPatterns`)
 - 題・説明・README に `terms` の語がある (`term`)
+- 題・説明・README に `policyTerms` の語がある (`policy`・`policy-in-readme`)。声の利用規約が、誹謗中傷・第三者に不快感を与えるもの・特定の思想や団体に関わるものへの利用を禁じているため、政治 (選挙・政党・政策の主張)、宗教、思想や団体の主張の題材を外します。AI の法規制のような技術の規制のニュースも、政治の主張と分けにくいので、まとめて外します
 - 情報を取れなかったものは、確かめられないので外す (`unverified`)
+
+LLM の選定の指示にも、同じ題材を選ばないことを入れています。
+
+### 台本の書き方の制限
+
+台本の指示に、製品・企業・作者・利用者を貶めない、断定的に否定しない、根拠のない比較や噂を書かない、特定の思想・団体への賛否を書かない、ことを入れています。作った台本に `config/script-policy.json` の `insultTerms` (強い否定・侮辱の語) があれば、既存の作り直し (1 回) に回し、見つけた語を次の指示に載せます。
 
 リポジトリ単位で外すときは、`config/exclude.json` の `keys` に `github:<owner>/<repo>` を足します。
 

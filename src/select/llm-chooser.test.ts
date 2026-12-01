@@ -101,4 +101,14 @@ describe("createLlmTopicChooser", () => {
     const call = generateJson.mock.calls[0] as unknown as [{ system: string }];
     expect(call[0].system).toContain("星の水増し");
   });
+
+  it("指示に、政治・宗教・思想の題材と技術の規制のニュースを選ばないことが入る", async () => {
+    const generateJson = vi.fn(async () => JSON.stringify({ key: "github:b/two", reason: "r" }));
+    const c = { ...client("gemini", answer("github:b/two")), generateJson };
+    await createLlmTopicChooser([c]).choose({ candidates });
+    const call = generateJson.mock.calls[0] as unknown as [{ system: string }];
+    expect(call[0].system).toContain("政治");
+    expect(call[0].system).toContain("宗教");
+    expect(call[0].system).toContain("規制");
+  });
 });
