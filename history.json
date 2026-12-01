@@ -1,4 +1,11 @@
 {
   "schemaVersion": 1,
-  "entries": []
+  "entries": [
+    {
+      "key": "https://zenn.dev/cybozu_frontend/articles/web_standards_trends_202611",
+      "status": "selected",
+      "date": "2026-12-01",
+      "runId": "20261201-da151a68"
+    }
+  ]
 }
