@@ -23,6 +23,8 @@ export interface ScriptStageDeps {
   env: Record<string, string | undefined>;
   dictionaryPath?: string;
   fetch?: FetchFn;
+  /** 使う Gemini のモデルの順 (設定の `llm.geminiModels`)。省くと既定の順 */
+  geminiModels?: readonly string[];
   /** テストで LLM のクライアントを差し替える (指定すると env は見ない) */
   clients?: readonly LlmClient[];
 }
@@ -31,6 +33,7 @@ function clientsForRun(deps: ScriptStageDeps, log: (m: string) => void): LlmClie
   if (deps.clients) return [...deps.clients];
   const clients = llmClientsFromEnv(deps.env, {
     log,
+    ...(deps.geminiModels ? { geminiModels: deps.geminiModels } : {}),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
   if (clients.length === 0) {

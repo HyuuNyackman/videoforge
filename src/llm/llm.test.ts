@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { createGeminiClient, createGroqClient, toLlmJsonSchema, LlmError } from "./index.js";
+import {
+  createGeminiClient,
+  createGroqClient,
+  llmClientsFromEnv,
+  toLlmJsonSchema,
+  LlmError,
+} from "./index.js";
 import { scriptJsonSchema } from "../core/script-schema.js";
 
 const request = {
@@ -78,5 +84,40 @@ describe("toLlmJsonSchema", () => {
     expect(out).not.toContain("oneOf");
     expect(out).not.toContain("$schema");
     expect(out).toContain("anyOf");
+  });
+});
+
+describe("llmClientsFromEnv", () => {
+  const ids = (clients: { id: string; model: string }[]) =>
+    clients.map((client) => `${client.id}:${client.model}`);
+
+  it("既定は 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite、最後に Groq", () => {
+    const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g", GROQ_API_KEY: "q" });
+    expect(ids(clients)).toEqual([
+      "gemini:gemini-4-hydrogen",
+      "gemini:gemini-3.8-flash",
+      "gemini:gemini-3.6-flash",
+      "gemini:gemini-3.5-flash-lite",
+      "groq:openai/gpt-oss-120b",
+    ]);
+  });
+
+  it("設定でモデルの順番を変えられる", () => {
+    const clients = llmClientsFromEnv(
+      { GEMINI_API_KEY: "g" },
+      { geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] },
+    );
+    expect(ids(clients)).toEqual(["gemini:gemini-3.1-flash-lite", "gemini:gemini-3.8-flash"]);
+  });
+
+  it("GROQ_API_KEY がなければ警告だけで、Groq は入らない", () => {
+    const log = vi.fn();
+    const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g" }, { log });
+    expect(clients.some((client) => client.id === "groq")).toBe(false);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("GROQ_API_KEY"));
+  });
+
+  it("キーが 1 つもなければ空", () => {
+    expect(llmClientsFromEnv({})).toEqual([]);
   });
 });

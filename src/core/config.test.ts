@@ -47,6 +47,29 @@ describe("parseConfig", () => {
     expect(config.youtube.containsSyntheticMedia).toBe(true);
   });
 
+  it("Gemini のモデルの順番は、既定が 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite で、設定で変えられる", () => {
+    expect(parseConfig({ sources: ["hn"] }).llm.geminiModels).toEqual([
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
+    ]);
+    const config = parseConfig({
+      sources: ["hn"],
+      llm: { geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] },
+    });
+    expect(config.llm.geminiModels).toEqual(["gemini-3.1-flash-lite", "gemini-3.8-flash"]);
+  });
+
+  it("Gemini のモデルの順番が空・重複ならエラー", () => {
+    expect(() => parseConfig({ sources: ["hn"], llm: { geminiModels: [] } })).toThrow(
+      /llm\.geminiModels/,
+    );
+    expect(() => parseConfig({ sources: ["hn"], llm: { geminiModels: ["a", "a"] } })).toThrow(
+      /llm\.geminiModels/,
+    );
+  });
+
   it("値が足りないとエラー", () => {
     expect(() => parseConfig({})).toThrow(ConfigError);
     expect(() => parseConfig({ sources: [] })).toThrow(/sources/);

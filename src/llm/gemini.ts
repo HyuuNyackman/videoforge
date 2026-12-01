@@ -1,5 +1,5 @@
 import { postJson } from "./http.js";
-import { GEMINI_ENDPOINT, GEMINI_MODEL } from "./models.js";
+import { DEFAULT_GEMINI_MODELS, GEMINI_ENDPOINT } from "./models.js";
 import { LlmError, type FetchFn, type LlmClient, type LlmRequest } from "./types.js";
 
 export interface GeminiOptions {
@@ -20,7 +20,7 @@ interface GeminiResponse {
  * (公式の構造化出力のページの形。確かめた日: 2026-11-30)。
  */
 export function createGeminiClient(options: GeminiOptions): LlmClient {
-  const model = options.model ?? GEMINI_MODEL;
+  const model = options.model ?? DEFAULT_GEMINI_MODELS[0]!;
   const fetchFn = options.fetch ?? fetch;
   return {
     id: "gemini",

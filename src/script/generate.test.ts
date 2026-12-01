@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fixtureScript } from "./fixture.js";
 import { generateScript, ScriptGenerationError } from "./generate.js";
-import { LlmError } from "../llm/index.js";
+import { LlmError, llmClientsFromEnv } from "../llm/index.js";
 import { emptyDictionary, mockClient, topic } from "./testing.js";
 
 const good = JSON.stringify(fixtureScript(topic.key));
@@ -111,5 +111,63 @@ describe("generateScript", () => {
     });
     expect(prompts[0]).toContain("pnpm");
     expect(prompts[0]).not.toContain("ピーエヌピーエム");
+  });
+
+  describe("Gemini のモデルの切り替え (fetch のモック)", () => {
+    const geminiBody = (text: string) => ({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
+    });
+    /** URL のモデル名ごとに、決まった状態の応答を返す */
+    const fakeFetch = (statusByModel: Record<string, number>) => {
+      const called: string[] = [];
+      const fetch = async (url: string) => {
+        const model = /models\/([^:]+):/.exec(url)?.[1] ?? "";
+        called.push(model);
+        const status = statusByModel[model] ?? 500;
+        return status === 200
+          ? new Response(JSON.stringify(geminiBody(good)), { status })
+          : new Response("{}", { status });
+      };
+      return { fetch, called };
+    };
+
+    it("1 つ目のモデルが 429 なら、2 つ目のモデルで成功する", async () => {
+      const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 429, "gemini-3.8-flash": 200 });
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch });
+      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
+      expect(result.client).toBe("gemini");
+      expect(result.model).toBe("gemini-3.8-flash");
+    });
+
+    it("5xx も次のモデルへ回る", async () => {
+      const { fetch, called } = fakeFetch({ "gemini-3.5-flash-lite": 200 });
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch });
+      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      expect(called).toEqual([
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+      ]);
+      expect(result.model).toBe("gemini-3.5-flash-lite");
+    });
+
+    it("すべての Gemini が失敗し Groq のキーもないなら、モデル名と理由を並べて止まる", async () => {
+      const { fetch } = fakeFetch({});
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch });
+      const error: unknown = await generateScript({
+        clients,
+        topic,
+        dictionary: emptyDictionary,
+      }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ScriptGenerationError);
+      const message = (error as Error).message;
+      expect(message).toContain("gemini-4-hydrogen");
+      expect(message).toContain("gemini-3.8-flash");
+      expect(message).toContain("gemini-3.6-flash");
+      expect(message).toContain("gemini-3.5-flash-lite");
+      expect(message).toContain("GROQ_API_KEY");
+    });
   });
 });

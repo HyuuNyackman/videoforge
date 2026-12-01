@@ -11,7 +11,7 @@ export class ScriptGenerationError extends Error {
 }
 
 export interface GenerateScriptOptions {
-  /** 使う順 (Gemini → Groq)。前のものが失敗したら次へ回す */
+  /** 使う順 (設定のモデルの順に Gemini、最後に Groq)。前のものが失敗したら次へ回す */
   clients: readonly LlmClient[];
   topic: Topic;
   dictionary: PronunciationDictionary;
@@ -66,6 +66,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
   let attempts = 0;
 
   for (const client of clients) {
+    const label = `${client.id}:${client.model}`;
     let problems: string[] | undefined;
     for (let round = 0; round < 2; round++) {
       attempts++;
@@ -83,8 +84,8 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
         });
       } catch (error) {
         if (!(error instanceof LlmError)) throw error;
-        log(`script: ${client.id} の呼び出しに失敗しました: ${error.message}`);
-        failures.push(`${client.id}: ${error.message}`);
+        log(`script: ${label} の呼び出しに失敗しました: ${error.message}`);
+        failures.push(`${label}: ${error.message}`);
         break;
       }
       const result = validate(text, topic);
@@ -101,9 +102,12 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
         };
       }
       problems = result.problems;
-      log(`script: ${client.id} の出力が通りませんでした (${round + 1} 回目): ${problems[0]}`);
-      if (round === 1) failures.push(`${client.id}: ${problems.slice(0, 3).join(" / ")}`);
+      log(`script: ${label} の出力が通りませんでした (${round + 1} 回目): ${problems[0]}`);
+      if (round === 1) failures.push(`${label}: ${problems.slice(0, 3).join(" / ")}`);
     }
   }
-  throw new ScriptGenerationError(`台本を作れませんでした\n${failures.join("\n")}`);
+  const note = clients.some((client) => client.id === "groq")
+    ? []
+    : ["(GROQ_API_KEY がないので、Groq の予備は使っていません)"];
+  throw new ScriptGenerationError(`台本を作れませんでした\n${[...failures, ...note].join("\n")}`);
 }

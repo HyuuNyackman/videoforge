@@ -209,8 +209,10 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
     const store = cli.store ?? stateStoreFromEnv(env);
     const loadHistory = historyLoader(store);
-    // 選定と台本は、Gemini → Groq の順で LLM を使う。dry-run とキーなしでは使わない
-    const llmClients = dryRun ? [] : llmClientsFromEnv(env);
+    // 選定と台本は、設定の順に Gemini のモデルを使い、Groq のキーがあれば最後の予備にする。
+    // dry-run とキーなしでは使わない
+    const geminiModels = config.llm.geminiModels;
+    const llmClients = dryRun ? [] : llmClientsFromEnv(env, { geminiModels });
     const chooser = llmClients.length > 0 ? createLlmTopicChooser(llmClients) : undefined;
     const selectStages = createSelectStages({
       env,
@@ -227,7 +229,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const replaced: Partial<Record<StageName, StageDefinition>> = {
       collect: selectStages.collect,
       select: selectStages.select,
-      script: createScriptStage({ env }),
+      script: createScriptStage({ env, geminiModels }),
       synth: createSynthStage({ ...(cli.fetch ? { fetch: cli.fetch } : {}) }),
       render: createRenderStage(cli.render),
       plan: createPlanStage(),
