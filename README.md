@@ -42,6 +42,39 @@ pnpm vf publish --run-id <id> [--dry-run]
 - **state**: 投稿の履歴と星の記録は、このリポジトリの孤立したブランチ `state` に置きます。Actions では `GITHUB_REPOSITORY` と `GITHUB_TOKEN` (`contents: write`) で読み書きします。手元では `STATE_REMOTE` を指定します。どちらもなければ、dry-run 以外の `generate`・`publish` は止まります。
 - **読みの報告** (`pronunciation-report.json`) と投稿の結果は、`pnpm vf summary --run-id <id>` でジョブのサマリー (`$GITHUB_STEP_SUMMARY`) に書きます。辞書にない語は、`pnpm vf dict suggest --run-id <id>` で下書きにできます。
 
+### 実行ごとの軽い生成物を archive に残す
+
+実行ごとに、同じ動画を後から作り直せる軽いファイルだけを、孤立したブランチ `archive` の `runs/<日付>/<runId>/` に置きます (`state` とは別のブランチです)。動画・音声・画像は置きません。置くファイルは `src/ops/archive.ts` の許可の一覧で決めます。
+
+- 置くもの: `topic.json` (題材)、`script.json` (台本)、`script.check.json`、`pronunciation-report.json` (読みの報告)、`shorts-status.json`、`credits.json`、`render-input/render-input.json` (音声を除く描画の入力)、`publish.json`、`upload.public.json` (再開用の URL を除いた投稿の結果)、`manifest.json`。
+- `manifest.json` には、コードのコミット (SHA)、設定の写し、実際に使った LLM とモデル名、音声エンジンの版と話者、Remotion の版、置いたファイルの大きさ (`files`・`totalBytes`) を書きます。1 実行あたりの大きさは `vf archive collect` のログにも出ます。
+- 生成の workflow は、最後の `archive` ジョブで push します (失敗した実行も、そこまでの生成物を残します)。投稿の workflow は、投稿のあとに結果を足します。dry-run では push しません。push が競合したら、`state` と同じく取り直して再試行します。
+- 手元では `ARCHIVE_REMOTE` (なければ `GITHUB_REPOSITORY` と `GITHUB_TOKEN`) に置き場所を指定します。
+
+```bash
+pnpm vf archive collect --run-id <id> --out <ディレクトリ> [--manifest]
+pnpm vf archive push --run-id <id> --input <ディレクトリ> [--dry-run]
+```
+
+#### 同じ台本から動画を作り直す
+
+```bash
+# 1. manifest.json の code.sha を checkout して、依存を入れる
+git fetch origin archive
+git show origin/archive:runs/<日付>/<runId>/manifest.json   # code.sha を見る
+git checkout <code.sha> && pnpm install --frozen-lockfile
+
+# 2. archive の台本などを、実行のディレクトリ (既定は runs/<runId>/) に置く
+mkdir -p runs/<runId>
+git archive origin/archive runs/<日付>/<runId> | tar -x --strip-components=3 -C runs/<runId>
+rm runs/<runId>/manifest.json   # 実行の manifest (段階の記録) と別のものなので、置かない
+
+# 3. 音声エンジン (manifest.json の speech.engineVersion の版) を起動して、合成から作り直す
+pnpm vf generate --run-id <runId> --from synth
+```
+
+`--from synth` は `topic.json` と `script.json` を読んで、音声の合成・描画・`publish.json` までを作り直します。設定は、その SHA の `config/videoforge.json` を使います (`manifest.json` の `config` と同じ内容のはずです)。
+
 ### 生成の結果を投稿に渡す
 
 生成の実行は、結果を artifact `video-<runId>` に置きます (`publish.json`・`out/`・`manifest.json` など。音声の入力 `render-input/` は入れません)。投稿の実行は、次のコマンドで「今日 (日本時間) に成功した生成」を探して、その artifact を取ります。
