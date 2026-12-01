@@ -85,7 +85,12 @@ describe("createScriptStage", () => {
     });
     // 1 つ目のモデル: 503 → やり直して 400 → 次のモデルへ → 成功
     const record = (await readManifest(runDir))?.stages.script;
-    expect(record?.llm).toEqual({ model: "gemini-3.8-flash", calls: 3, retries: 1 });
+    expect(record?.llm).toEqual({
+      model: "gemini-3.8-flash",
+      schemaForm: "schema",
+      calls: 3,
+      retries: 1,
+    });
   });
 
   it("キーがなければ、本番の実行は分かる言葉で失敗する", async () => {

@@ -6,7 +6,15 @@ export interface LlmRequest {
   jsonSchema: Record<string, unknown>;
   /** スキーマの名前 */
   schemaName: string;
+  /**
+   * 出力の縛り方。`schema` (既定) はスキーマを API に渡す。`json` はスキーマを渡さず、JSON の出力だけを指定し、
+   * 形はプロンプトで伝える (スキーマが API に断られたときの次善の策)。
+   */
+  responseMode?: ResponseMode;
 }
+
+/** 構造化出力の形。`schema` は簡単にしたスキーマを渡す、`json` は JSON モード。 */
+export type ResponseMode = "schema" | "json";
 
 /**
  * LLM のクライアント。返すのは JSON の文字列で、検証 (Zod) は呼ぶ側が行う。
@@ -25,14 +33,17 @@ export class LlmError extends Error {
   readonly retryable: boolean;
   /** HTTP のステータス (応答があったときだけ) */
   readonly status: number | undefined;
+  /** スキーマが複雑すぎるなどで、API がスキーマを受け付けなかった (JSON モードなら通るかもしれない) か */
+  readonly schemaRejected: boolean;
 
   constructor(
     message: string,
-    options: ErrorOptions & { retryable?: boolean; status?: number } = {},
+    options: ErrorOptions & { retryable?: boolean; status?: number; schemaRejected?: boolean } = {},
   ) {
     super(message, options);
     this.retryable = options.retryable ?? false;
     this.status = options.status;
+    this.schemaRejected = options.schemaRejected ?? false;
   }
 }
 

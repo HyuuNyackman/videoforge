@@ -114,10 +114,11 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         promptVersion: result.promptVersion,
       });
       await write(PRONUNCIATION_REPORT_FILE, result.report);
-      ctx.log(
-        `script: ${result.client} (${result.model}) で作りました。未登録の語 ${result.report.unregistered.length} 件`,
-      );
       const llm = llmSince(usage, usageBefore);
+      const form = llm?.schemaForm === "json" ? "JSON モード" : "簡単なスキーマ";
+      ctx.log(
+        `script: ${result.client} (${result.model}) で作りました${llm?.schemaForm ? ` (${form})` : ""}。未登録の語 ${result.report.unregistered.length} 件`,
+      );
       return llm ? { llm } : {};
     },
   };
