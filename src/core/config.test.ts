@@ -2,7 +2,30 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { speechCredits } from "../speech/credit.js";
 import { ConfigError, applyFormatsOverride, loadConfig, parseConfig } from "./config.js";
+
+describe("同梱の設定の声", () => {
+  it("春日部つむぎ (ノーマル) で、概要欄のクレジットが VOICEVOX:春日部つむぎ になる", async () => {
+    const config = await loadConfig("config/videoforge.json");
+    expect(config.speech.engine).toBe("voicevox");
+    expect(config.speech.voices.narrator).toMatchObject({
+      styleId: 8,
+      characterName: "春日部つむぎ",
+    });
+    const names = Object.values(config.speech.voices).map((v) => v.characterName);
+    expect(speechCredits(config.speech.engine, names)).toEqual(["VOICEVOX:春日部つむぎ"]);
+  });
+
+  it("設定に声がなくても、既定の声は同梱の設定と同じ", () => {
+    expect(parseConfig({ sources: ["hn"] }).speech.voices).toEqual(
+      parseConfig({
+        sources: ["hn"],
+        speech: { voices: { narrator: { styleId: 8, characterName: "春日部つむぎ" } } },
+      }).speech.voices,
+    );
+  });
+});
 
 describe("parseConfig", () => {
   it("既定値を補う", () => {

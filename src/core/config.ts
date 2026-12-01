@@ -58,7 +58,7 @@ export const Config = z.strictObject({
           }),
         )
         .refine((voices) => Object.keys(voices).length > 0, "声を 1 つ以上書いてください")
-        .default({ narrator: { styleId: 3, characterName: "ずんだもん" } }),
+        .default({ narrator: { styleId: 8, characterName: "春日部つむぎ" } }),
     })
     .prefault({}),
   /** タイムラインの間 (ミリ秒) と、Shorts の長さの上限 */

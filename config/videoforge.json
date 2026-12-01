@@ -7,7 +7,7 @@
   "speech": {
     "engine": "voicevox",
     "speed": 1,
-    "voices": { "narrator": { "styleId": 3, "characterName": "ずんだもん" } }
+    "voices": { "narrator": { "styleId": 8, "characterName": "春日部つむぎ" } }
   },
   "timeline": {
     "lineGapMs": 250,

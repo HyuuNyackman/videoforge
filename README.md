@@ -118,6 +118,17 @@ pnpm vf voices say "pnpm の CLI を試す" --engine voicevox --voice 3 --dict b
   - `index.html`: ブラウザで開くと、文ごとに声を並べ、辞書なし・ありを隣に置いた表で聞き比べられます
 - RTF は、合成の秒数 ÷ 音声の秒数 (小さいほど速い) です。声ごとの最初の 1 回は、モデルの読み込みを含む温めなので、測らずに捨てます。`--repeat` の回数だけ合成した中央値を使います (既定 1)。手元の PC の値で、Actions の速さではありません。
 
+## 声の変え方
+
+声は `config/videoforge.json` の `speech.voices.narrator` の 1 か所で決まります。
+
+1. エンジンを起動し、`pnpm vf voices list` で話者とスタイルの ID を調べる。
+2. `styleId` (ID) と `characterName` (概要欄のクレジットに書く名前) を書き換える。
+3. AivisSpeech に替えるときは、`speech.engine` も `aivisspeech` にする。
+4. 使うキャラクター (モデル) の利用規約とクレジットの要否を、配布元で確かめる。
+
+今の声は、VOICEVOX の春日部つむぎ (ノーマル、`styleId` 8) です。
+
 ## 処理時間の計測 (PoC)
 
 音声の合成 (VOICEVOX ENGINE) と、4 分前後の動画 (1920×1080・30fps) の描画に何分かかるか、最大のメモリがどれだけかを測ります。題材は架空の台本 (`scripts/poc/sample-script.ts`、約 1,400 字) です。描画は、計測用の仮の Composition (単色の背景・見出し・字幕・音声) を Remotion で動かします。
