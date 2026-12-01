@@ -6,7 +6,8 @@ import { main } from "../cli/main.js";
 import { buildRunId } from "../core/run-id.js";
 import { createGitHubApi, type GitHubApi, type RunArtifact } from "./github.js";
 import { findGeneration } from "./handoff.js";
-import { buildNotification, notifyWebhook } from "./notify.js";
+import { GMAIL_SEND_ENDPOINT, buildNotification, buildRfc2822, notifyGmail } from "./notify.js";
+import { TOKEN_ENDPOINT } from "../publish/oauth.js";
 import { buildRunSummary } from "./summary.js";
 
 // 日本時間 2026-12-01 18:47
@@ -155,22 +156,43 @@ describe("通知", () => {
     errorKind: "invalid_grant",
     runUrl: "https://example.test/runs/9",
   };
-  const config = { url: "https://hooks.example.test/exec", token: "tok-secret" };
+  const env = {
+    NOTIFY_CLIENT_ID: "cid",
+    NOTIFY_CLIENT_SECRET: "csecret-value",
+    NOTIFY_REFRESH_TOKEN: "refresh-value",
+    NOTIFY_TO: "me@example.test",
+  };
 
-  function fakeFetch(status = 200) {
-    const calls: { url: string; body: Record<string, unknown> }[] = [];
+  /** トークンのエンドポイントと Gmail API の両方を受けるモック */
+  function fakeFetch(options: { sendStatus?: number; tokenStatus?: number } = {}) {
+    const calls: { url: string; headers: Record<string, string>; body: string }[] = [];
     const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
-      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
-      return new Response('{"ok":true}', { status });
+      const u = String(url);
+      calls.push({
+        url: u,
+        headers: (init?.headers ?? {}) as Record<string, string>,
+        body: String(init?.body),
+      });
+      if (u === TOKEN_ENDPOINT) {
+        return options.tokenStatus
+          ? new Response('{"error":"invalid_grant"}', { status: options.tokenStatus })
+          : new Response('{"access_token":"access-value"}');
+      }
+      return new Response("response-body-secret", { status: options.sendStatus ?? 200 });
     }) as typeof fetch;
     return { calls, fetchFn };
   }
 
+  function decodeRaw(call: { body: string } | undefined): string {
+    const raw = (JSON.parse(call?.body ?? "{}") as { raw: string }).raw;
+    return Buffer.from(raw, "base64url").toString("utf8");
+  }
+
   it("本文に workflow・日付・runId・段階・失敗の種類・実行の URL が入る", () => {
-    const payload = buildNotification(input);
-    expect(payload.subject).toBe("publish の失敗 (2026-12-01)");
+    const { subject, body } = buildNotification(input);
+    expect(subject).toBe("[videoforge] publish の失敗 (2026-12-01)");
     for (const text of [
-      "publish",
+      "workflow: publish",
       "2026-12-01",
       "20261201-abc",
       "失敗した段階: publish",
@@ -179,79 +201,105 @@ describe("通知", () => {
       "取り直し",
       "手動で投稿する",
     ]) {
-      expect(payload.message).toContain(text);
+      expect(body).toContain(text);
     }
-    expect(payload.runId).toBe("20261201-abc");
   });
 
   it("秘密は入らない: 認証情報の入った URL は伏せ、自由な文の失敗の種類は捨てる", () => {
-    const payload = buildNotification({
+    const { subject, body } = buildNotification({
       ...input,
       errorKind: "invalid_grant: token=abc123 secret",
       runUrl: "https://user:secret-token@example.test/x",
     });
-    const text = JSON.stringify(payload);
+    const text = subject + body;
     expect(text).not.toContain("secret-token");
     expect(text).not.toContain("abc123");
-    expect(payload.errorKind).toBeUndefined();
+    expect(text).not.toContain("失敗の種類");
   });
 
-  it("Webhook に JSON を POST し、合言葉は token として送るが本文には出さない", async () => {
+  it("メールは RFC 2822: 日本語の件名は MIME の encoded-word、本文は base64、宛先に改行は通さない", () => {
+    const { subject, body } = buildNotification(input);
+    const mail = buildRfc2822({ to: "me@example.test", subject, body });
+    expect(mail).toContain("To: me@example.test\r\n");
+    expect(mail).toContain("Content-Type: text/plain; charset=UTF-8");
+    const subjectHeader = mail.split("\r\n\r\n")[0]?.match(/Subject: ([\s\S]*?)\r\nMIME/)?.[1];
+    const words = (subjectHeader ?? "").split("\r\n ");
+    expect(words.length).toBeGreaterThan(0);
+    for (const word of words) expect(word).toMatch(/^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
+    expect(words.every((w) => w.length <= 75)).toBe(true);
+    const decoded = words
+      .map((w) => Buffer.from(w.slice(10, -2), "base64").toString("utf8"))
+      .join("");
+    expect(decoded).toBe(subject);
+    expect(mail).not.toContain("失敗しました");
+    expect(() => buildRfc2822({ to: "a@b.test\r\nBcc: x@y.test", subject, body })).toThrow();
+  });
+
+  it("リフレッシュトークンからアクセストークンを取り、Gmail API に base64url の raw を送る", async () => {
     const { calls, fetchFn } = fakeFetch();
-    const result = await notifyWebhook(config, input, fetchFn);
-    expect(result).toEqual({ action: "sent" });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe(config.url);
-    expect(calls[0]?.body.token).toBe("tok-secret");
-    expect(String(calls[0]?.body.message)).not.toContain("tok-secret");
+    expect(await notifyGmail(env, input, fetchFn)).toEqual({ action: "sent" });
+    expect(calls.map((c) => c.url)).toEqual([TOKEN_ENDPOINT, GMAIL_SEND_ENDPOINT]);
+    expect(calls[0]?.body).toContain("grant_type=refresh_token");
+    expect(calls[0]?.body).toContain("refresh_token=refresh-value");
+    expect(calls[1]?.headers.Authorization).toBe("Bearer access-value");
+    const raw = (JSON.parse(calls[1]?.body ?? "{}") as { raw: string }).raw;
+    expect(raw).toMatch(/^[A-Za-z0-9_-]+$/);
+    const mail = decodeRaw(calls[1]);
+    expect(mail).toContain("To: me@example.test");
+    expect(mail).not.toContain("refresh-value");
+    expect(mail).not.toContain("csecret-value");
   });
 
-  it("Webhook がエラーを返したら、本文を出さずに例外にする", async () => {
-    const { fetchFn } = fakeFetch(500);
-    const error = await notifyWebhook(config, input, fetchFn).catch((e: Error) => e);
-    expect((error as Error).message).toContain("500");
-    expect((error as Error).message).not.toContain("tok-secret");
-  });
-
-  it("URL か合言葉がなければ、送らずに警告だけ出す", async () => {
+  it("環境変数が足りなければ、送らずに skipped (足りない名前だけを書く)", async () => {
     const { calls, fetchFn } = fakeFetch();
-    for (const partial of [
-      { url: undefined, token: "t" },
-      { url: "https://hooks.example.test/exec", token: undefined },
-      { url: "", token: "" },
-    ]) {
-      expect((await notifyWebhook(partial, input, fetchFn)).action).toBe("skipped");
+    for (const name of Object.keys(env)) {
+      const partial = { ...env, [name]: undefined };
+      const result = await notifyGmail(partial, input, fetchFn);
+      expect(result).toMatchObject({ action: "skipped" });
+      expect(JSON.stringify(result)).toContain(name);
     }
     expect(calls).toHaveLength(0);
   });
 
-  it("vf notify は不正な種類と workflow なしをエラーにし、Secrets がなければ警告で 0 を返す", async () => {
-    const { calls, fetchFn } = fakeFetch();
+  it("API のエラーとトークンの失敗は failed。応答の本文もトークンも理由に出さない", async () => {
+    const send = await notifyGmail(env, input, fakeFetch({ sendStatus: 403 }).fetchFn);
+    expect(send).toMatchObject({ action: "failed" });
+    expect(JSON.stringify(send)).toContain("403");
+    expect(JSON.stringify(send)).not.toContain("response-body-secret");
+    const token = await notifyGmail(env, input, fakeFetch({ tokenStatus: 400 }).fetchFn);
+    expect(token).toMatchObject({ action: "failed" });
+    expect(JSON.stringify(token)).toContain("invalid_grant");
+    expect(JSON.stringify(token)).not.toContain("refresh-value");
+  });
+
+  it("vf notify は不正な種類・workflow なしをエラーにし、足りなければ警告で 0、送れなければサマリーに警告", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "notify-"));
+    const summary = join(dir, "summary.md");
     const lines: string[] = [];
+    const { calls, fetchFn } = fakeFetch();
     const base = { now: () => NOW, log: (m: string) => lines.push(m), fetch: fetchFn };
-    expect(
-      await main(["notify", "--kind", "nope", "--workflow", "publish"], { ...base, env: {} }),
-    ).toBe(1);
+    const ok = ["notify", "--kind", "generate-failed", "--workflow", "generate", "--run-id", "r1"];
+    expect(await main(["notify", "--kind", "nope", "--workflow", "p"], { ...base, env: {} })).toBe(
+      1,
+    );
     expect(await main(["notify", "--kind", "no-generation"], { ...base, env: {} })).toBe(1);
-    expect(
-      await main(["notify", "--kind", "no-generation", "--workflow", "publish"], {
-        ...base,
-        env: {},
-      }),
-    ).toBe(0);
+    expect(await main(ok, { ...base, env: { GITHUB_STEP_SUMMARY: summary } })).toBe(0);
     expect(calls).toHaveLength(0);
     expect(lines.join("\n")).toContain("警告");
+    expect(await readFile(summary, "utf8")).toContain("通知を送っていません");
 
-    const env = { NOTIFY_WEBHOOK_URL: config.url, NOTIFY_TOKEN: config.token };
-    expect(
-      await main(
-        ["notify", "--kind", "generate-failed", "--workflow", "generate", "--run-id", "r1"],
-        { ...base, env },
-      ),
-    ).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.body.date).toBe("2026-12-01");
-    expect(calls[0]?.body.runId).toBe("r1");
+    const failing = fakeFetch({ sendStatus: 500 });
+    const failed = {
+      ...base,
+      fetch: failing.fetchFn,
+      env: { ...env, GITHUB_STEP_SUMMARY: summary },
+    };
+    expect(await main(ok, failed)).toBe(0);
+    expect(await readFile(summary, "utf8")).toContain("通知を送れませんでした");
+
+    const good = fakeFetch();
+    expect(await main(ok, { ...base, fetch: good.fetchFn, env })).toBe(0);
+    expect(decodeRaw(good.calls[1])).toContain("To: me@example.test");
   });
 });
 

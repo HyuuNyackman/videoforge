@@ -122,11 +122,15 @@ jobs:
       needs.find.outputs.found == 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # 通知の Secrets は、この Environment に置く (通知の job だけが読める)
+    environment: notify
     permissions:
       contents: read
     env:
-      NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
-      NOTIFY_TOKEN: ${{ secrets.NOTIFY_TOKEN }}
+      NOTIFY_CLIENT_ID: ${{ secrets.NOTIFY_CLIENT_ID }}
+      NOTIFY_CLIENT_SECRET: ${{ secrets.NOTIFY_CLIENT_SECRET }}
+      NOTIFY_REFRESH_TOKEN: ${{ secrets.NOTIFY_REFRESH_TOKEN }}
+      NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
       KIND: ${{ needs.find.outputs.found == 'false' && 'no-generation' || 'publish-failed' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       RUN_ID: ${{ needs.find.outputs.run_id || inputs.run_id }}

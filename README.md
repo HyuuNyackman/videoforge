@@ -111,27 +111,42 @@ pnpm vf handoff --workflow generate.yml [--run-id <id>]
 
 ### 失敗の通知
 
-生成が失敗したとき、投稿の時点で今日の成功した生成がないとき、投稿が失敗したときは、Webhook (Google Apps Script) 経由で Gmail にメールを送ります。GitHub の Issue は作りません。
+生成が失敗したとき、投稿の時点で今日の成功した生成がないとき、投稿が失敗したときは、CI の中から Gmail API でメールを送って知らせます。GitHub の Issue は作りません。
 
 ```bash
 pnpm vf notify --kind generate-failed|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
 ```
 
-- 環境変数 `NOTIFY_WEBHOOK_URL` (Web アプリの URL) と `NOTIFY_TOKEN` (合言葉) が要ります。どちらかがなければ、送らずに警告だけ出して終了コード 0 で終わります (job は失敗になりません)。
-- メールの件名は `[videoforge] <workflow> の失敗 (<日付 (日本時間)>)` です。本文には、workflow の名前・日付・runId・失敗した段階・失敗の種類・実行の画面の URL を入れます。
-- `--error-kind` には `invalid_grant` のような短い印 (英数字と `_.-` で 64 字まで) だけを渡します。API の応答の全文や秘密の値は渡しません。URL の認証情報は伏せます。`invalid_grant` なら、リフレッシュトークンの取り直しが要る旨を足します。
+- 毎回、リフレッシュトークンからアクセストークンを取り、Gmail API の `users.messages.send` で送ります。送信元は、トークンを取った Google アカウントです。
+- 環境変数 `NOTIFY_CLIENT_ID`・`NOTIFY_CLIENT_SECRET`・`NOTIFY_REFRESH_TOKEN`・`NOTIFY_TO` (宛先) が要ります。足りなければ、送らずに警告だけ出して終了コード 0 で終わります (job は失敗になりません)。
+- Gmail API がエラーを返したとき、トークンを取れなかったときも、終了コード 0 で、ジョブのサマリーに警告を書きます。
+- 件名は `[videoforge] <workflow> の失敗 (<日付 (日本時間)>)` です。本文には、workflow の名前・日付・runId・失敗した段階・失敗の種類・実行の画面の URL を入れます。
+- `--error-kind` には `invalid_grant` のような短い印 (英数字と `_.-` で 64 字まで) だけを渡します。API の応答の全文や秘密の値は渡しません。URL の認証情報は伏せます。
 
-#### Webhook のデプロイ (Google Apps Script)
+#### 通知のトークンを取る
 
-1. <https://script.google.com> で、新しいプロジェクトを作ります。
-2. `scripts/notify/apps-script.gs` の中身を、`コード.gs` に貼ります。
-3. 「プロジェクトの設定」の「スクリプト プロパティ」に、次の 2 つを入れます。コードには書きません。
-   - `NOTIFY_TO`: 通知を受ける Gmail のアドレス
-   - `NOTIFY_TOKEN`: 合言葉。十分に長い乱数にします (例: `openssl rand -hex 32`)
-4. 「デプロイ」→「新しいデプロイ」で種類を「ウェブアプリ」にします。「次のユーザーとして実行」は自分、「アクセスできるユーザー」は全員にします。初回は、メールを送る権限を承認します。
-5. 出てきた「ウェブアプリの URL」を GitHub の Secrets `NOTIFY_WEBHOOK_URL` に、手順 3 の合言葉を `NOTIFY_TOKEN` に入れます。
+YouTube のトークンとは別に取ります (Gmail の権限を含むトークンは、パスワードの変更で切れるため)。OAuth のクライアントは YouTube と同じものを使えます。
 
-スクリプトを直したら、「デプロイを管理」で新しいバージョンに上げます (URL は変わりません)。本文の `token` が `NOTIFY_TOKEN` と合わない POST は、メールを送らず `{"ok":false}` を返します。
+1. Google Cloud で、Gmail API を有効にします。
+2. 「OAuth 同意画面」の「データアクセス」に、スコープ `https://www.googleapis.com/auth/gmail.send` を足します。テストユーザーに、送信元にする Google アカウントを入れます。
+3. ブラウザで、次の URL を開いて許可します (`<CLIENT_ID>` は OAuth クライアントの ID)。
+
+   ```
+   https://accounts.google.com/o/oauth2/v2/auth?client_id=<CLIENT_ID>&redirect_uri=http://127.0.0.1:8080&response_type=code&scope=https://www.googleapis.com/auth/gmail.send&access_type=offline&prompt=consent
+   ```
+
+4. 許可すると `http://127.0.0.1:8080/?code=...` に戻ります (ページは開けなくてかまいません)。アドレス欄の `code=` の値 (`&scope=` の手前まで) を控えます。
+5. code を、リフレッシュトークンに換えます。出力にトークンが出ないよう、そのまま Secrets に渡します (`jq` と `gh` が要ります)。
+
+   ```bash
+   curl -s https://oauth2.googleapis.com/token \
+     -d client_id="$NOTIFY_CLIENT_ID" -d client_secret="$NOTIFY_CLIENT_SECRET" \
+     -d code="<code>" -d redirect_uri=http://127.0.0.1:8080 -d grant_type=authorization_code \
+     | jq -r .refresh_token | gh secret set NOTIFY_REFRESH_TOKEN --env notify
+   ```
+
+6. Environment `notify` に、`NOTIFY_CLIENT_ID`・`NOTIFY_CLIENT_SECRET`・`NOTIFY_TO` も登録します (`gh secret set <名前> --env notify`)。通知の job だけが、この Environment の Secrets を読みます。
+7. 同意画面が「テスト」のままだと、リフレッシュトークンは 7 日で切れます。切れたら手順 3 からやり直します (メールが届かなくなったら、ジョブのサマリーの警告を見ます)。
 
 ### 手動で投稿する
 

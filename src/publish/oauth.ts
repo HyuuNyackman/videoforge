@@ -9,6 +9,9 @@ export const SCOPE_UPLOAD = "https://www.googleapis.com/auth/youtube.upload";
 /** アップロードの後に動画の状態を読むためのスコープ (任意。付けるかは持ち主が決める)。 */
 export const SCOPE_READONLY = "https://www.googleapis.com/auth/youtube.readonly";
 
+/** 失敗の通知のメールを送るためのスコープ (送信だけ。読み書きはできない)。 */
+export const SCOPE_GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send";
+
 export interface OAuthClient {
   clientId: string;
   clientSecret: string;
@@ -20,17 +23,26 @@ export interface RefreshCredentials extends OAuthClient {
 
 export type FetchFn = typeof fetch;
 
-/** 環境変数から資格情報を読む。足りなければ、足りない名前だけを書いて失敗する。 */
-export function credentialsFromEnv(env: Record<string, string | undefined>): RefreshCredentials {
-  const names = ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"] as const;
-  const missing = names.filter((name) => !env[name]);
+/**
+ * 環境変数から資格情報を読む。足りなければ、足りない名前だけを書いて失敗する。
+ * 名前は `<prefix>_CLIENT_ID`、`<prefix>_CLIENT_SECRET`、`<prefix>_REFRESH_TOKEN`
+ * (既定は YOUTUBE。メールの通知は NOTIFY で、別のトークンを使う)。
+ */
+export function credentialsFromEnv(
+  env: Record<string, string | undefined>,
+  prefix = "YOUTUBE",
+): RefreshCredentials {
+  const idName = `${prefix}_CLIENT_ID`;
+  const secretName = `${prefix}_CLIENT_SECRET`;
+  const tokenName = `${prefix}_REFRESH_TOKEN`;
+  const missing = [idName, secretName, tokenName].filter((name) => !env[name]);
   if (missing.length > 0) {
     throw new PublishError("invalid-input", `環境変数がありません: ${missing.join(", ")}`);
   }
   return {
-    clientId: env.YOUTUBE_CLIENT_ID as string,
-    clientSecret: env.YOUTUBE_CLIENT_SECRET as string,
-    refreshToken: env.YOUTUBE_REFRESH_TOKEN as string,
+    clientId: env[idName] as string,
+    clientSecret: env[secretName] as string,
+    refreshToken: env[tokenName] as string,
   };
 }
 
