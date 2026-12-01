@@ -159,7 +159,10 @@ export async function notifyGmail(
       body: JSON.stringify({ raw }),
     });
     if (!response.ok) {
-      return { action: "failed", reason: `Gmail API が HTTP ${response.status} を返しました` };
+      return {
+        action: "failed",
+        reason: `Gmail API が HTTP ${response.status} を返しました。gmail.send.self は自分宛てにしか送れません。NOTIFY_TO を確かめてください`,
+      };
     }
     return { action: "sent" };
   } catch (error) {

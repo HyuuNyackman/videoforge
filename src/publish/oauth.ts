@@ -9,8 +9,8 @@ export const SCOPE_UPLOAD = "https://www.googleapis.com/auth/youtube.upload";
 /** アップロードの後に動画の状態を読むためのスコープ (任意。付けるかは持ち主が決める)。 */
 export const SCOPE_READONLY = "https://www.googleapis.com/auth/youtube.readonly";
 
-/** 失敗の通知のメールを送るためのスコープ (送信だけ。読み書きはできない)。 */
-export const SCOPE_GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send";
+/** 失敗の通知のメールを送るためのスコープ (トークンを取ったアカウント自身の宛てに送るだけ)。 */
+export const SCOPE_GMAIL_SEND_SELF = "https://www.googleapis.com/auth/gmail.send.self";
 
 export interface OAuthClient {
   clientId: string;

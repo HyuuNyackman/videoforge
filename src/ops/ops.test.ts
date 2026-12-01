@@ -265,6 +265,7 @@ describe("通知", () => {
     const send = await notifyGmail(env, input, fakeFetch({ sendStatus: 403 }).fetchFn);
     expect(send).toMatchObject({ action: "failed" });
     expect(JSON.stringify(send)).toContain("403");
+    expect(JSON.stringify(send)).toContain("自分宛てにしか送れません");
     expect(JSON.stringify(send)).not.toContain("response-body-secret");
     const token = await notifyGmail(env, input, fakeFetch({ tokenStatus: 400 }).fetchFn);
     expect(token).toMatchObject({ action: "failed" });

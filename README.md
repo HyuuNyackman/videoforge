@@ -118,7 +118,7 @@ pnpm vf notify --kind generate-failed|no-generation|publish-failed --workflow <�
 ```
 
 - 毎回、リフレッシュトークンからアクセストークンを取り、Gmail API の `users.messages.send` で送ります。送信元は、トークンを取った Google アカウントです。
-- 環境変数 `NOTIFY_CLIENT_ID`・`NOTIFY_CLIENT_SECRET`・`NOTIFY_REFRESH_TOKEN`・`NOTIFY_TO` (宛先) が要ります。足りなければ、送らずに警告だけ出して終了コード 0 で終わります (job は失敗になりません)。
+- 環境変数 `NOTIFY_CLIENT_ID`・`NOTIFY_CLIENT_SECRET`・`NOTIFY_REFRESH_TOKEN`・`NOTIFY_TO` (宛先) が要ります。`gmail.send.self` は、トークンを取ったアカウント自身の宛てにしか送れないので、`NOTIFY_TO` には、トークンを取った本番用のアカウント自身のアドレスを入れます。足りなければ、送らずに警告だけ出して終了コード 0 で終わります (job は失敗になりません)。
 - Gmail API がエラーを返したとき、トークンを取れなかったときも、終了コード 0 で、ジョブのサマリーに警告を書きます。
 - 件名は `[videoforge] <workflow> の失敗 (<日付 (日本時間)>)` です。本文には、workflow の名前・日付・runId・失敗した段階・失敗の種類・実行の画面の URL を入れます。
 - `--error-kind` には `invalid_grant` のような短い印 (英数字と `_.-` で 64 字まで) だけを渡します。API の応答の全文や秘密の値は渡しません。URL の認証情報は伏せます。
@@ -128,11 +128,11 @@ pnpm vf notify --kind generate-failed|no-generation|publish-failed --workflow <�
 YouTube のトークンとは別に取ります (Gmail の権限を含むトークンは、パスワードの変更で切れるため)。OAuth のクライアントは YouTube と同じものを使えます。
 
 1. Google Cloud で、Gmail API を有効にします。
-2. 「OAuth 同意画面」の「データアクセス」に、スコープ `https://www.googleapis.com/auth/gmail.send` を足します。公開ステータスは「本番環境」のままにします。`gmail.send` を足すと審査を勧める案内が出ますが、自分用なので申請しません。
+2. 「OAuth 同意画面」の「データアクセス」に、スコープ `https://www.googleapis.com/auth/gmail.send.self` (自分へのメールの送信) を足します。公開ステータスは「本番環境」のままにします。スコープを足すと審査を勧める案内が出ますが、自分用なので申請しません。
 3. ブラウザで、次の URL を開いて許可します (`<CLIENT_ID>` は OAuth クライアントの ID)。
 
    ```
-   https://accounts.google.com/o/oauth2/v2/auth?client_id=<CLIENT_ID>&redirect_uri=http://127.0.0.1:8080&response_type=code&scope=https://www.googleapis.com/auth/gmail.send&access_type=offline&prompt=consent
+   https://accounts.google.com/o/oauth2/v2/auth?client_id=<CLIENT_ID>&redirect_uri=http://127.0.0.1:8080&response_type=code&scope=https://www.googleapis.com/auth/gmail.send.self&access_type=offline&prompt=consent
    ```
 
 4. 許可すると `http://127.0.0.1:8080/?code=...` に戻ります (ページは開けなくてかまいません)。アドレス欄の `code=` の値 (`&scope=` の手前まで) を控えます。
@@ -145,8 +145,14 @@ YouTube のトークンとは別に取ります (Gmail の権限を含むトー�
      | jq -r .refresh_token | gh secret set NOTIFY_REFRESH_TOKEN --env notify
    ```
 
-6. Environment `notify` に、`NOTIFY_CLIENT_ID`・`NOTIFY_CLIENT_SECRET`・`NOTIFY_TO` も登録します (`gh secret set <名前> --env notify`)。通知の job だけが、この Environment の Secrets を読みます。
+6. Environment `notify` に、`NOTIFY_CLIENT_ID`・`NOTIFY_CLIENT_SECRET`・`NOTIFY_TO` も登録します (`gh secret set <名前> --env notify`)。通知の job だけが、この Environment の Secrets を読みます。`NOTIFY_TO` は、手順 3 で許可したアカウント自身のアドレスにします。
 7. 同意画面は本番環境なので、リフレッシュトークンは 7 日では切れない見込みです (YouTube のトークンと同じく、通しの確認で確かめます)。Gmail の権限を含むトークンは、Google アカウントのパスワードを変えると切れます。切れたら手順 3 からやり直します (メールが届かなくなったら、ジョブのサマリーの警告を見ます)。
+
+別のアドレスで受け取りたいときは、本番用の Gmail で転送のフィルタを作ります。
+
+1. Gmail の「設定」→「メール転送と POP/IMAP」→「転送先アドレスを追加」で、受け取りたいアドレスを入れます。
+2. 転送先に確認のメールが届くので、そこにあるリンクで承認します (承認するまで転送には使えません)。
+3. 「フィルタとブロック中のアドレス」→「新しいフィルタを作成」で、「件名」に `[videoforge]` を入れ、「フィルタを作成」→「次のアドレスに転送する」で、手順 2 のアドレスを選びます。
 
 ### 手動で投稿する
 
