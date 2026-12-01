@@ -1,7 +1,8 @@
 import type { Topic } from "../core/types.js";
+import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-2";
+export const PROMPT_VERSION = "script-3";
 
 /** 抜粋をプロンプトに入れる長さの上限 (文字数) */
 const EXCERPT_MAX = 6000;
@@ -48,6 +49,7 @@ export function buildPrompt(input: PromptInput): string {
     "- 製品・企業・作者・利用者を貶めない。「ひどい」「使えない」のように断定的に否定しない。欠点は、事実と向かない場面として中立に書く。",
     "- 根拠のない比較や噂を書かない。比べるときは、題材の情報にある事実だけを使う。",
     "- 政治 (選挙・政党・政策の主張)、宗教、特定の思想や団体への賛成・反対は書かない。",
+    `- ${VISUAL_COMPONENT_NOTE}`,
     "- セリフは 1 文ずつ短く。`id` は英数字と `-`・`_` だけで、台本の中で重ならないようにする。",
     "- 出典の URL は書かない (プログラムが概要欄に入れる)。",
     "",

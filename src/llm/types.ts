@@ -11,6 +11,8 @@ export interface LlmRequest {
    * 形はプロンプトで伝える (スキーマが API に断られたときの次善の策)。
    */
   responseMode?: ResponseMode;
+  /** JSON モードのとき、形の説明に足す注意 (使える値の一覧など) */
+  jsonModeNotes?: readonly string[];
 }
 
 /** 構造化出力の形。`schema` は簡単にしたスキーマを渡す、`json` は JSON モード。 */
@@ -27,6 +29,9 @@ export interface LlmClient {
   generateJson(request: LlmRequest): Promise<string>;
 }
 
+/** 429 の種類 */
+export type QuotaKind = "exhausted" | "rate";
+
 export class LlmError extends Error {
   override name = "LlmError";
   /** 待ってやり直せば通るかもしれない失敗 (503・429・タイムアウト・接続の失敗) か */
@@ -35,15 +40,30 @@ export class LlmError extends Error {
   readonly status: number | undefined;
   /** スキーマが複雑すぎるなどで、API がスキーマを受け付けなかった (JSON モードなら通るかもしれない) か */
   readonly schemaRejected: boolean;
+  /**
+   * 429 の種類。`exhausted` は 1 日の枠の使い切り (その実行では、そのモデルを使わない)、
+   * `rate` は 1 分あたりなどの上限 (待てば通る)。429 以外は省く。
+   */
+  readonly quota: QuotaKind | undefined;
+  /** 429 の応答が示した待ち時間 (ミリ秒)。`rate` のときだけ */
+  readonly retryDelayMs: number | undefined;
 
   constructor(
     message: string,
-    options: ErrorOptions & { retryable?: boolean; status?: number; schemaRejected?: boolean } = {},
+    options: ErrorOptions & {
+      retryable?: boolean;
+      status?: number;
+      schemaRejected?: boolean;
+      quota?: QuotaKind;
+      retryDelayMs?: number;
+    } = {},
   ) {
     super(message, options);
     this.retryable = options.retryable ?? false;
     this.status = options.status;
     this.schemaRejected = options.schemaRejected ?? false;
+    this.quota = options.quota;
+    this.retryDelayMs = options.retryDelayMs;
   }
 }
 
@@ -75,8 +95,10 @@ export interface LlmSettings {
   geminiModels: readonly string[];
   models: Readonly<Record<string, ModelSettings>>;
   retry: RetryPolicy;
-  /** 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む) */
+  /** 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む。API を実際に呼んだ回数) */
   maxCallsPerRun: number;
+  /** 1 回の実行で、1 つのモデルを呼ぶ回数の上限。1 日の無料枠 (モデルごと) を使い切らないための歯止め */
+  maxCallsPerModel: number;
   /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒。呼び出しと待ちを含む) */
   maxTotalMs: number;
 }

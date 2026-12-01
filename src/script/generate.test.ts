@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtureScript } from "./fixture.js";
-import { generateScript, ScriptGenerationError } from "./generate.js";
+import { generateScript, QuotaExhaustedError, ScriptGenerationError } from "./generate.js";
 import { LlmError, LlmUsage, llmClientsFromEnv, withRetry, type LlmRequest } from "../llm/index.js";
 import { emptyDictionary, mockClient, topic } from "./testing.js";
 
@@ -198,6 +198,19 @@ describe("generateScript", () => {
     const geminiBody = (text: string) => ({
       candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
     });
+    /** 1 分あたりの上限の 429 の本文 */
+    const perMinute = JSON.stringify({
+      error: {
+        code: 429,
+        status: "RESOURCE_EXHAUSTED",
+        details: [
+          {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            violations: [{ quotaId: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier" }],
+          },
+        ],
+      },
+    });
     /** URL のモデル名ごとに、決まった状態の応答を返す */
     const fakeFetch = (statusByModel: Record<string, number>) => {
       const called: string[] = [];
@@ -207,12 +220,27 @@ describe("generateScript", () => {
         const status = statusByModel[model] ?? 500;
         return status === 200
           ? new Response(JSON.stringify(geminiBody(good)), { status })
-          : new Response("{}", { status });
+          : new Response(status === 429 ? perMinute : "{}", { status });
       };
       return { fetch, called };
     };
 
-    it("1 つ目のモデルが 429 のままなら、やり直してから 2 つ目のモデルで成功する", async () => {
+    it("本文が読めない 429 は使い切りとして、やり直さず次のモデルへ回る", async () => {
+      const fetch = async (url: string) => {
+        const model = /models\/([^:]+):/.exec(url)?.[1] ?? "";
+        called.push(model);
+        return model === "gemini-3.8-flash"
+          ? new Response(JSON.stringify(geminiBody(good)), { status: 200 })
+          : new Response("{}", { status: 429 });
+      };
+      const called: string[] = [];
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
+      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
+      expect(result.model).toBe("gemini-3.8-flash");
+    });
+
+    it("1 つ目のモデルが 1 分あたりの 429 のままなら、やり直してから 2 つ目のモデルで成功する", async () => {
       const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 429, "gemini-3.8-flash": 200 });
       const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
@@ -350,5 +378,106 @@ describe("generateScript", () => {
       expect(calls).toHaveLength(2);
       expect((error as Error).message).toContain("時間の合計の上限");
     });
+  });
+});
+
+describe("generateScript: 知らない画面の部品", () => {
+  it("bullets に置き換えて通し、警告を出す (検証で落とさない)", async () => {
+    const script = structuredClone(fixtureScript(topic.key)) as unknown as {
+      sections: { visual: unknown }[];
+    };
+    script.sections[0]!.visual = { component: "timeline" };
+    const logs: string[] = [];
+    const result = await generateScript({
+      clients: [mockClient("gemini", [JSON.stringify(script)])],
+      topic,
+      dictionary: emptyDictionary,
+      log: (message) => logs.push(message),
+    });
+    expect(result.attempts).toBe(1);
+    expect(result.script.sections[0]!.visual.component).toBe("bullets");
+    expect(result.warnings).toHaveLength(1);
+    expect(logs.some((line) => line.includes("警告") && line.includes("timeline"))).toBe(true);
+  });
+
+  it("JSON モードのプロンプトに、使える値の一覧を入れる", async () => {
+    const seen: LlmRequest[] = [];
+    const client = mockClient("gemini", [good]);
+    const original = client.generateJson.bind(client);
+    client.generateJson = async (request) => {
+      seen.push(request);
+      return original(request);
+    };
+    await generateScript({ clients: [client], topic, dictionary: emptyDictionary });
+    expect(seen[0]!.jsonModeNotes?.join("")).toContain("title、repoCard、articleCard、bullets");
+  });
+});
+
+describe("generateScript: 無料枠の使い切り", () => {
+  const exhaustedError = () =>
+    new LlmError("Gemini: HTTP 429", { status: 429, quota: "exhausted" });
+
+  it("全モデルが使い切りなら、使い切りと分かるエラーにする", async () => {
+    const a = mockClient("a", [exhaustedError()]);
+    const b = mockClient("b", [exhaustedError()]);
+    const error: unknown = await generateScript({
+      clients: [a, b],
+      topic,
+      dictionary: emptyDictionary,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(QuotaExhaustedError);
+    expect((error as QuotaExhaustedError).errorKind).toBe("gemini_quota_exhausted");
+    expect((error as Error).message).toContain(
+      "Gemini の無料枠を使い切った。太平洋時間の 0 時 (日本時間の 17 時",
+    );
+    expect((error as Error).message).toContain("以降に再実行する");
+  });
+
+  it("一部だけなら、ほかのモデルで作る。全部でなく、ほかの理由の失敗が混じるなら通常のエラー", async () => {
+    const ok = await generateScript({
+      clients: [mockClient("a", [exhaustedError()]), mockClient("b", [good])],
+      topic,
+      dictionary: emptyDictionary,
+    });
+    expect(ok.client).toBe("b");
+    const error: unknown = await generateScript({
+      clients: [
+        mockClient("a", [exhaustedError()]),
+        mockClient("b", [new LlmError("Gemini: HTTP 400")]),
+      ],
+      topic,
+      dictionary: emptyDictionary,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ScriptGenerationError);
+    expect(error).not.toBeInstanceOf(QuotaExhaustedError);
+  });
+
+  it("使い切りのモデルは 2 周目でも呼ばない (実際のクライアントの包み方で)", async () => {
+    let aCalls = 0;
+    const usage = new LlmUsage(24);
+    const wrap = (model: string, reply: () => Promise<string>) =>
+      withRetry(
+        {
+          id: "gemini",
+          model,
+          generateJson: async () => {
+            if (model === "a") aCalls++;
+            return reply();
+          },
+        },
+        { policy: { retryWaitMs: 0, rounds: 2, roundGapMs: 0 }, usage, sleep: async () => {} },
+      );
+    const a = wrap("a", async () => {
+      throw exhaustedError();
+    });
+    const b = wrap("b", async () => invalid);
+    const error: unknown = await generateScript({
+      clients: [a, b, a, b],
+      topic,
+      dictionary: emptyDictionary,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ScriptGenerationError);
+    expect(aCalls).toBe(1);
+    expect(usage.exhaustedModels.has("a")).toBe(true);
   });
 });

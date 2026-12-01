@@ -205,6 +205,20 @@ describe("通知", () => {
     }
   });
 
+  it("無料枠の使い切りは、種類でも失敗の種類でも本文に出る", () => {
+    const byKind = buildNotification({ ...input, kind: "quota-exhausted", errorKind: undefined });
+    const byError = buildNotification({
+      ...input,
+      kind: "generate-failed",
+      errorKind: "gemini_quota_exhausted",
+    });
+    for (const { body } of [byKind, byError]) {
+      expect(body).toContain("Gemini の無料枠を使い切った。太平洋時間の 0 時 (日本時間の 17 時");
+    }
+    expect(byKind.body).toContain("動画の生成が止まりました");
+    expect(byError.body).toContain("失敗の種類: gemini_quota_exhausted");
+  });
+
   it("秘密は入らない: 認証情報の入った URL は伏せ、自由な文の失敗の種類は捨てる", () => {
     const { subject, body } = buildNotification({
       ...input,

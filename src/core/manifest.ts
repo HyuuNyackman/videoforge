@@ -21,6 +21,8 @@ export const StageRecord = z.object({
       schemaForm: z.enum(["schema", "json"]).optional(),
       /** スキーマが API に断られて JSON モードに落とした回数。なければ省く */
       jsonModeFallbacks: z.number().int().positive().optional(),
+      /** 1 日の無料枠を使い切り、この段階で飛ばした (または使い切りを見つけた) モデル。なければ省く */
+      quotaExhausted: z.array(z.string().min(1)).min(1).optional(),
       calls: z.number().int().nonnegative(),
       retries: z.number().int().nonnegative(),
     })

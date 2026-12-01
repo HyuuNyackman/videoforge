@@ -52,10 +52,27 @@ export const DEFAULT_RETRY_POLICY: RetryPolicy = {
 };
 
 /**
- * 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回なので、
- * すべてが 1 つのモデルに集まっても、手で 1 回やり直せるよう 16 回にする。
+ * 1 回の実行で LLM を API に実際に送る回数の上限 (やり直しを含む。使い切りで飛ばしたモデルは数えない)。
+ * 内訳の見積もり: 4 モデル × 2 周 = 8 回 (選定と台本で 1 回ずつ通る場合の、すべて失敗して回る最大) に、
+ * 台本の作り直し (検証に落ちたときの 1 回ずつ、4 モデル × 2 周 = 8 回) と、一時的な失敗のやり直し (8 回) を足して 24 回。
  */
-export const DEFAULT_MAX_CALLS_PER_RUN = 16;
+export const DEFAULT_MAX_CALLS_PER_RUN = 24;
+
+/**
+ * 1 回の実行で、1 つのモデルを呼ぶ回数の上限。1 日の無料枠は、モデルごとに 20 回 (確かめた日: 2026-12-01)。
+ * 8 回にすると、1 つのモデルに集まっても 12 回は残り、その日のうちに手で 1 回やり直せる。
+ */
+export const DEFAULT_MAX_CALLS_PER_MODEL = 8;
+
+/** 429 の応答が示す待ち時間が、これを超えるときは待たない (ミリ秒)。1 分あたりの上限は 1 分以内に明けるため */
+export const MAX_QUOTA_RETRY_DELAY_MS = 90_000;
+
+/** すべてのモデルが 1 日の枠を使い切ったときの、エラーの文 */
+export const QUOTA_EXHAUSTED_MESSAGE =
+  "Gemini の無料枠を使い切った。太平洋時間の 0 時 (日本時間の 17 時。夏時間の間は 16 時) 以降に再実行する";
+
+/** 通知に渡す、無料枠の使い切りを表す失敗の種類 */
+export const QUOTA_EXHAUSTED_ERROR_KIND = "gemini_quota_exhausted";
 
 /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒)。25 分 */
 export const DEFAULT_MAX_TOTAL_MS = 25 * 60_000;

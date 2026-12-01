@@ -46,11 +46,15 @@ export function toLlmJsonSchema(schema: Record<string, unknown>): Record<string,
 }
 
 /** JSON モードで、プロンプトに足す JSON の形の説明。スキーマを渡さない代わりに、文で伝える。 */
-export function describeJsonShape(jsonSchema: Record<string, unknown>): string {
+export function describeJsonShape(
+  jsonSchema: Record<string, unknown>,
+  notes: readonly string[] = [],
+): string {
   return [
     "## 出力の形",
     "出力は、次の JSON スキーマに合う JSON の本文だけにします (前後の説明や、コードブロックの囲みは付けません)。",
     "スキーマにない項目は足さず、必須の項目は必ず入れます。",
+    ...notes.map((note) => `- ${note}`),
     JSON.stringify(jsonSchema),
   ].join("\n");
 }

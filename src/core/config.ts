@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import {
   DEFAULT_GEMINI_MODELS,
+  DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MODEL_SETTINGS,
   DEFAULT_MAX_TOTAL_MS,
@@ -75,8 +76,10 @@ export const Config = z.strictObject({
           roundGapMs: z.number().int().nonnegative().default(DEFAULT_RETRY_POLICY.roundGapMs),
         })
         .prefault({}),
-      /** 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回 */
+      /** 1 回の実行で LLM を API に実際に送る回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回 */
       maxCallsPerRun: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_RUN),
+      /** 1 回の実行で、1 つのモデルを呼ぶ回数の上限 */
+      maxCallsPerModel: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_MODEL),
       /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒。呼び出しと待ちを含む) */
       maxTotalMs: z.number().int().positive().default(DEFAULT_MAX_TOTAL_MS),
     })

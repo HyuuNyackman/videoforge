@@ -1,17 +1,20 @@
+import { QUOTA_EXHAUSTED_ERROR_KIND, QUOTA_EXHAUSTED_MESSAGE } from "../llm/models.js";
 import { PublishError } from "../publish/errors.js";
 import { credentialsFromEnv, fetchAccessToken } from "../publish/oauth.js";
 import { redactCredentials } from "../state/index.js";
 
-export type NotifyKind = "generate-failed" | "no-generation" | "publish-failed";
+export type NotifyKind = "generate-failed" | "quota-exhausted" | "no-generation" | "publish-failed";
 
 export const NOTIFY_KINDS: readonly NotifyKind[] = [
   "generate-failed",
+  "quota-exhausted",
   "no-generation",
   "publish-failed",
 ];
 
 const KIND_TEXT: Record<NotifyKind, string> = {
   "generate-failed": "動画の生成が失敗しました。",
+  "quota-exhausted": `動画の生成が止まりました。${QUOTA_EXHAUSTED_MESSAGE}。`,
   "no-generation": "今日の成功した生成がないので、何も投稿していません。",
   "publish-failed": "動画の投稿が失敗しました。",
 };
@@ -79,6 +82,9 @@ export function buildNotification(input: NotifyInput): NotifyMessage {
       "",
       "リフレッシュトークンの取り直しが要ります (`pnpm auth:youtube` で取り、Secrets に登録し直す)。",
     );
+  }
+  if (errorKind === QUOTA_EXHAUSTED_ERROR_KIND && input.kind !== "quota-exhausted") {
+    lines.push("", `${QUOTA_EXHAUSTED_MESSAGE}。`);
   }
   lines.push(
     "",

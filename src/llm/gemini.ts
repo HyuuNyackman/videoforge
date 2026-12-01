@@ -47,7 +47,7 @@ export function createGeminiClient(options: GeminiOptions): LlmClient {
     async generateJson(request: LlmRequest): Promise<string> {
       const jsonMode = request.responseMode === "json";
       const prompt = jsonMode
-        ? `${request.prompt}\n\n${describeJsonShape(request.jsonSchema)}`
+        ? `${request.prompt}\n\n${describeJsonShape(request.jsonSchema, request.jsonModeNotes)}`
         : request.prompt;
       const response = await postJson(
         "Gemini",

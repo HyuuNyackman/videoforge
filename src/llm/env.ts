@@ -1,6 +1,7 @@
 import { createGeminiClient } from "./gemini.js";
 import {
   DEFAULT_GEMINI_MODELS,
+  DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MAX_TOTAL_MS,
   DEFAULT_MODEL_SETTINGS,
@@ -42,6 +43,7 @@ export function llmClientsFromEnv(
     new LlmUsage(
       settings.maxCallsPerRun ?? DEFAULT_MAX_CALLS_PER_RUN,
       settings.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS,
+      settings.maxCallsPerModel ?? DEFAULT_MAX_CALLS_PER_MODEL,
     );
   const modelSettings = settings.models ?? DEFAULT_MODEL_SETTINGS;
   const wrapOptions = {
