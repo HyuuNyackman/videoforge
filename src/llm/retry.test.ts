@@ -9,13 +9,13 @@ import {
 } from "./index.js";
 
 const request = { system: "s", prompt: "p", jsonSchema: {}, schemaName: "x" };
-const policy = { waitsMs: [30_000, 60_000, 120_000], maxMsPerModel: 240_000 };
+const policy = { retryWaitMs: 15_000, rounds: 2, roundGapMs: 60_000 };
 
 const unavailable = () => new LlmError("Gemini: HTTP 503", { retryable: true, status: 503 });
 const badRequest = () => new LlmError("Gemini: HTTP 400", { retryable: false, status: 400 });
 
 /** 時間をモックで進める。`sleep` を呼ぶと、その分だけ `now` が進む。 */
-function setup(replies: (string | LlmError)[], maxCalls = 16, p = policy) {
+function setup(replies: (string | LlmError)[], maxCalls = 16, maxTotalMs = 1_500_000) {
   const requests: LlmRequest[] = [];
   let clock = 0;
   const sleeps: number[] = [];
@@ -31,9 +31,9 @@ function setup(replies: (string | LlmError)[], maxCalls = 16, p = policy) {
       return next;
     },
   };
-  const usage = new LlmUsage(maxCalls);
+  const usage = new LlmUsage(maxCalls, maxTotalMs);
   const client = withRetry(inner, {
-    policy: p,
+    policy,
     usage,
     now: () => clock,
     sleep: async (ms) => {
@@ -46,37 +46,35 @@ function setup(replies: (string | LlmError)[], maxCalls = 16, p = policy) {
 }
 
 describe("withRetry", () => {
-  it("503 のあと、待って同じモデルで成功する", async () => {
-    const t = setup([unavailable(), unavailable(), "ok"]);
+  it("503 のあと、15 秒待って同じモデルで成功する", async () => {
+    const t = setup([unavailable(), "ok"]);
     expect(await t.client.generateJson(request)).toBe("ok");
-    expect(t.sleeps).toEqual([30_000, 60_000]);
-    expect(t.usage.calls).toBe(3);
-    expect(t.usage.retries).toBe(2);
+    expect(t.sleeps).toEqual([15_000]);
+    expect(t.usage.calls).toBe(2);
+    expect(t.usage.retries).toBe(1);
     expect(t.usage.lastModel).toBe("m1");
   });
 
   it("タイムアウト・接続の失敗・429 も同じようにやり直す", async () => {
-    const t = setup([
+    for (const error of [
       new LlmError("通信に失敗しました", { retryable: true }),
       new LlmError("HTTP 429", { retryable: true, status: 429 }),
-      "ok",
-    ]);
-    expect(await t.client.generateJson(request)).toBe("ok");
-    expect(t.usage.retries).toBe(2);
+    ]) {
+      const t = setup([error, "ok"]);
+      expect(await t.client.generateJson(request)).toBe("ok");
+      expect(t.usage.retries).toBe(1);
+    }
   });
 
-  it("やり直しの上限を超えたら投げる (呼び出しは 1 回 + 設定の回数)", async () => {
-    const t = setup([unavailable(), unavailable(), unavailable(), unavailable()], 16, {
-      waitsMs: [10, 20, 30],
-      maxMsPerModel: 1_000_000,
-    });
-    await expect(t.client.generateJson(request)).rejects.toThrow(/3 回やり直しても直りません/);
-    expect(t.calls()).toBe(4);
-    expect(t.sleeps).toEqual([10, 20, 30]);
+  it("やり直しは 1 回だけ。もう一度失敗したら投げる", async () => {
+    const t = setup([unavailable(), unavailable(), "ok"]);
+    await expect(t.client.generateJson(request)).rejects.toThrow(/1 回やり直しても直りません/);
+    expect(t.calls()).toBe(2);
+    expect(t.sleeps).toEqual([15_000]);
   });
 
-  it("上限を超えて投げた失敗は、外側から見るとやり直せない失敗", async () => {
-    const t = setup([unavailable()], 16, { waitsMs: [], maxMsPerModel: 1000 });
+  it("投げた失敗は、外側から見るとやり直せない失敗", async () => {
+    const t = setup([unavailable(), unavailable()]);
     const error: unknown = await t.client.generateJson(request).catch((e: unknown) => e);
     expect((error as LlmError).retryable).toBe(false);
     expect((error as LlmError).status).toBe(503);
@@ -89,13 +87,17 @@ describe("withRetry", () => {
     expect(t.sleeps).toEqual([]);
   });
 
-  it("1 モデルの時間の上限を超える待ちは入れず、投げる", async () => {
-    const t = setup([unavailable(), unavailable(), unavailable()], 16, {
-      waitsMs: [100, 200, 300],
-      maxMsPerModel: 350,
-    });
-    await expect(t.client.generateJson(request)).rejects.toThrow(/時間の上限/);
-    expect(t.sleeps).toEqual([100, 200]);
+  it("時間の合計の上限を超える待ちは入れず、投げる", async () => {
+    const t = setup([unavailable(), "ok"], 16, 10_000);
+    await expect(t.client.generateJson(request)).rejects.toThrow(/時間の合計の上限/);
+    expect(t.sleeps).toEqual([]);
+  });
+
+  it("時間の合計の上限に達したら、呼ばずに投げる", async () => {
+    const t = setup(["ok"], 16, 1000);
+    t.usage.elapsedMs = 1000;
+    await expect(t.client.generateJson(request)).rejects.toThrow(/時間の合計の上限/);
+    expect(t.calls()).toBe(0);
   });
 
   it("呼ぶ回数の上限に達したら、呼ばずに投げる", async () => {
@@ -134,7 +136,7 @@ describe("withRetry: スキーマの 400", () => {
   it("JSON モードの 503 は、今までどおり待ってやり直す", async () => {
     const t = setup([schemaRejected(), unavailable(), "ok"]);
     expect(await t.client.generateJson(request)).toBe("ok");
-    expect(t.sleeps).toEqual([30_000]);
+    expect(t.sleeps).toEqual([15_000]);
     expect(t.requests.map((r) => r.responseMode)).toEqual([undefined, "json", "json"]);
   });
 

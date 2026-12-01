@@ -34,7 +34,7 @@ jobs:
     # 題材を選び、台本まで作る。LLM のキーと state への書き込みは、このジョブだけ
     if: github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     permissions:
       contents: write # state ブランチへの push
       actions: read # 作り直すとき、前の実行の artifact を取る
@@ -185,8 +185,10 @@ jobs:
   notify:
     needs: [prepare, produce]
     if: >-
-      failure() && inputs.dry_run != true &&
-      (github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true')
+      always() && inputs.dry_run != true &&
+      (github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true') &&
+      (contains(fromJSON('["failure","cancelled"]'), needs.prepare.result) ||
+      contains(fromJSON('["failure","cancelled"]'), needs.produce.result))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # 通知の Secrets は、この Environment に置く (通知の job だけが読める)

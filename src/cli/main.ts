@@ -238,7 +238,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const loadHistory = historyLoader(store);
     // 選定と台本は、設定の順に Gemini のモデルを使う。一時的な失敗は待ってやり直す。
     // 呼ぶ回数の上限は、選定と台本で共有する。dry-run とキーなしでは使わない
-    const llmUsage = new LlmUsage(config.llm.maxCallsPerRun);
+    const llmUsage = new LlmUsage(config.llm.maxCallsPerRun, config.llm.maxTotalMs);
     const llmClients = dryRun
       ? []
       : llmClientsFromEnv(env, { settings: config.llm, usage: llmUsage, log });

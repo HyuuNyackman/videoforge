@@ -62,10 +62,12 @@ export interface ModelSettings {
 
 /** 一時的な失敗のやり直しの設定 */
 export interface RetryPolicy {
-  /** やり直す前に待つ時間 (ミリ秒)。長さがやり直す回数 */
-  waitsMs: readonly number[];
-  /** 1 回の依頼のうち、1 つのモデルに使える合計の時間の上限 (ミリ秒)。次の待ちを入れるとこれを超えるなら、やり直さず次のモデルへ */
-  maxMsPerModel: number;
+  /** 1 つのモデルで一時的に失敗したとき、同じモデルでやり直す前に 1 回だけ待つ時間 (ミリ秒) */
+  retryWaitMs: number;
+  /** モデルを順に試す周の数。すべてのモデルがだめなら、間を空けてもう一周する */
+  rounds: number;
+  /** 周と周の間に待つ時間 (ミリ秒) */
+  roundGapMs: number;
 }
 
 /** LLM の設定 (`config/videoforge.json` の `llm`) */
@@ -75,6 +77,8 @@ export interface LlmSettings {
   retry: RetryPolicy;
   /** 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む) */
   maxCallsPerRun: number;
+  /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒。呼び出しと待ちを含む) */
+  maxTotalMs: number;
 }
 
 /** テストで差し替えられる `fetch`。 */

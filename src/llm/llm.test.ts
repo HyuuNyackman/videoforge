@@ -181,21 +181,27 @@ describe("llmClientsFromEnv", () => {
   const ids = (clients: { id: string; model: string }[]) =>
     clients.map((client) => `${client.id}:${client.model}`);
 
-  it("既定は 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite の 4 つで、Groq はない", () => {
+  it("既定は 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite の 4 つを 2 周で、Groq はない", () => {
     const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g", GROQ_API_KEY: "q" });
-    expect(ids(clients)).toEqual([
+    const round = [
       "gemini:gemini-4-hydrogen",
       "gemini:gemini-3.8-flash",
       "gemini:gemini-3.6-flash",
       "gemini:gemini-3.5-flash-lite",
-    ]);
+    ];
+    expect(ids(clients)).toEqual([...round, ...round]);
     expect(ids(clients).some((id) => id.startsWith("groq"))).toBe(false);
   });
 
   it("設定でモデルの順番を変えられる", () => {
     const clients = llmClientsFromEnv(
       { GEMINI_API_KEY: "g" },
-      { settings: { geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] } },
+      {
+        settings: {
+          geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"],
+          retry: { retryWaitMs: 1, rounds: 1, roundGapMs: 1 },
+        },
+      },
     );
     expect(ids(clients)).toEqual(["gemini:gemini-3.1-flash-lite", "gemini:gemini-3.8-flash"]);
   });

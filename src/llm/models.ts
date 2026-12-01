@@ -42,16 +42,20 @@ export const DEFAULT_MODEL_SETTINGS: Readonly<Record<string, ModelSettings>> = {
 };
 
 /**
- * 一時的な失敗 (503・429・タイムアウト・接続の失敗) のやり直し。30 秒・60 秒・120 秒の順に待つ。
- * 1 つのモデルに使う合計は 4 分まで (待ちの 210 秒と、呼び出しの時間を含む)。
+ * 一時的な失敗 (503・429・タイムアウト・接続の失敗) のやり直し。1 つのモデルでは 15 秒待って 1 回だけやり直し、
+ * だめなら次のモデルへ回る。すべてのモデルがだめなら 60 秒待って、もう 1 周する (2 周まで)。
  */
 export const DEFAULT_RETRY_POLICY: RetryPolicy = {
-  waitsMs: [30_000, 60_000, 120_000],
-  maxMsPerModel: 240_000,
+  retryWaitMs: 15_000,
+  rounds: 2,
+  roundGapMs: 60_000,
 };
 
 /**
  * 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回なので、
- * 手で 1 回やり直しても収まるよう 16 回にする。
+ * すべてが 1 つのモデルに集まっても、手で 1 回やり直せるよう 16 回にする。
  */
 export const DEFAULT_MAX_CALLS_PER_RUN = 16;
+
+/** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒)。25 分 */
+export const DEFAULT_MAX_TOTAL_MS = 25 * 60_000;

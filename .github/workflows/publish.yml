@@ -118,7 +118,8 @@ jobs:
     if: >-
       always() && inputs.dry_run != true &&
       (github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true') &&
-      (needs.find.result == 'failure' || needs.publish.result == 'failure' ||
+      (needs.find.result == 'failure' || needs.find.result == 'cancelled' ||
+      needs.publish.result == 'failure' || needs.publish.result == 'cancelled' ||
       needs.find.outputs.found == 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -21,7 +21,7 @@ describe("generateScript: スキーマの 400 と JSON モード", () => {
     };
     const usage = new LlmUsage(16);
     const client = withRetry(inner, {
-      policy: { waitsMs: [], maxMsPerModel: 1000 },
+      policy: { retryWaitMs: 0, rounds: 1, roundGapMs: 0 },
       usage,
       sleep: async () => {},
     });
@@ -216,7 +216,7 @@ describe("generateScript", () => {
       const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 429, "gemini-3.8-flash": 200 });
       const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      expect(called).toEqual([...Array(4).fill("gemini-4-hydrogen"), "gemini-3.8-flash"]);
+      expect(called).toEqual([...Array(2).fill("gemini-4-hydrogen"), "gemini-3.8-flash"]);
       expect(result.client).toBe("gemini");
       expect(result.model).toBe("gemini-3.8-flash");
     });
@@ -234,11 +234,11 @@ describe("generateScript", () => {
         { fetch, sleep: async () => {}, settings: { geminiModels } },
       );
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      // 5xx はそれぞれ 1 回 + 3 回やり直してから次へ回る
+      // 5xx はそれぞれ 1 回 + 1 回やり直してから次へ回る
       expect(called).toEqual([
-        ...Array(4).fill("gemini-4-hydrogen"),
-        ...Array(4).fill("gemini-3.8-flash"),
-        ...Array(4).fill("gemini-3.6-flash"),
+        ...Array(2).fill("gemini-4-hydrogen"),
+        ...Array(2).fill("gemini-3.8-flash"),
+        ...Array(2).fill("gemini-3.6-flash"),
         "gemini-3.5-flash-lite",
       ]);
       expect(result.model).toBe("gemini-3.5-flash-lite");
@@ -264,7 +264,7 @@ describe("generateScript", () => {
       }
       expect(message).toContain("4 個のモデルがすべて失敗");
       expect(message).not.toContain("GROQ");
-      // 500 はやり直す。1 モデル 4 回ずつ呼ぶが、実行の上限 (16 回) に収まる
+      // 500 はやり直す。1 周で 1 モデル 2 回ずつ、2 周で 16 回。実行の上限 (16 回) に収まる
       expect(called).toHaveLength(16);
     });
 
@@ -281,7 +281,7 @@ describe("generateScript", () => {
       const sleeps: number[] = [];
       const fetch = async (url: string) => {
         calls.push(/models\/([^:]+):/.exec(url)?.[1] ?? "");
-        return calls.length < 3
+        return calls.length < 2
           ? new Response("{}", { status: 503 })
           : new Response(JSON.stringify(geminiBody(good)), { status: 200 });
       };
@@ -290,9 +290,65 @@ describe("generateScript", () => {
         { fetch, sleep: async (ms) => void sleeps.push(ms) },
       );
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      expect(calls).toEqual(Array(3).fill("gemini-4-hydrogen"));
-      expect(sleeps).toEqual([30_000, 60_000]);
+      expect(calls).toEqual(Array(2).fill("gemini-4-hydrogen"));
+      expect(sleeps).toEqual([15_000]);
       expect(result.model).toBe("gemini-4-hydrogen");
+    });
+
+    it("4 つすべて 503 でも、一周目が終わってから 60 秒待ってもう一周すると成功する", async () => {
+      const calls: string[] = [];
+      const sleeps: number[] = [];
+      const fetch = async (url: string) => {
+        calls.push(/models\/([^:]+):/.exec(url)?.[1] ?? "");
+        // 一周目 (4 モデル × 2 回 = 8 回) は 503、二周目の最初の呼び出しで成功
+        return calls.length <= 8
+          ? new Response("{}", { status: 503 })
+          : new Response(JSON.stringify(geminiBody(good)), { status: 200 });
+      };
+      const clients = llmClientsFromEnv(
+        { GEMINI_API_KEY: "k" },
+        { fetch, sleep: async (ms) => void sleeps.push(ms) },
+      );
+      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      expect(calls).toHaveLength(9);
+      expect(calls.slice(0, 8)).toEqual(
+        [
+          "gemini-4-hydrogen",
+          "gemini-3.8-flash",
+          "gemini-3.6-flash",
+          "gemini-3.5-flash-lite",
+        ].flatMap((m) => [m, m]),
+      );
+      expect(sleeps).toEqual([15_000, 15_000, 15_000, 15_000, 60_000]);
+      expect(result.model).toBe("gemini-4-hydrogen");
+    });
+
+    it("LLM に使う時間の合計の上限を超えたら、以降は呼ばずに止まる", async () => {
+      let clock = 0;
+      const calls: string[] = [];
+      const fetch = async (url: string) => {
+        calls.push(/models\/([^:]+):/.exec(url)?.[1] ?? "");
+        clock += 60_000; // 1 回の呼び出しに 60 秒かかる
+        return new Response("{}", { status: 503 });
+      };
+      const clients = llmClientsFromEnv(
+        { GEMINI_API_KEY: "k" },
+        {
+          fetch,
+          now: () => clock,
+          sleep: async (ms) => void (clock += ms),
+          settings: { maxTotalMs: 100_000 },
+        },
+      );
+      const error: unknown = await generateScript({
+        clients,
+        topic,
+        dictionary: emptyDictionary,
+      }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ScriptGenerationError);
+      // 1 つ目のモデルの 2 回 (60 秒 + 待ち 15 秒 + 60 秒) で上限を超え、残りは呼ばない
+      expect(calls).toHaveLength(2);
+      expect((error as Error).message).toContain("時間の合計の上限");
     });
   });
 });
