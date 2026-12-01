@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StageDefinition } from "../core/runner.js";
+import { recordUploaded, toDateString, type StateData, type StateStore } from "../state/index.js";
 import { PublishError } from "./errors.js";
 import { PublishPlan } from "./metadata.js";
 import { credentialsFromEnv, fetchAccessToken, type FetchFn } from "./oauth.js";
@@ -21,6 +22,8 @@ export interface UploadStageDeps {
   fetch?: FetchFn;
   /** state の投稿の履歴。二重の防止に使う。なければ `upload.json` だけで判定する */
   loadHistory?: () => Promise<readonly PublishedHistoryEntry[]>;
+  /** state の置き場所。あれば、1 本上げるたびに「アップ済み」を書く (dry-run では書かない) */
+  store?: Pick<StateStore, "update"> | undefined;
   now?: () => Date;
 }
 
@@ -70,6 +73,21 @@ export function createUploadStage(deps: UploadStageDeps): StageDefinition {
         history,
         client,
         dryRun: ctx.dryRun,
+        ...(!ctx.dryRun && deps.store
+          ? {
+              onUploaded: async (format, videoId) => {
+                const date = toDateString((deps.now ?? (() => new Date()))());
+                await deps.store?.update((data: StateData) =>
+                  recordUploaded(data, {
+                    key: plan.topicKey,
+                    runId: ctx.runId,
+                    date,
+                    videoIds: { [format]: videoId },
+                  }),
+                );
+              },
+            }
+          : {}),
         ...(deps.now ? { now: deps.now } : {}),
         log: ctx.log,
       });

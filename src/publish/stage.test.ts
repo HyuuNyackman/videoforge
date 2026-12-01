@@ -6,6 +6,8 @@ import { parseConfig } from "../core/config.js";
 import { runStages } from "../core/runner.js";
 import { main } from "../cli/main.js";
 import { createFakeYouTube } from "./fake-youtube.js";
+import type { StateData } from "../state/index.js";
+import { createRecordStage, historyLoader } from "./record-stage.js";
 import { createUploadStage } from "./stage.js";
 import { samplePlan } from "./testing.js";
 
@@ -88,6 +90,117 @@ describe("upload の段階", () => {
     expect(inserts()).toBe(2);
     await run(); // --from で作り直しても、記録があるので上げ直さない
     expect(inserts()).toBe(2);
+  });
+});
+
+function memoryStore() {
+  const data: StateData = { history: [], snapshots: [] };
+  return {
+    data,
+    read: async () => structuredClone(data),
+    update: async (mutate: (d: StateData) => void) => mutate(data),
+  };
+}
+
+describe("アップ済みの先行記録", () => {
+  const runWith = async (
+    runDir: string,
+    store: ReturnType<typeof memoryStore>,
+    fetchFn: typeof fetch,
+    options: { formats?: string[]; dryRun?: boolean; withRecord?: boolean } = {},
+  ) => {
+    const stages = [
+      createUploadStage({
+        env,
+        fetch: fetchFn,
+        store,
+        loadHistory: historyLoader(store) as never,
+        now: () => new Date("2026-12-01T10:00:00Z"),
+      }),
+      ...(options.withRecord ? [createRecordStage({ store })] : []),
+    ];
+    await runStages({
+      stages,
+      ctx: {
+        runId: "r1",
+        runDir,
+        config: parseConfig({
+          sources: ["hn"],
+          formats: options.formats ?? ["landscape", "shorts"],
+        }),
+        dryRun: options.dryRun ?? false,
+        log: () => {},
+      },
+    });
+  };
+  const inserts = (y: ReturnType<typeof createFakeYouTube>) =>
+    y.calls.filter((c) => c.url.includes("uploadType=resumable")).length;
+
+  it("upload の後・record の前で落ちても、次の実行 (upload.json なし) は上げ直さない", async () => {
+    const store = memoryStore();
+    const youtube = createFakeYouTube();
+    const { fetchFn } = tokenThenYouTube(youtube);
+    await runWith((await setup()).runDir, store, fetchFn);
+    expect(inserts(youtube)).toBe(2);
+    expect(store.data.history[0]).toMatchObject({ status: "uploaded", runId: "r1" });
+    // 新しい実行: upload.json も run ディレクトリもない。record は履歴の ID で published にする
+    const next = await setup();
+    await runWith(next.runDir, store, fetchFn, { withRecord: true });
+    expect(inserts(youtube)).toBe(2);
+    expect(store.data.history).toHaveLength(1);
+    expect(store.data.history[0]?.status).toBe("published");
+    expect(Object.keys(store.data.history[0]?.videoIds ?? {}).sort()).toEqual([
+      "landscape",
+      "shorts",
+    ]);
+  });
+
+  it("本編だけ上がって Shorts の前で落ちたら、次の実行は Shorts だけ上げる", async () => {
+    const store = memoryStore();
+    const youtube = createFakeYouTube();
+    const { fetchFn } = tokenThenYouTube(youtube);
+    await runWith((await setup()).runDir, store, fetchFn, { formats: ["landscape"] });
+    expect(inserts(youtube)).toBe(1);
+    const landscapeId = store.data.history[0]?.videoIds?.landscape;
+    expect(landscapeId).toBeTruthy();
+    await runWith((await setup()).runDir, store, fetchFn, { withRecord: true });
+    expect(inserts(youtube)).toBe(2);
+    expect(store.data.history[0]?.videoIds?.landscape).toBe(landscapeId);
+    expect(store.data.history[0]?.videoIds?.shorts).toBeTruthy();
+    expect(store.data.history[0]?.status).toBe("published");
+  });
+
+  it("record を 2 回動かしても結果が同じ", async () => {
+    const store = memoryStore();
+    const { fetchFn } = tokenThenYouTube(createFakeYouTube());
+    const t = await setup();
+    await runWith(t.runDir, store, fetchFn, { withRecord: true });
+    const first = structuredClone(store.data.history);
+    await runStages({
+      stages: [createRecordStage({ store })],
+      from: "record",
+      ctx: {
+        runId: "r1",
+        runDir: t.runDir,
+        config: parseConfig({ sources: ["hn"] }),
+        dryRun: false,
+        log: () => {},
+      },
+    });
+    expect(store.data.history).toEqual(first);
+  });
+
+  it("dry-run では state に書かない", async () => {
+    const store = memoryStore();
+    await runWith(
+      (await setup()).runDir,
+      store,
+      (() => {
+        throw new Error("呼ばれてはいけない");
+      }) as never,
+      { dryRun: true, withRecord: true },
+    );
+    expect(store.data.history).toEqual([]);
   });
 });
 

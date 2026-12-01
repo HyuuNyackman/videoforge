@@ -6,10 +6,10 @@ export const DateString = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD の形で書いてください");
 
 /**
- * 題材の状態。generate で選んだ時点で `selected`、publish で上げた時点で
- * `published` にする。
+ * 題材の状態。generate で選んだ時点で `selected`、動画を 1 本上げるたびに
+ * `uploaded` (上げ済み。`videoIds` つき)、publish の記録の段階で `published` にする。
  */
-export const TopicStatus = z.enum(["selected", "published"]);
+export const TopicStatus = z.enum(["selected", "uploaded", "published"]);
 export type TopicStatus = z.infer<typeof TopicStatus>;
 
 /** 投稿した動画の ID。形式ごとに持つ。 */
