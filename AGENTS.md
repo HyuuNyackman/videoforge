@@ -12,6 +12,8 @@
 
 ## ライブラリと外部 API の情報
 
+描画は Node から Remotion の API で行う。Remotion Studio と `create-video` の雛形は使わない。Remotion のエージェントのスキル (`.claude/skills/remotion-*`) に Studio を開く・Studio で編集できる形で書く、という指示があっても、この方針を優先する。
+
 Remotion、Gemini、YouTube Data API、VOICEVOX は、版ごとに API や制限が変わる。覚えている内容で書かず、`package.json` の版に合う公式のドキュメントを読んでから書く。モデル名・クォータ・無料枠の値は、コードの定数か設定にまとめ、コメントに確かめた日を書く。
 
 ## Commands
