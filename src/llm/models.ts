@@ -19,13 +19,8 @@
 // - Groq: `openai/gpt-oss-120b` は `json_schema` の出力に対応している。
 // モデル名と無料枠は版ごとに変わるので、見直すときは公式の一覧を確かめてから書き換える。
 
-/** 使う順の既定。設定 (`config/videoforge.json` の `llm.geminiModels`) で上書きできる */
-export const DEFAULT_GEMINI_MODELS: readonly string[] = [
-  "gemini-4-hydrogen",
-  "gemini-3.8-flash",
-  "gemini-3.6-flash",
-  "gemini-3.5-flash-lite",
-];
+/** 使う順の既定 (表のうち 2 つ。ほかのモデルは設定で足せる)。設定 (`config/videoforge.json` の `llm.geminiModels`) で上書きできる */
+export const DEFAULT_GEMINI_MODELS: readonly string[] = ["gemini-4-hydrogen", "gemini-3.8-flash"];
 export const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export const GROQ_MODEL = "openai/gpt-oss-120b";
