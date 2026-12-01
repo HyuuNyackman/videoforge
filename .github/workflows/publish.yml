@@ -98,6 +98,12 @@ jobs:
       - name: ジョブのサマリー (投稿の結果)
         if: always()
         run: pnpm vf summary --run-id "$RUN_ID"
+      # 投稿の結果 (publish.json と、再開用の URL を外した記録) を archive に足す。dry-run では push しない
+      - name: archive に投稿の結果を足す
+        if: always()
+        run: |
+          pnpm vf archive collect --run-id "$RUN_ID" --out archive-out
+          pnpm vf archive push --run-id "$RUN_ID" --input archive-out
       # 再開用の URL を外した記録だけを残す (upload.json は入れない)
       - uses: actions/upload-artifact@v7
         if: always()

@@ -8,6 +8,7 @@ import { DICT_USAGE, runDictCommand } from "./dict.js";
 import {
   OPS_USAGE,
   runHandoffCommand,
+  runArchiveCommand,
   runNotifyCommand,
   runSummaryCommand,
   writeStepOutputs,
@@ -28,6 +29,7 @@ import { llmClientsFromEnv } from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
 import { createLlmTopicChooser, createSelectStages, stateStoreFromEnv } from "../select/index.js";
 import type { StateStore } from "../state/index.js";
+import type { ArchiveStore } from "../ops/archive.js";
 import type { GitHubApi } from "../ops/github.js";
 import { createRemotionRender, renderCommand, type RenderFn } from "../render/index.js";
 import { createRenderStage } from "./render-stage.js";
@@ -53,6 +55,8 @@ export interface CliEnv {
   store?: Pick<StateStore, "read" | "update">;
   /** GitHub の API を差し替える (テスト用) */
   github?: GitHubApi;
+  /** archive の置き場所を差し替える (テスト用) */
+  archive?: Pick<ArchiveStore, "push">;
 }
 
 const USAGE = `使い方:
@@ -117,6 +121,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         workflow: { type: "string" },
         kind: { type: "string" },
         "run-url": { type: "string" },
+        manifest: { type: "boolean", default: false },
         detail: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
@@ -153,6 +158,20 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         now,
         log,
       });
+    }
+    if (command === "archive" && rest.length === 1) {
+      return await runArchiveCommand(
+        {
+          action: rest[0],
+          runId: values["run-id"],
+          out: values.out,
+          input: values.input,
+          manifest: values.manifest,
+          dryRun: values["dry-run"] || env.DRY_RUN === "true",
+          configPath: values.config,
+        },
+        { env, now, log, fetch: cli.fetch, archive: cli.archive },
+      );
     }
     if (
       rest.length === 0 &&

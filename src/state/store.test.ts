@@ -11,7 +11,8 @@ import {
   setSnapshot,
 } from "./data.js";
 import type { StateData } from "./schema.js";
-import { redactCredentials, StateError, StateStore } from "./store.js";
+import { redactCredentials, StateError } from "./git-branch.js";
+import { StateStore } from "./store.js";
 
 let root: string;
 let remote: string;
