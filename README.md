@@ -164,3 +164,7 @@ taskset -c 0,1 pnpm poc:measure --concurrency 1 --voicevox-cpus 2 --out runs/poc
 ```bash
 pnpm vf render --input runs/poc/work --out out.mp4
 ```
+
+## プライバシー ポリシー
+
+[PRIVACY.md](PRIVACY.md) を見てください。
