@@ -50,6 +50,8 @@ export function uploadSummary(record: UploadRecord): string {
         `- ${format}: 動画 ID ${code(entry.videoId)} (非公開)。` +
           `確認と公開は [YouTube Studio](https://studio.youtube.com/video/${entry.videoId}/edit) で人が行います`,
       );
+    } else if (entry?.skippedReason) {
+      lines.push(`- ${format}: 作られなかったので上げていません (理由: ${entry.skippedReason})`);
     } else {
       lines.push(`- ${format}: まだ上がっていません`);
     }

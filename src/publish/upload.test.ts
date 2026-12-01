@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -194,6 +194,36 @@ describe("uploadVideos", () => {
       runDir: join(t.runDir, "missing"),
       formats: ["landscape"],
     }).catch((e: unknown) => e);
+    expect((error as PublishError).kind).toBe("invalid-input");
+  });
+
+  it("Shorts が作られなかった日は、本編だけ上げて、理由をログと結果に出す", async () => {
+    const t = await setup();
+    await rm(join(t.runDir, "out", "shorts.mp4"));
+    const results = await uploadVideos({ ...t.base, shortsNotMadeReason: "収まらない" });
+    expect(results.map((r) => [r.format, r.action])).toEqual([
+      ["landscape", "uploaded"],
+      ["shorts", "not-made"],
+    ]);
+    expect(results[1]?.reason).toBe("収まらない");
+    expect(insertCalls(t.youtube.calls)).toHaveLength(1);
+    expect(t.logs.join("\n")).toContain("理由: 収まらない");
+  });
+
+  it("本編がない日は、Shorts を作らなかった記録があっても失敗にする", async () => {
+    const t = await setup();
+    await rm(join(t.runDir, "out", "landscape.mp4"));
+    const error = await uploadVideos({ ...t.base, shortsNotMadeReason: "収まらない" }).catch(
+      (e: unknown) => e,
+    );
+    expect((error as PublishError).kind).toBe("invalid-input");
+    expect(insertCalls(t.youtube.calls)).toHaveLength(0);
+  });
+
+  it("作らなかった記録がないのに Shorts の動画がなければ失敗にする", async () => {
+    const t = await setup();
+    await rm(join(t.runDir, "out", "shorts.mp4"));
+    const error = await uploadVideos(t.base).catch((e: unknown) => e);
     expect((error as PublishError).kind).toBe("invalid-input");
   });
 

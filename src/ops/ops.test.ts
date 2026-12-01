@@ -254,4 +254,20 @@ describe("サマリー", () => {
     expect(code).toBe(0);
     expect(await readFile(target, "utf8")).toContain("読みの報告");
   });
+
+  it("Shorts を作らなかった日は、上げなかった理由を出す", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vf-summary-"));
+    const runDir = join(dir, "r1");
+    await mkdir(runDir, { recursive: true });
+    await writeFile(
+      join(runDir, "upload.public.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        runId: "r1",
+        uploads: { landscape: { videoId: "abc" }, shorts: { skippedReason: "収まらない" } },
+      }),
+    );
+    const text = await buildRunSummary(runDir, "r1");
+    expect(text).toContain("shorts: 作られなかったので上げていません (理由: 収まらない)");
+  });
 });

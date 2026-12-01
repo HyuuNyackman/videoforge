@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -88,6 +88,66 @@ describe("upload の段階", () => {
     expect(inserts()).toBe(2);
     await run(); // --from で作り直しても、記録があるので上げ直さない
     expect(inserts()).toBe(2);
+  });
+});
+
+describe("upload の段階: Shorts を作らなかった日", () => {
+  const skipped = {
+    schemaVersion: 1,
+    status: "skipped",
+    reason: "Shorts が長すぎます",
+  };
+  const run = (
+    t: Awaited<ReturnType<typeof setup>>,
+    youtube: ReturnType<typeof createFakeYouTube>,
+  ) =>
+    runStages({
+      stages: [createUploadStage({ env, fetch: tokenThenYouTube(youtube).fetchFn })],
+      from: "upload",
+      ctx: {
+        runId: "r1",
+        runDir: t.runDir,
+        config: parseConfig({ sources: ["hn"] }),
+        dryRun: false,
+        log: () => {},
+      },
+    });
+
+  it("本編だけ上げ、理由を upload.json に残す", async () => {
+    const t = await setup();
+    await rm(join(t.runDir, "out", "shorts.mp4"));
+    await writeFile(join(t.runDir, "shorts-status.json"), JSON.stringify(skipped));
+    const youtube = createFakeYouTube();
+    await run(t, youtube);
+    expect(youtube.calls.filter((c) => c.url.includes("uploadType=resumable"))).toHaveLength(1);
+    const record = JSON.parse(await readFile(join(t.runDir, "upload.json"), "utf8"));
+    expect(record.uploads.landscape.videoId).toBeTruthy();
+    expect(record.uploads.shorts).toEqual({ skippedReason: "Shorts が長すぎます" });
+  });
+
+  it("本編がなければ失敗する", async () => {
+    const t = await setup();
+    await rm(join(t.runDir, "out", "landscape.mp4"));
+    await rm(join(t.runDir, "out", "shorts.mp4"));
+    await writeFile(join(t.runDir, "shorts-status.json"), JSON.stringify(skipped));
+    await expect(run(t, createFakeYouTube())).rejects.toThrow();
+  });
+
+  it("記録がないのに Shorts の動画がなければ失敗する", async () => {
+    const t = await setup();
+    await rm(join(t.runDir, "out", "shorts.mp4"));
+    await expect(run(t, createFakeYouTube())).rejects.toThrow();
+  });
+
+  it("両方ある日は、今までどおり両方上げる", async () => {
+    const t = await setup();
+    await writeFile(
+      join(t.runDir, "shorts-status.json"),
+      JSON.stringify({ schemaVersion: 1, status: "made" }),
+    );
+    const youtube = createFakeYouTube();
+    await run(t, youtube);
+    expect(youtube.calls.filter((c) => c.url.includes("uploadType=resumable"))).toHaveLength(2);
   });
 });
 

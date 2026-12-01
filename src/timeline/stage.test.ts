@@ -130,4 +130,27 @@ describe("createSynthStage", () => {
     expect(input.shorts).toBeUndefined();
     expect(engine.calls.filter((c) => c.url.pathname === "/synthesis")).toHaveLength(5);
   });
+
+  it("Shorts の作った・作らなかった・頼まれなかったを shorts-status.json に残す", async () => {
+    const read = async (runDir: string) =>
+      JSON.parse(await readFile(join(runDir, "shorts-status.json"), "utf8"));
+    const synth = async (configExtra: Record<string, unknown>) => {
+      const { runDir, dictionaryPath, config } = await setup(configExtra);
+      await runStages({
+        stages: [createSynthStage({ dictionaryPath, fetch: mockEngine().fetch })],
+        from: "synth",
+        to: "synth",
+        ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
+      });
+      return runDir;
+    };
+    expect(await read(await synth({}))).toMatchObject({ status: "made" });
+    expect(await read(await synth({ formats: ["landscape"] }))).toMatchObject({
+      status: "not-requested",
+    });
+    // 上限を極端に小さくして、Shorts が収まらない日にする
+    const tooLong = await read(await synth({ timeline: { shortsMaxMs: 1 } }));
+    expect(tooLong.status).toBe("skipped");
+    expect(tooLong.reason).toContain("収まらず");
+  });
 });
