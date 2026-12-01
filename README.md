@@ -128,7 +128,7 @@ pnpm vf notify --kind generate-failed|no-generation|publish-failed --workflow <�
 YouTube のトークンとは別に取ります (Gmail の権限を含むトークンは、パスワードの変更で切れるため)。OAuth のクライアントは YouTube と同じものを使えます。
 
 1. Google Cloud で、Gmail API を有効にします。
-2. 「OAuth 同意画面」の「データアクセス」に、スコープ `https://www.googleapis.com/auth/gmail.send` を足します。テストユーザーに、送信元にする Google アカウントを入れます。
+2. 「OAuth 同意画面」の「データアクセス」に、スコープ `https://www.googleapis.com/auth/gmail.send` を足します。公開ステータスは「本番環境」のままにします。`gmail.send` を足すと審査を勧める案内が出ますが、自分用なので申請しません。
 3. ブラウザで、次の URL を開いて許可します (`<CLIENT_ID>` は OAuth クライアントの ID)。
 
    ```
@@ -146,7 +146,7 @@ YouTube のトークンとは別に取ります (Gmail の権限を含むトー�
    ```
 
 6. Environment `notify` に、`NOTIFY_CLIENT_ID`・`NOTIFY_CLIENT_SECRET`・`NOTIFY_TO` も登録します (`gh secret set <名前> --env notify`)。通知の job だけが、この Environment の Secrets を読みます。
-7. 同意画面が「テスト」のままだと、リフレッシュトークンは 7 日で切れます。切れたら手順 3 からやり直します (メールが届かなくなったら、ジョブのサマリーの警告を見ます)。
+7. 同意画面は本番環境なので、リフレッシュトークンは 7 日では切れない見込みです (YouTube のトークンと同じく、通しの確認で確かめます)。Gmail の権限を含むトークンは、Google アカウントのパスワードを変えると切れます。切れたら手順 3 からやり直します (メールが届かなくなったら、ジョブのサマリーの警告を見ます)。
 
 ### 手動で投稿する
 
