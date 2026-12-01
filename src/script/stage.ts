@@ -4,6 +4,7 @@ import type { StageDefinition } from "../core/runner.js";
 import { Topic } from "../core/types.js";
 import {
   DEFAULT_MAX_CALLS_PER_RUN,
+  DEFAULT_MAX_TOTAL_MS,
   llmClientsFromEnv,
   llmSince,
   LlmUsage,
@@ -64,7 +65,12 @@ function clientsForRun(
 
 /** `script` の段階。dry-run では API を呼ばず、決まった台本 (fixture) を返す。 */
 export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
-  const usage = deps.usage ?? new LlmUsage(deps.llm?.maxCallsPerRun ?? DEFAULT_MAX_CALLS_PER_RUN);
+  const usage =
+    deps.usage ??
+    new LlmUsage(
+      deps.llm?.maxCallsPerRun ?? DEFAULT_MAX_CALLS_PER_RUN,
+      deps.llm?.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS,
+    );
   return {
     name: "script",
     inputs: [TOPIC_FILE],

@@ -109,6 +109,6 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
     }
   }
   throw new ScriptGenerationError(
-    `台本を作れませんでした (${clients.length} 個のモデルがすべて失敗しました)\n${failures.join("\n")}`,
+    `台本を作れませんでした (${new Set(clients.map((c) => `${c.id}:${c.model}`)).size} 個のモデルがすべて失敗しました)\n${failures.join("\n")}`,
   );
 }

@@ -55,7 +55,7 @@ function choiceSchema(candidates: readonly Candidate[]): Record<string, unknown>
  */
 export function createLlmTopicChooser(clients: readonly LlmClient[]): TopicChooser {
   return {
-    id: clients.map((client) => `${client.id}:${client.model}`).join("+") || "none",
+    id: [...new Set(clients.map((client) => `${client.id}:${client.model}`))].join("+") || "none",
     async choose({ candidates }) {
       const failures: string[] = [];
       for (const client of clients) {

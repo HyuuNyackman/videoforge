@@ -4,6 +4,7 @@ import {
   DEFAULT_GEMINI_MODELS,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MODEL_SETTINGS,
+  DEFAULT_MAX_TOTAL_MS,
   DEFAULT_RETRY_POLICY,
 } from "../llm/models.js";
 
@@ -66,16 +67,18 @@ export const Config = z.strictObject({
       /** 一時的な失敗 (503・429・タイムアウト・接続の失敗) のやり直し */
       retry: z
         .strictObject({
-          /** やり直す前に待つ時間 (ミリ秒)。長さがやり直す回数。空ならやり直さない */
-          waitsMs: z
-            .array(z.number().int().nonnegative())
-            .default([...DEFAULT_RETRY_POLICY.waitsMs]),
-          /** 1 つのモデルに使う合計の時間の上限 (ミリ秒)。超えるなら次のモデルへ */
-          maxMsPerModel: z.number().int().positive().default(DEFAULT_RETRY_POLICY.maxMsPerModel),
+          /** 同じモデルでやり直す前に 1 回だけ待つ時間 (ミリ秒) */
+          retryWaitMs: z.number().int().nonnegative().default(DEFAULT_RETRY_POLICY.retryWaitMs),
+          /** モデルを順に試す周の数。すべてだめなら、間を空けてもう一周する */
+          rounds: z.number().int().positive().default(DEFAULT_RETRY_POLICY.rounds),
+          /** 周と周の間に待つ時間 (ミリ秒) */
+          roundGapMs: z.number().int().nonnegative().default(DEFAULT_RETRY_POLICY.roundGapMs),
         })
         .prefault({}),
       /** 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回 */
       maxCallsPerRun: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_RUN),
+      /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒。呼び出しと待ちを含む) */
+      maxTotalMs: z.number().int().positive().default(DEFAULT_MAX_TOTAL_MS),
     })
     .prefault({}),
   /** 音声の合成と、タイムラインの間 (ま) */
