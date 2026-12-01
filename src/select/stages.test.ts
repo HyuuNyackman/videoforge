@@ -47,7 +47,7 @@ async function setup(dryRun = false) {
 function deps(sources: Source[], extra: Partial<SelectDeps> = {}): SelectDeps {
   return {
     sources: () => sources,
-    loadExclude: async () => ({ keywords: [], owners: [], domains: [] }),
+    loadExclude: async () => ({ keywords: [], owners: [], keys: [], domains: [] }),
     now: () => NOW,
     ...extra,
   };

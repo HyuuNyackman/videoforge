@@ -4,6 +4,7 @@ import { matchExclude, type ExcludeConfig } from "./exclude.js";
 import { canonicalKey, repoKeyOfUrl } from "./keys.js";
 import { TopicChoice, type TopicChooser } from "./model.js";
 import { scoreCandidates } from "./score.js";
+import { vetCandidates, type VetOptions } from "./vet.js";
 
 /** LLM に渡す候補の数 */
 export const CHOOSER_CANDIDATES = 5;
@@ -17,6 +18,8 @@ export interface SelectInput {
   today: string;
   now: Date;
   chooser?: TopicChooser | undefined;
+  /** 星の水増しなどの足切り。なければ足切りをしない */
+  vet?: VetOptions | undefined;
   /** この実行の記録は除外に使わない (同じ実行で select をやり直したとき、別の題材にならないように) */
   runId?: string | undefined;
   /**
@@ -86,7 +89,16 @@ export async function selectTopic(input: SelectInput): Promise<SelectResult> {
   if (kept.length === 0) throw new NoCandidateError("選べる題材がありません");
 
   const ranked = scoreCandidates(kept, input.history, input.today, input.now);
-  const top = ranked.slice(0, CHOOSER_CANDIDATES).map((s) => s.candidate);
+  // LLM に渡す候補も、LLM が失敗したときの 1 位も、足切りを通ったものから選ぶ
+  const passed = input.vet
+    ? await vetCandidates(
+        ranked.map((s) => s.candidate),
+        input.vet,
+        { now: input.now, want: CHOOSER_CANDIDATES, log },
+      )
+    : ranked.map((s) => s.candidate);
+  if (passed.length === 0) throw new NoCandidateError("足切りを通った題材がありません");
+  const top = passed.slice(0, CHOOSER_CANDIDATES);
   const first = top[0]!;
   const byScore: SelectResult = {
     candidate: first,

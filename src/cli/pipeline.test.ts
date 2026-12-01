@@ -70,6 +70,7 @@ async function setup(formats?: string[]) {
     }),
   );
   await writeFile(join(configDir, "exclude.json"), JSON.stringify({}));
+  await writeFile(join(configDir, "vet.json"), JSON.stringify({}));
   return { dir, config };
 }
 

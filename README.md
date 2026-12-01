@@ -21,6 +21,20 @@ pnpm format:check
 題材の選定と台本は Gemini を使います。必須なのは `GEMINI_API_KEY` だけで、`GROQ_API_KEY` は任意です。
 
 - Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` の 2 つです (`gemini-3.6-flash` などは、設定に足せます)。無料枠の回数はモデルごとに別なので、上限 (429)・5xx・タイムアウトのときは次のモデルへ回ります。台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
+
+### 題材の足切り
+
+星を水増しした、不正なソフトの配布とみなせるリポジトリは、題材にしません。点数の高い順に調べ、当たったものは外して、件数と理由をログに出します。LLM の選定が失敗して点数の 1 位にするときも、足切りを通った候補だけから選びます。値と語の一覧は `config/vet.json` にあります。
+
+- 作られて `youngRepoDays` 日以内で、1 日あたりの星が `maxStarsPerDay` を超える (`star-surge`)
+- 作者のアカウントが `minAuthorAgeDays` 日より新しい (`new-author`、GitHub の users API。点数の上位 `maxChecked` 件だけ)
+- README が `minReadmeChars` 字より短い、またはない (`thin-readme`)
+- README が配布物 (exe・zip・msi・apk・dmg) やダウンロードに誘導する (`download-link`、`downloadPatterns`)
+- 題・説明・README に `terms` の語がある (`term`)
+- 情報を取れなかったものは、確かめられないので外す (`unverified`)
+
+リポジトリ単位で外すときは、`config/exclude.json` の `keys` に `github:<owner>/<repo>` を足します。
+
 - `GROQ_API_KEY` があるときだけ、Groq を最後の予備にします。ないときは警告を出して、Gemini だけで続けます。
 - すべてのモデルが失敗したときは、モデルごとの理由を並べて止まります。
 
