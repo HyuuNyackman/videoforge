@@ -110,6 +110,24 @@ describe("findGeneration (生成の結果の受け渡し)", () => {
   });
 });
 
+describe("findGeneration (dry-run の artifact)", () => {
+  const dry = { id: 1, name: `dryrun-${TODAY_ID}`, expired: false };
+
+  it("日付で自動に探すときは取らない", async () => {
+    const { api } = fakeApi([{ id: 2, created_at: "2026-11-30T19:17:00Z", artifacts: [dry] }]);
+    expect(await findGeneration({ api, workflow: "g.yml", now: NOW })).toMatchObject({
+      found: false,
+    });
+  });
+
+  it("実行の ID を指定した手動の確認では探す", async () => {
+    const { api } = fakeApi([{ id: 2, created_at: "2026-11-30T19:17:00Z", artifacts: [dry] }]);
+    expect(
+      await findGeneration({ api, workflow: "g.yml", now: NOW, runId: TODAY_ID }),
+    ).toMatchObject({ found: true, artifactName: `dryrun-${TODAY_ID}`, runId: TODAY_ID });
+  });
+});
+
 describe("vf handoff", () => {
   it("見つかれば 0、なければ 3 を返し、ステップの出力に書く", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vf-handoff-"));

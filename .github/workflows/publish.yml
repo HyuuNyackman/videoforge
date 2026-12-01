@@ -1,0 +1,138 @@
+name: publish
+
+on:
+  schedule:
+    - cron: "47 9 * * *" # 毎日 18:47 (日本時間)。遅れを見込んで 19:00 ごろに上がる
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "上げる実行の ID (空なら、今日の成功した生成)"
+        required: false
+        type: string
+      dry_run:
+        description: "YouTube へ送らず、送る中身だけを出す"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# 毎日の実行は、リポジトリの変数 VF_SCHEDULE_ENABLED が true のときだけ動く。手動の実行は変数に関係なく動く。
+jobs:
+  find:
+    # 今日の成功した生成を探す。Secrets は使わない
+    if: github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      found: ${{ steps.handoff.outputs.found }}
+      workflow_run_id: ${{ steps.handoff.outputs.workflow_run_id }}
+      artifact_name: ${{ steps.handoff.outputs.artifact_name }}
+      run_id: ${{ steps.handoff.outputs.run_id }}
+    env:
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: handoff
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          code=0
+          pnpm vf handoff --workflow generate.yml ${RUN_ID:+--run-id "$RUN_ID"} || code=$?
+          # 3 は「見つからなかった」。found=false の出力で、通知のジョブが動く
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
+
+  publish:
+    # YouTube の Secrets は Environment `youtube` にだけ置き、このジョブだけが使う
+    needs: find
+    if: needs.find.outputs.found == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: youtube
+    permissions:
+      contents: write # state ブランチへの push
+      actions: read # 別の実行の artifact を取る
+    env:
+      RUN_ID: ${{ needs.find.outputs.run_id }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      VF_FORMATS: ${{ vars.VF_FORMATS }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.find.outputs.artifact_name }}
+          run-id: ${{ needs.find.outputs.workflow_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: runs/${{ needs.find.outputs.run_id }}
+      - run: pnpm vf publish --run-id "$RUN_ID"
+      - name: ジョブのサマリー (投稿の結果)
+        if: always()
+        run: pnpm vf summary --run-id "$RUN_ID"
+      # 再開用の URL を外した記録だけを残す (upload.json は入れない)
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: upload-${{ needs.find.outputs.run_id }}
+          path: runs/${{ needs.find.outputs.run_id }}/upload.public.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  notify:
+    needs: [find, publish]
+    if: >-
+      always() && inputs.dry_run != true &&
+      (github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true') &&
+      (needs.find.result == 'failure' || needs.publish.result == 'failure' ||
+      needs.find.outputs.found == 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      KIND: ${{ needs.find.outputs.found == 'false' && 'no-generation' || 'publish-failed' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: ラベルがなければ作る
+        run: gh label create pipeline-failure --description "生成・投稿の自動実行の失敗" --color d93f0b || true
+      - run: pnpm vf notify --kind "$KIND" --run-url "$RUN_URL"

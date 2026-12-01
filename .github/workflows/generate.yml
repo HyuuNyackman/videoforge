@@ -1,0 +1,169 @@
+name: generate
+
+on:
+  schedule:
+    - cron: "17 19 * * *" # 毎日 04:17 (日本時間)
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "作り直す実行の ID (空なら、新しく題材を選ぶ)"
+        required: false
+        type: string
+      from_stage:
+        description: "run_id を指定したとき、この段階から作り直す"
+        required: false
+        type: choice
+        default: synth
+        options: [synth, render]
+      dry_run:
+        description: "外へ出る処理をしない (固定の台本と無音で動かす)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: generate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# 毎日の実行は、リポジトリの変数 VF_SCHEDULE_ENABLED が true のときだけ動く。手動の実行は変数に関係なく動く。
+jobs:
+  prepare:
+    # 題材を選び、台本まで作る。LLM のキーと state への書き込みは、このジョブだけ
+    if: github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # state ブランチへの push
+      actions: read # 作り直すとき、前の実行の artifact を取る
+    outputs:
+      run_id: ${{ steps.ids.outputs.run_id }}
+    env:
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      VF_FORMATS: ${{ vars.VF_FORMATS }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 作り直すときは、前の生成の artifact (video-<id> か dryrun-<id>) を取る
+      - id: previous
+        if: inputs.run_id != ''
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: pnpm vf handoff --workflow generate.yml --run-id "$RUN_ID"
+      - if: inputs.run_id != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ steps.previous.outputs.artifact_name }}
+          run-id: ${{ steps.previous.outputs.workflow_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: runs/${{ steps.previous.outputs.run_id }}
+      - id: ids
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if [ -n "$RUN_ID" ]; then
+            echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          else
+            pnpm vf generate --to script
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prepared-${{ steps.ids.outputs.run_id }}
+          path: runs/${{ steps.ids.outputs.run_id }}
+          retention-days: 3
+
+  produce:
+    # 音声と描画。Secrets は使わない
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      RUN_ID: ${{ needs.prepare.outputs.run_id }}
+      FROM_STAGE: ${{ inputs.from_stage }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      VF_FORMATS: ${{ vars.VF_FORMATS }}
+    services:
+      voicevox:
+        image: voicevox/voicevox_engine:cpu-0.26.2 # 版は固定する (latest にしない)
+        ports:
+          - 50021:50021
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-${{ needs.prepare.outputs.run_id }}
+          path: runs/${{ needs.prepare.outputs.run_id }}
+      - name: VOICEVOX が答えるまで待つ
+        run: |
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:50021/version && exit 0
+            sleep 2
+          done
+          echo "VOICEVOX が起動しませんでした" >&2
+          exit 1
+      - run: pnpm vf generate --run-id "$RUN_ID" --from "${FROM_STAGE:-synth}"
+      - name: ジョブのサマリー (読みの報告)
+        if: always()
+        run: pnpm vf summary --run-id "$RUN_ID"
+      # 投稿が必ず読むファイル。なければ、ここで止める
+      - name: shorts-status.json があることを確かめる
+        run: test -f "runs/$RUN_ID/shorts-status.json"
+      # dry-run の artifact は、毎日の投稿が拾わない名前にする
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.dry_run && 'dryrun' || 'video' }}-${{ needs.prepare.outputs.run_id }}
+          path: |
+            runs/${{ needs.prepare.outputs.run_id }}
+            !runs/${{ needs.prepare.outputs.run_id }}/render-input
+          if-no-files-found: error
+          retention-days: 3
+
+  notify:
+    needs: [prepare, produce]
+    if: >-
+      failure() && inputs.dry_run != true &&
+      (github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: ラベルがなければ作る
+        run: gh label create pipeline-failure --description "生成・投稿の自動実行の失敗" --color d93f0b || true
+      - run: pnpm vf notify --kind generate-failed --run-url "$RUN_URL"

@@ -4,6 +4,12 @@ import type { GitHubApi } from "./github.js";
 /** 生成の artifact の名前の前につく文字。名前は `video-<runId>`。 */
 export const ARTIFACT_PREFIX = "video-";
 
+/**
+ * dry-run の生成の artifact の名前の前につく文字。名前は `dryrun-<runId>`。
+ * 日付で自動に探すときは取らず、`runId` を指定した手動の確認のときだけ探す。
+ */
+export const DRY_RUN_ARTIFACT_PREFIX = "dryrun-";
+
 export type Handoff =
   | {
       found: true;
@@ -53,11 +59,14 @@ export async function findGeneration(options: HandoffOptions): Promise<Handoff> 
     };
   }
   for (const run of candidates) {
+    const prefixes =
+      options.runId === undefined ? [ARTIFACT_PREFIX] : [ARTIFACT_PREFIX, DRY_RUN_ARTIFACT_PREFIX];
     const artifacts = (await options.api.listRunArtifacts(run.id)).filter(
-      (a) => !a.expired && a.name.startsWith(ARTIFACT_PREFIX),
+      (a) => !a.expired && prefixes.some((prefix) => a.name.startsWith(prefix)),
     );
     for (const artifact of artifacts) {
-      const runId = artifact.name.slice(ARTIFACT_PREFIX.length);
+      const prefix = prefixes.find((p) => artifact.name.startsWith(p)) ?? ARTIFACT_PREFIX;
+      const runId = artifact.name.slice(prefix.length);
       if (options.runId !== undefined ? runId === options.runId : isRunOfDate(runId, today)) {
         return {
           found: true,
