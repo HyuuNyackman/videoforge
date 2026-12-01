@@ -12,14 +12,14 @@ import {
 } from "../ops/archive.js";
 import { githubApiFromEnv, type GitHubApi } from "../ops/github.js";
 import { findGeneration } from "../ops/handoff.js";
-import { NOTIFY_KINDS, notifyIssue, type NotifyKind } from "../ops/notify.js";
+import { NOTIFY_KINDS, notifyGmail, type NotifyKind } from "../ops/notify.js";
 import { buildRunSummary } from "../ops/summary.js";
 
 export const OPS_USAGE = `  vf handoff --workflow <ファイル名> [--run-id <id>]
     投稿の前に、今日 (日本時間) の成功した生成の artifact を探す。見つからなければ終了コード 3
     (--run-id を付けると、日付に関わらずその実行の artifact を探す)
-  vf notify --kind generate-failed|no-generation|publish-failed [--run-url <URL>] [--detail <文>]
-    GitHub の Issue で知らせる。同じ日の Issue があれば、コメントを足す
+  vf notify --kind generate-failed|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
+    失敗を Gmail API で知らせる。NOTIFY_* の環境変数がなければ、送らずに警告だけ出す。送れなかったときは、ジョブのサマリーに警告を書く (終了コードは 0)
   vf summary --run-id <id> [--config <パス>]
     読みの報告と投稿の結果を、ジョブのサマリー ($GITHUB_STEP_SUMMARY) に書く
   vf archive collect --run-id <id> --out <ディレクトリ> [--manifest] [--config <パス>]
@@ -77,25 +77,46 @@ export async function runHandoffCommand(
 }
 
 export async function runNotifyCommand(
-  options: { kind: string | undefined; runUrl: string | undefined; detail: string | undefined },
+  options: {
+    kind: string | undefined;
+    workflow: string | undefined;
+    runId: string | undefined;
+    stage: string | undefined;
+    errorKind: string | undefined;
+    runUrl: string | undefined;
+  },
   deps: OpsDeps,
 ): Promise<number> {
   const kind = NOTIFY_KINDS.find((k) => k === options.kind);
   if (kind === undefined) {
     throw new Error(`--kind は ${NOTIFY_KINDS.join(", ")} のどれかにしてください`);
   }
-  const api = deps.api ?? githubApiFromEnv(deps.env, deps.fetch);
-  const result = await notifyIssue(api, {
-    kind: kind as NotifyKind,
-    date: jstDateDashed(deps.now()),
-    runUrl: options.runUrl,
-    detail: options.detail,
-  });
-  deps.log(
-    result.action === "created"
-      ? `Issue #${result.number} を作りました`
-      : `同じ日の Issue #${result.number} にコメントを足しました`,
+  if (options.workflow === undefined) throw new Error("notify には --workflow が要ります");
+  const result = await notifyGmail(
+    deps.env,
+    {
+      kind: kind as NotifyKind,
+      workflow: options.workflow,
+      date: jstDateDashed(deps.now()),
+      runId: options.runId,
+      stage: options.stage,
+      errorKind: options.errorKind,
+      runUrl: options.runUrl,
+    },
+    deps.fetch,
   );
+  if (result.action === "sent") {
+    deps.log("失敗をメールで知らせました");
+    return 0;
+  }
+  const warning =
+    result.action === "skipped"
+      ? `通知を送っていません (${result.reason})`
+      : `通知を送れませんでした。失敗に気づけないので、実行の画面を確かめてください (${result.reason})`;
+  deps.log(`警告: ${warning}`);
+  // 送れなかったことに気づけるよう、ジョブのサマリーにも書く。通知の失敗では job を落とさない
+  const summaryPath = deps.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) await appendFile(summaryPath, `### ⚠️ 失敗の通知\n\n${warning}\n`);
   return 0;
 }
 

@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { main } from "../cli/main.js";
 import { buildRunId } from "../core/run-id.js";
-import { createGitHubApi, type GitHubApi, type IssueSummary, type RunArtifact } from "./github.js";
+import { createGitHubApi, type GitHubApi, type RunArtifact } from "./github.js";
 import { findGeneration } from "./handoff.js";
-import { buildNotification, notificationTitle, notifyIssue } from "./notify.js";
+import { GMAIL_SEND_ENDPOINT, buildNotification, buildRfc2822, notifyGmail } from "./notify.js";
+import { TOKEN_ENDPOINT } from "../publish/oauth.js";
 import { buildRunSummary } from "./summary.js";
 
 // 日本時間 2026-12-01 18:47
@@ -20,9 +21,7 @@ interface FakeRun {
   artifacts: RunArtifact[];
 }
 
-function fakeApi(runs: FakeRun[], issues: IssueSummary[] = []) {
-  const created: { title: string; body: string; labels: string[] }[] = [];
-  const comments: { number: number; body: string }[] = [];
+function fakeApi(runs: FakeRun[]) {
   const api: GitHubApi = {
     listSuccessfulRuns: async () =>
       runs.map((r) => ({
@@ -33,17 +32,8 @@ function fakeApi(runs: FakeRun[], issues: IssueSummary[] = []) {
         html_url: `https://example.test/runs/${r.id}`,
       })),
     listRunArtifacts: async (id) => runs.find((r) => r.id === id)?.artifacts ?? [],
-    listIssues: async () => [
-      ...issues,
-      ...created.map((c, i) => ({ number: 100 + i, title: c.title, state: "open" })),
-    ],
-    createIssue: async (issue) => {
-      created.push(issue);
-      return { number: 100 + created.length - 1 };
-    },
-    commentIssue: async (number, body) => void comments.push({ number, body }),
   };
-  return { api, created, comments };
+  return { api };
 }
 
 const artifact = (runId: string, expired = false): RunArtifact => ({
@@ -158,61 +148,159 @@ describe("vf handoff", () => {
 
 describe("通知", () => {
   const input = {
-    kind: "no-generation" as const,
+    kind: "publish-failed" as const,
+    workflow: "publish",
     date: "2026-12-01",
+    runId: "20261201-abc",
+    stage: "publish",
+    errorKind: "invalid_grant",
     runUrl: "https://example.test/runs/9",
   };
+  const env = {
+    NOTIFY_CLIENT_ID: "cid",
+    NOTIFY_CLIENT_SECRET: "csecret-value",
+    NOTIFY_REFRESH_TOKEN: "refresh-value",
+    NOTIFY_TO: "me@example.test",
+  };
 
-  it("題名は日付、本文は種類・実行の URL・手動の手順への案内を含む", () => {
-    const { title, body } = buildNotification(input);
-    expect(title).toBe("パイプラインの失敗 (2026-12-01)");
-    expect(body).toContain("今日の成功した生成がない");
-    expect(body).toContain("https://example.test/runs/9");
-    expect(body).toContain("手動で投稿する");
+  /** トークンのエンドポイントと Gmail API の両方を受けるモック */
+  function fakeFetch(options: { sendStatus?: number; tokenStatus?: number } = {}) {
+    const calls: { url: string; headers: Record<string, string>; body: string }[] = [];
+    const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      calls.push({
+        url: u,
+        headers: (init?.headers ?? {}) as Record<string, string>,
+        body: String(init?.body),
+      });
+      if (u === TOKEN_ENDPOINT) {
+        return options.tokenStatus
+          ? new Response('{"error":"invalid_grant"}', { status: options.tokenStatus })
+          : new Response('{"access_token":"access-value"}');
+      }
+      return new Response("response-body-secret", { status: options.sendStatus ?? 200 });
+    }) as typeof fetch;
+    return { calls, fetchFn };
+  }
+
+  function decodeRaw(call: { body: string } | undefined): string {
+    const raw = (JSON.parse(call?.body ?? "{}") as { raw: string }).raw;
+    return Buffer.from(raw, "base64url").toString("utf8");
+  }
+
+  it("本文に workflow・日付・runId・段階・失敗の種類・実行の URL が入る", () => {
+    const { subject, body } = buildNotification(input);
+    expect(subject).toBe("[videoforge] publish の失敗 (2026-12-01)");
+    for (const text of [
+      "workflow: publish",
+      "2026-12-01",
+      "20261201-abc",
+      "失敗した段階: publish",
+      "失敗の種類: invalid_grant",
+      "https://example.test/runs/9",
+      "取り直し",
+      "手動で投稿する",
+    ]) {
+      expect(body).toContain(text);
+    }
   });
 
-  it("invalid_grant なら取り直しを書き、長い補足は切り、認証情報の入った URL は伏せる", () => {
-    const { body } = buildNotification({
-      kind: "publish-failed",
-      date: "2026-12-01",
-      detail: `invalid_grant https://user:secret-token@example.test/x ${"a".repeat(2000)}`,
+  it("秘密は入らない: 認証情報の入った URL は伏せ、自由な文の失敗の種類は捨てる", () => {
+    const { subject, body } = buildNotification({
+      ...input,
+      errorKind: "invalid_grant: token=abc123 secret",
+      runUrl: "https://user:secret-token@example.test/x",
     });
-    expect(body).toContain("取り直し");
-    expect(body).not.toContain("secret-token");
-    expect(body.length).toBeLessThan(1200);
+    const text = subject + body;
+    expect(text).not.toContain("secret-token");
+    expect(text).not.toContain("abc123");
+    expect(text).not.toContain("失敗の種類");
   });
 
-  it("同じ日には Issue を重ねて作らず、コメントを足す", async () => {
-    const { api, created, comments } = fakeApi([]);
-    const first = await notifyIssue(api, input);
-    const second = await notifyIssue(api, { ...input, kind: "publish-failed" });
-    expect(first.action).toBe("created");
-    expect(second).toEqual({ action: "commented", number: first.number });
-    expect(created).toHaveLength(1);
-    expect(created[0]?.labels).toEqual(["pipeline-failure"]);
-    expect(comments).toHaveLength(1);
-    expect(comments[0]?.body).toContain("投稿が失敗");
+  it("メールは RFC 2822: 日本語の件名は MIME の encoded-word、本文は base64、宛先に改行は通さない", () => {
+    const { subject, body } = buildNotification(input);
+    const mail = buildRfc2822({ to: "me@example.test", subject, body });
+    expect(mail).toContain("To: me@example.test\r\n");
+    expect(mail).toContain("Content-Type: text/plain; charset=UTF-8");
+    const subjectHeader = mail.split("\r\n\r\n")[0]?.match(/Subject: ([\s\S]*?)\r\nMIME/)?.[1];
+    const words = (subjectHeader ?? "").split("\r\n ");
+    expect(words.length).toBeGreaterThan(0);
+    for (const word of words) expect(word).toMatch(/^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
+    expect(words.every((w) => w.length <= 75)).toBe(true);
+    const decoded = words
+      .map((w) => Buffer.from(w.slice(10, -2), "base64").toString("utf8"))
+      .join("");
+    expect(decoded).toBe(subject);
+    expect(mail).not.toContain("失敗しました");
+    expect(() => buildRfc2822({ to: "a@b.test\r\nBcc: x@y.test", subject, body })).toThrow();
   });
 
-  it("別の日、または PR は、同じ日の Issue とは数えない", async () => {
-    const { api, created } = fakeApi(
-      [],
-      [
-        { number: 5, title: notificationTitle("2026-11-30"), state: "closed" },
-        { number: 6, title: notificationTitle("2026-12-01"), state: "open", pull_request: {} },
-      ],
-    );
-    expect((await notifyIssue(api, input)).action).toBe("created");
-    expect(created).toHaveLength(1);
+  it("リフレッシュトークンからアクセストークンを取り、Gmail API に base64url の raw を送る", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    expect(await notifyGmail(env, input, fetchFn)).toEqual({ action: "sent" });
+    expect(calls.map((c) => c.url)).toEqual([TOKEN_ENDPOINT, GMAIL_SEND_ENDPOINT]);
+    expect(calls[0]?.body).toContain("grant_type=refresh_token");
+    expect(calls[0]?.body).toContain("refresh_token=refresh-value");
+    expect(calls[1]?.headers.Authorization).toBe("Bearer access-value");
+    const raw = (JSON.parse(calls[1]?.body ?? "{}") as { raw: string }).raw;
+    expect(raw).toMatch(/^[A-Za-z0-9_-]+$/);
+    const mail = decodeRaw(calls[1]);
+    expect(mail).toContain("To: me@example.test");
+    expect(mail).not.toContain("refresh-value");
+    expect(mail).not.toContain("csecret-value");
   });
 
-  it("vf notify は不正な種類をエラーにし、正しければ Issue を作る", async () => {
-    const { api, created } = fakeApi([]);
+  it("環境変数が足りなければ、送らずに skipped (足りない名前だけを書く)", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    for (const name of Object.keys(env)) {
+      const partial = { ...env, [name]: undefined };
+      const result = await notifyGmail(partial, input, fetchFn);
+      expect(result).toMatchObject({ action: "skipped" });
+      expect(JSON.stringify(result)).toContain(name);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("API のエラーとトークンの失敗は failed。応答の本文もトークンも理由に出さない", async () => {
+    const send = await notifyGmail(env, input, fakeFetch({ sendStatus: 403 }).fetchFn);
+    expect(send).toMatchObject({ action: "failed" });
+    expect(JSON.stringify(send)).toContain("403");
+    expect(JSON.stringify(send)).toContain("自分宛てにしか送れません");
+    expect(JSON.stringify(send)).not.toContain("response-body-secret");
+    const token = await notifyGmail(env, input, fakeFetch({ tokenStatus: 400 }).fetchFn);
+    expect(token).toMatchObject({ action: "failed" });
+    expect(JSON.stringify(token)).toContain("invalid_grant");
+    expect(JSON.stringify(token)).not.toContain("refresh-value");
+  });
+
+  it("vf notify は不正な種類・workflow なしをエラーにし、足りなければ警告で 0、送れなければサマリーに警告", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "notify-"));
+    const summary = join(dir, "summary.md");
     const lines: string[] = [];
-    const cli = { now: () => NOW, log: (m: string) => lines.push(m), env: {}, github: api };
-    expect(await main(["notify", "--kind", "nope"], cli)).toBe(1);
-    expect(await main(["notify", "--kind", "no-generation"], cli)).toBe(0);
-    expect(created[0]?.title).toBe("パイプラインの失敗 (2026-12-01)");
+    const { calls, fetchFn } = fakeFetch();
+    const base = { now: () => NOW, log: (m: string) => lines.push(m), fetch: fetchFn };
+    const ok = ["notify", "--kind", "generate-failed", "--workflow", "generate", "--run-id", "r1"];
+    expect(await main(["notify", "--kind", "nope", "--workflow", "p"], { ...base, env: {} })).toBe(
+      1,
+    );
+    expect(await main(["notify", "--kind", "no-generation"], { ...base, env: {} })).toBe(1);
+    expect(await main(ok, { ...base, env: { GITHUB_STEP_SUMMARY: summary } })).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(lines.join("\n")).toContain("警告");
+    expect(await readFile(summary, "utf8")).toContain("通知を送っていません");
+
+    const failing = fakeFetch({ sendStatus: 500 });
+    const failed = {
+      ...base,
+      fetch: failing.fetchFn,
+      env: { ...env, GITHUB_STEP_SUMMARY: summary },
+    };
+    expect(await main(ok, failed)).toBe(0);
+    expect(await readFile(summary, "utf8")).toContain("通知を送れませんでした");
+
+    const good = fakeFetch();
+    expect(await main(ok, { ...base, fetch: good.fetchFn, env })).toBe(0);
+    expect(decodeRaw(good.calls[1])).toContain("To: me@example.test");
   });
 });
 

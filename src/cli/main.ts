@@ -122,7 +122,8 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         kind: { type: "string" },
         "run-url": { type: "string" },
         manifest: { type: "boolean", default: false },
-        detail: { type: "string" },
+        stage: { type: "string" },
+        "error-kind": { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -183,7 +184,14 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
       }
       if (command === "notify") {
         return await runNotifyCommand(
-          { kind: values.kind, runUrl: values["run-url"], detail: values.detail },
+          {
+            kind: values.kind,
+            workflow: values.workflow,
+            runId: values["run-id"],
+            stage: values.stage,
+            errorKind: values["error-kind"],
+            runUrl: values["run-url"],
+          },
           ops,
         );
       }

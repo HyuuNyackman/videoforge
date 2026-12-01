@@ -122,13 +122,19 @@ jobs:
       needs.find.outputs.found == 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # 通知の Secrets は、この Environment に置く (通知の job だけが読める)
+    environment: notify
     permissions:
-      issues: write
+      contents: read
     env:
-      GITHUB_REPOSITORY: ${{ github.repository }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NOTIFY_CLIENT_ID: ${{ secrets.NOTIFY_CLIENT_ID }}
+      NOTIFY_CLIENT_SECRET: ${{ secrets.NOTIFY_CLIENT_SECRET }}
+      NOTIFY_REFRESH_TOKEN: ${{ secrets.NOTIFY_REFRESH_TOKEN }}
+      NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
       KIND: ${{ needs.find.outputs.found == 'false' && 'no-generation' || 'publish-failed' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ needs.find.outputs.run_id || inputs.run_id }}
+      STAGE: ${{ needs.find.result == 'failure' && 'find' || needs.find.outputs.found == 'false' && 'find' || 'publish' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -139,6 +145,4 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: ラベルがなければ作る
-        run: gh label create pipeline-failure --description "生成・投稿の自動実行の失敗" --color d93f0b || true
-      - run: pnpm vf notify --kind "$KIND" --run-url "$RUN_URL"
+      - run: pnpm vf notify --kind "$KIND" --workflow publish --run-id "$RUN_ID" --stage "$STAGE" --run-url "$RUN_URL"
