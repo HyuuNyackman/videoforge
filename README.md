@@ -68,7 +68,7 @@ pnpm vf notify --kind generate-failed|no-generation|publish-failed [--run-url <U
    - `invalid_grant` のときは、リフレッシュトークンを取り直して Secrets を直してから動かします (`pnpm auth:youtube`)。
 4. 動かす前に中身だけ見たいときは、`publish` の入力 `dry_run` を有効にします (YouTube へは何も送りません)。
 5. 動画が上がったら、YouTube Studio で内容を確かめ、公開するかを決めます。
-6. 記録だけが失敗したとき (動画は上がっている) は、`publish` をやり直さないでください。新しい実行は `upload.json` を持たず、state にも履歴がないので、同じ動画を上げ直します。YouTube Studio で動画の ID を確かめ、`state` ブランチの `history.json` に、その題材 (`key`)・`runId`・動画の ID の `published` の 1 件を人が足します。記録されていない題材は、次の日に選び直されることがあります。
+6. 記録だけが失敗したとき (動画は上がっている) も、`publish` を同じ `run_id` で動かし直してください。動画を 1 本上げるたびに、state の `history.json` へ `uploaded` (動画の ID つき) を先に書くので、新しい実行は上がっている形式を飛ばし、ない形式 (本編だけ上がって Shorts がない、など) だけを上げます。記録の段階は、その ID で `published` にします。何度動かしても結果は同じです。`history.json` を手で直すのは、`uploaded` を書く前に落ちた (上がったのに履歴がない) ときだけです。YouTube Studio で動画の ID を確かめ、`state` ブランチの `history.json` に、その題材 (`key`)・`runId`・動画の ID の `uploaded` の 1 件を人が足してから、`publish` を動かし直します。記録されていない題材は、次の日に選び直されることがあります。
 
 ## 声の試聴
 

@@ -29,14 +29,14 @@ export function historyLoader(
   if (!store) return undefined;
   return async () =>
     (await store.read()).history
-      .filter((entry) => entry.status === "published")
+      .filter((entry) => entry.status !== "selected")
       .map((entry) => ({ runId: entry.runId, videoIds: entry.videoIds }));
 }
 
 /**
  * `record` の段階: 上げた動画の ID を、state の履歴に `published` として書く。
- * dry-run では state に書かない。上げ済みで `upload.json` に ID がないとき
- * (履歴から飛ばした)、履歴に同じ実行があれば何もしない。
+ * dry-run では state に書かない。`upload.json` に ID がないとき (別の実行で上げた)
+ * は、履歴の「アップ済み」の ID を使う。二重に動かしても結果は同じ。
  */
 export function createRecordStage(deps: RecordStageDeps = {}): StageDefinition {
   return {
@@ -71,16 +71,18 @@ export function createRecordStage(deps: RecordStageDeps = {}): StageDefinition {
         throw new PublishError("invalid-input", "state に書き込めないため、投稿を記録できません");
       }
       if (!hasIds) {
-        const history = (await deps.store.read()).history;
-        const already = history.some(
-          (e) => e.runId === ctx.runId && e.key === plan.topicKey && e.status === "published",
+        const found = (await deps.store.read()).history.find(
+          (e) => e.runId === ctx.runId && e.key === plan.topicKey && e.status !== "selected",
         );
-        if (!already) {
+        if (found?.status === "published") {
+          ctx.log("record: 履歴に記録済みなので、何もしません");
+          await marker({ dryRun: false, videoIds: found.videoIds ?? {}, alreadyRecorded: true });
+          return;
+        }
+        if (!found?.videoIds || Object.keys(found.videoIds).length === 0) {
           throw new PublishError("invalid-input", `${UPLOAD_FILE} に動画の ID がありません`);
         }
-        ctx.log("record: 履歴に記録済みなので、何もしません");
-        await marker({ dryRun: false, videoIds, alreadyRecorded: true });
-        return;
+        Object.assign(videoIds, found.videoIds);
       }
       await deps.store.update((data: StateData) =>
         recordPublished(data, { key: plan.topicKey, runId: ctx.runId, date, videoIds }),
