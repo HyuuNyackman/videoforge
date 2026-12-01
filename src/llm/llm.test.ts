@@ -91,13 +91,11 @@ describe("llmClientsFromEnv", () => {
   const ids = (clients: { id: string; model: string }[]) =>
     clients.map((client) => `${client.id}:${client.model}`);
 
-  it("既定は 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite、最後に Groq", () => {
+  it("既定は 4 Hydrogen → 3.8 Flash、最後に Groq", () => {
     const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g", GROQ_API_KEY: "q" });
     expect(ids(clients)).toEqual([
       "gemini:gemini-4-hydrogen",
       "gemini:gemini-3.8-flash",
-      "gemini:gemini-3.6-flash",
-      "gemini:gemini-3.5-flash-lite",
       "groq:openai/gpt-oss-120b",
     ]);
   });

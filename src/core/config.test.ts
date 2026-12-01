@@ -47,12 +47,10 @@ describe("parseConfig", () => {
     expect(config.youtube.containsSyntheticMedia).toBe(true);
   });
 
-  it("Gemini のモデルの順番は、既定が 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite で、設定で変えられる", () => {
+  it("Gemini のモデルの順番は、既定が 4 Hydrogen → 3.8 Flash で、設定で変えられる", () => {
     expect(parseConfig({ sources: ["hn"] }).llm.geminiModels).toEqual([
       "gemini-4-hydrogen",
       "gemini-3.8-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash-lite",
     ]);
     const config = parseConfig({
       sources: ["hn"],

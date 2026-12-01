@@ -140,9 +140,15 @@ describe("generateScript", () => {
       expect(result.model).toBe("gemini-3.8-flash");
     });
 
-    it("5xx も次のモデルへ回る", async () => {
+    it("5xx も次のモデルへ回る (設定で足したモデルまで)", async () => {
       const { fetch, called } = fakeFetch({ "gemini-3.5-flash-lite": 200 });
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch });
+      const geminiModels = [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+      ];
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, geminiModels });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
       expect(called).toEqual([
         "gemini-4-hydrogen",
@@ -165,8 +171,6 @@ describe("generateScript", () => {
       const message = (error as Error).message;
       expect(message).toContain("gemini-4-hydrogen");
       expect(message).toContain("gemini-3.8-flash");
-      expect(message).toContain("gemini-3.6-flash");
-      expect(message).toContain("gemini-3.5-flash-lite");
       expect(message).toContain("GROQ_API_KEY");
     });
   });
