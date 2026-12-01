@@ -1,5 +1,6 @@
 import { Composition, Still } from "remotion";
 import { FPS, LANDSCAPE, PORTRAIT, THUMBNAIL } from "../frames.js";
+import { loadFont } from "./font.js";
 import { LANDSCAPE_ID, SHORTS_ID, THUMBNAIL_ID } from "./ids.js";
 import { Thumbnail } from "./thumbnail.js";
 import { VideoComposition, durationFor, type Format, type VideoProps } from "./video.js";
@@ -23,6 +24,8 @@ function metadata(format: Format) {
     durationInFrames: durationFor(required(props), format),
   });
 }
+
+loadFont();
 
 export function Root() {
   return (

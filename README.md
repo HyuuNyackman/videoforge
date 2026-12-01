@@ -143,7 +143,7 @@ pnpm poc:measure --concurrency 2      # Remotion の並列数を指定する
 pnpm poc:measure --help               # すべてのオプション
 ```
 
-初回は、Remotion が使う Chrome Headless Shell と、VOICEVOX のイメージ (公式の CPU 版) を取得するので時間がかかります。この取得の時間も結果に出る (`browserMs`、`pullMs`) ので、ほかの値と分けて見てください。日本語を描くフォントがない環境 (Linux のランナーなど) では、`fonts-noto-cjk` を入れると字幕が文字化けしません (時間の測定には影響しません)。
+初回は、Remotion が使う Chrome Headless Shell と、VOICEVOX のイメージ (公式の CPU 版) を取得するので時間がかかります。この取得の時間も結果に出る (`browserMs`、`pullMs`) ので、ほかの値と分けて見てください。描画の文字は、同梱の Noto Sans JP (`src/render/remotion/fonts/`、SIL OFL) で描くので、環境にフォントを入れる必要はありません。
 
 結果の JSON (`scripts/poc/result-schema.ts`) には、環境 (CPU・コア数・メモリ)、VOICEVOX の取得・起動・合成の時間と RTF (合成の秒数 ÷ 音声の秒数)、描画のバンドル・描画の時間、出力の大きさ、最大のメモリが入ります。メモリは、描画ではこのプロセスと子プロセスの RSS の合計 (共有のページを重ねて数えるので、実際より多めに出る)、VOICEVOX ではコンテナの使用量です。
 

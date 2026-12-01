@@ -8,6 +8,7 @@ import {
 } from "remotion";
 import { lineSpanInSegment, segmentSpan, timelineFrames } from "../frames.js";
 import type { Bgm, RenderInput, Timeline } from "../schema.js";
+import { wrapSubtitle } from "../subtitle.js";
 import { pickTheme } from "../theme.js";
 import { SIZES, background, type Layout } from "./style.js";
 import { VisualView } from "./visuals.js";
@@ -49,10 +50,12 @@ function Subtitle({ text, layout, color }: { text: string; layout: Layout; color
         opacity,
         // 背景が明るくても読めるよう、縁を付ける
         textShadow: "0 0 8px rgba(0,0,0,0.55), 0 2px 4px rgba(0,0,0,0.6)",
-        wordBreak: "auto-phrase",
+        whiteSpace: "nowrap",
       }}
     >
-      {text}
+      {wrapSubtitle(text, s.subtitleWidth).map((row, i) => (
+        <div key={i}>{row}</div>
+      ))}
     </div>
   );
 }
