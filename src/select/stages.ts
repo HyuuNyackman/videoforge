@@ -7,6 +7,8 @@ import { recordSelected, toDateString, type StateData } from "../state/index.js"
 import type { ExcludeConfig } from "./exclude.js";
 import type { TopicChooser } from "./model.js";
 import { selectTopic } from "./select.js";
+import type { VetConfig } from "./vet.js";
+import type { RepoFacts } from "../sources/index.js";
 
 export const CANDIDATES_FILE = "candidates.json";
 export const TOPIC_FILE = "topic.json";
@@ -21,6 +23,10 @@ export interface SelectDeps {
   /** `selected` を書く。dry-run では呼ばない */
   update?: (mutate: (data: StateData) => void) => Promise<void>;
   loadExclude: () => Promise<ExcludeConfig>;
+  /** 足切りの設定。なければ足切りをしない */
+  loadVet?: () => Promise<VetConfig>;
+  /** 足切りのために、リポジトリの作者と README を取る */
+  factsLoader?: (ctx: SourceContext) => (key: string) => Promise<RepoFacts>;
   /** 選定の LLM。なければ点数の 1 位 */
   chooser?: TopicChooser | undefined;
   now?: () => Date;
@@ -86,6 +92,12 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
         today: toDateString(now),
         now,
         chooser: deps.chooser,
+        vet: deps.loadVet
+          ? {
+              config: await deps.loadVet(),
+              loadFacts: deps.factsLoader?.(sourceContext(deps, ctx)),
+            }
+          : undefined,
         runId: ctx.runId,
         ...(deps.runIdFor ? { retryDate: ctx.runId } : {}),
         log: ctx.log,

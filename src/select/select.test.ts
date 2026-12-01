@@ -36,7 +36,7 @@ function input(overrides: Partial<SelectInput>): SelectInput {
   return {
     candidates: [],
     history: [],
-    exclude: { keywords: [], owners: [], domains: [] },
+    exclude: { keywords: [], owners: [], keys: [], domains: [] },
     dedupe: { publishedDays: 90, selectedDays: 3 },
     today: TODAY,
     now: NOW,
@@ -118,7 +118,12 @@ describe("重複の除外", () => {
 });
 
 describe("除外の一覧", () => {
-  const exclude = { keywords: ["Crypto"], owners: ["Bad-Org"], domains: ["spam.example"] };
+  const exclude = {
+    keywords: ["Crypto"],
+    owners: ["Bad-Org"],
+    keys: [],
+    domains: ["spam.example"],
+  };
 
   it("キーワード・owner・ドメインに当たる題材を外す", async () => {
     const result = await selectTopic(

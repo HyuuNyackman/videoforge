@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { Candidate } from "../core/index.js";
-import { repoKeyOfUrl } from "./keys.js";
+import { canonicalKey, repoKeyOfUrl } from "./keys.js";
 
 /** `config/exclude.json`: 題材にしないものの一覧。初めは空。 */
 export const ExcludeConfig = z.strictObject({
@@ -9,6 +9,8 @@ export const ExcludeConfig = z.strictObject({
   keywords: z.array(z.string().min(1)).default([]),
   /** GitHub の持ち主 (リポジトリの owner) */
   owners: z.array(z.string().min(1)).default([]),
+  /** 題材のキー (`github:<owner>/<repo>`。大文字小文字を区別しない) */
+  keys: z.array(z.string().min(1)).default([]),
   /** ドメイン (サブドメインも含む) */
   domains: z.array(z.string().min(1)).default([]),
 });
@@ -32,6 +34,9 @@ export function matchExclude(candidate: Candidate, config: ExcludeConfig): strin
   if (repo) {
     const owner = repo.slice("github:".length).split("/")[0];
     if (config.owners.some((o) => o.toLowerCase() === owner)) return `owner:${owner}`;
+  }
+  if (config.keys.some((k) => canonicalKey(k) === canonicalKey(candidate.key))) {
+    return `key:${candidate.key}`;
   }
   let host: string | undefined;
   try {

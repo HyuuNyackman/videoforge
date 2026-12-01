@@ -1,0 +1,38 @@
+{
+  "maxChecked": 20,
+  "youngRepoDays": 30,
+  "maxStarsPerDay": 300,
+  "minAuthorAgeDays": 90,
+  "minReadmeChars": 300,
+  "downloadPatterns": [
+    "/releases/download/",
+    "\\.(exe|zip|msi|apk|dmg)(?![a-z0-9])",
+    "\\[[^\\]]*download[^\\]]*\\]\\("
+  ],
+  "terms": [
+    "crack",
+    "cracked",
+    "keygen",
+    "key generator",
+    "serial key",
+    "activation key",
+    "nulled",
+    "game cheat",
+    "cheat engine",
+    "aimbot",
+    "wallhack",
+    "xbox emulator",
+    "xbox series",
+    "ps4 emulator",
+    "ps5 emulator",
+    "switch emulator",
+    "game emulator",
+    "free premium",
+    "free download",
+    "full version",
+    "エミュレータ",
+    "チート",
+    "クラック",
+    "キージェン"
+  ]
+}

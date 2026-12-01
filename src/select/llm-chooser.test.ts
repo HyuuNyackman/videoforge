@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Candidate } from "../core/index.js";
 import { LlmError, type LlmClient, type LlmRequest } from "../llm/index.js";
 import { createLlmTopicChooser } from "./llm-chooser.js";
@@ -67,7 +67,7 @@ describe("createLlmTopicChooser", () => {
     const result = await selectTopic({
       candidates,
       history: [],
-      exclude: { keywords: [], owners: [], domains: [] },
+      exclude: { keywords: [], owners: [], keys: [], domains: [] },
       dedupe: { publishedDays: 90, selectedDays: 3 },
       today: "2026-11-30",
       now: new Date("2026-11-30T00:00:00Z"),
@@ -92,5 +92,13 @@ describe("createLlmTopicChooser", () => {
     await expect(createLlmTopicChooser([a, b]).choose({ candidates })).rejects.toThrow(
       /gemini-3\.8-flash.*gemini-3\.6-flash/s,
     );
+  });
+
+  it("指示に、不正なソフトや星の水増しを選ばないことが入る", async () => {
+    const generateJson = vi.fn(async () => JSON.stringify({ key: "github:b/two", reason: "r" }));
+    const c = { ...client("gemini", answer("github:b/two")), generateJson };
+    await createLlmTopicChooser([c]).choose({ candidates });
+    const call = generateJson.mock.calls[0] as unknown as [{ system: string }];
+    expect(call[0].system).toContain("星の水増し");
   });
 });

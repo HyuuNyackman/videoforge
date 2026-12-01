@@ -1,1 +1,6 @@
-{ "keywords": [], "owners": [], "domains": [] }
+{
+  "keywords": [],
+  "owners": [],
+  "keys": ["github:trustno1-coder/victory-nvidia"],
+  "domains": []
+}
