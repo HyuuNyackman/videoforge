@@ -12,6 +12,15 @@ export const StageRecord = z.object({
   finishedAt: z.iso.datetime({ offset: true }),
   /** dry-run で動かした記録。本番の実行では「終わった」と数えない */
   dryRun: z.boolean(),
+  /** LLM を使った段階の記録。成功したモデルと、呼んだ回数・やり直した回数 */
+  llm: z
+    .object({
+      /** 成功したモデル。1 回も成功しなかったときは省く */
+      model: z.string().min(1).optional(),
+      calls: z.number().int().nonnegative(),
+      retries: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 export type StageRecord = z.infer<typeof StageRecord>;
 

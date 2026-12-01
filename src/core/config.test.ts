@@ -47,16 +47,36 @@ describe("parseConfig", () => {
     expect(config.youtube.containsSyntheticMedia).toBe(true);
   });
 
-  it("Gemini のモデルの順番は、既定が 4 Hydrogen → 3.8 Flash で、設定で変えられる", () => {
+  it("Gemini のモデルの順番は、既定が 4 つ (Hydrogen → 3.8 → 3.6 → 3.5 Lite) で、設定で変えられる", () => {
     expect(parseConfig({ sources: ["hn"] }).llm.geminiModels).toEqual([
       "gemini-4-hydrogen",
       "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
     ]);
     const config = parseConfig({
       sources: ["hn"],
       llm: { geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] },
     });
     expect(config.llm.geminiModels).toEqual(["gemini-3.1-flash-lite", "gemini-3.8-flash"]);
+  });
+
+  it("LLM のやり直し・回数の上限・モデルごとの設定の既定と上書き", () => {
+    const { llm } = parseConfig({ sources: ["hn"] });
+    expect(llm.retry).toEqual({ waitsMs: [30_000, 60_000, 120_000], maxMsPerModel: 240_000 });
+    expect(llm.maxCallsPerRun).toBe(16);
+    expect(llm.models["gemini-4-hydrogen"]).toEqual({ thinkingLevel: "low", timeoutMs: 90_000 });
+    const custom = parseConfig({
+      sources: ["hn"],
+      llm: {
+        retry: { waitsMs: [1000] },
+        maxCallsPerRun: 5,
+        models: { "gemini-3.8-flash": { timeoutMs: 30_000 } },
+      },
+    }).llm;
+    expect(custom.retry.waitsMs).toEqual([1000]);
+    expect(custom.maxCallsPerRun).toBe(5);
+    expect(custom.models["gemini-3.8-flash"]).toEqual({ timeoutMs: 30_000 });
   });
 
   it("Gemini のモデルの順番が空・重複ならエラー", () => {

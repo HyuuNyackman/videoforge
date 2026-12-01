@@ -1,7 +1,7 @@
 /**
  * Zod から作った JSON スキーマを、構造化出力に渡せる形にする。
  * - `$schema` を外す。
- * - `oneOf` (判別つきの union) を `anyOf` に書き換える。Gemini と Groq の
+ * - `oneOf` (判別つきの union) を `anyOf` に書き換える。Gemini の
  *   ドキュメントに載っている合成のキーワードは `anyOf` だけ。
  */
 export function toLlmJsonSchema(schema: Record<string, unknown>): Record<string, unknown> {

@@ -170,7 +170,7 @@ export const Script = ScriptShape.superRefine((script, ctx) => {
 });
 export type Script = z.infer<typeof Script>;
 
-/** Gemini・Groq の構造化出力に渡す JSON スキーマ。 */
+/** Gemini の構造化出力に渡す JSON スキーマ。 */
 export function scriptJsonSchema(): Record<string, unknown> {
   return z.toJSONSchema(ScriptShape);
 }

@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { DEFAULT_GEMINI_MODELS } from "../llm/models.js";
+import {
+  DEFAULT_GEMINI_MODELS,
+  DEFAULT_MAX_CALLS_PER_RUN,
+  DEFAULT_MODEL_SETTINGS,
+  DEFAULT_RETRY_POLICY,
+} from "../llm/models.js";
 
 /** 設定の値が足りない、または型が違うときのエラー。 */
 export class ConfigError extends Error {
@@ -38,14 +43,39 @@ export const Config = z.strictObject({
   llm: z
     .strictObject({
       /**
-       * 使う Gemini のモデルの API 名を、使う順に並べる。上限 (429)・5xx・タイムアウトのときは
-       * 次のモデルへ回る。無料枠の回数はモデルごとに別。
+       * 使う Gemini のモデルの API 名を、使う順に並べる。一時的な失敗は同じモデルで待ってやり直し、
+       * それでもだめなとき (と、400 などの直らない失敗) は次のモデルへ回る。無料枠の回数はモデルごとに別。
        */
       geminiModels: z
         .array(z.string().min(1))
         .min(1)
         .refine((models) => new Set(models).size === models.length, "同じモデルを 2 回書けません")
         .default([...DEFAULT_GEMINI_MODELS]),
+      /** モデルごとの thinking の水準とタイムアウト。書いていないモデルは、モデルの既定と全体の既定 */
+      models: z
+        .record(
+          z.string().min(1),
+          z.strictObject({
+            /** thinking の水準 (`low`・`medium`・`high` など。モデルが対応するもの) */
+            thinkingLevel: z.string().min(1).optional(),
+            /** 1 回の呼び出しを待つ上限 (ミリ秒) */
+            timeoutMs: z.number().int().positive().optional(),
+          }),
+        )
+        .default({ ...DEFAULT_MODEL_SETTINGS }),
+      /** 一時的な失敗 (503・429・タイムアウト・接続の失敗) のやり直し */
+      retry: z
+        .strictObject({
+          /** やり直す前に待つ時間 (ミリ秒)。長さがやり直す回数。空ならやり直さない */
+          waitsMs: z
+            .array(z.number().int().nonnegative())
+            .default([...DEFAULT_RETRY_POLICY.waitsMs]),
+          /** 1 つのモデルに使う合計の時間の上限 (ミリ秒)。超えるなら次のモデルへ */
+          maxMsPerModel: z.number().int().positive().default(DEFAULT_RETRY_POLICY.maxMsPerModel),
+        })
+        .prefault({}),
+      /** 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回 */
+      maxCallsPerRun: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_RUN),
     })
     .prefault({}),
   /** 音声の合成と、タイムラインの間 (ま) */

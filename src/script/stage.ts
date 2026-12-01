@@ -2,7 +2,15 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StageDefinition } from "../core/runner.js";
 import { Topic } from "../core/types.js";
-import { llmClientsFromEnv, type FetchFn, type LlmClient } from "../llm/index.js";
+import {
+  DEFAULT_MAX_CALLS_PER_RUN,
+  llmClientsFromEnv,
+  llmSince,
+  LlmUsage,
+  type FetchFn,
+  type LlmClient,
+  type LlmSettings,
+} from "../llm/index.js";
 import {
   DEFAULT_DICTIONARY_PATH,
   loadPronunciationDictionary,
@@ -19,37 +27,49 @@ export const SCRIPT_CHECK_FILE = "script.check.json";
 export const PRONUNCIATION_REPORT_FILE = "pronunciation-report.json";
 
 export interface ScriptStageDeps {
-  /** `GEMINI_API_KEY`・`GROQ_API_KEY` を読む。dry-run では読まない */
+  /** `GEMINI_API_KEY` を読む。dry-run では読まない */
   env: Record<string, string | undefined>;
   dictionaryPath?: string;
   fetch?: FetchFn;
-  /** 使う Gemini のモデルの順 (設定の `llm.geminiModels`)。省くと既定の順 */
-  geminiModels?: readonly string[];
+  /** 設定の `llm` (モデルの順・thinking・タイムアウト・やり直し)。省くと既定 */
+  llm?: Partial<LlmSettings>;
+  /** 選定と共有する、LLM を呼んだ回数の記録。省くと台本だけで数える */
+  usage?: LlmUsage;
+  /** やり直しの待ち。テストで時間を進めるときに差し替える */
+  sleep?: (ms: number) => Promise<void>;
   /** テストで LLM のクライアントを差し替える (指定すると env は見ない) */
   clients?: readonly LlmClient[];
 }
 
-function clientsForRun(deps: ScriptStageDeps, log: (m: string) => void): LlmClient[] {
+function clientsForRun(
+  deps: ScriptStageDeps,
+  usage: LlmUsage,
+  log: (m: string) => void,
+): LlmClient[] {
   if (deps.clients) return [...deps.clients];
   const clients = llmClientsFromEnv(deps.env, {
     log,
-    ...(deps.geminiModels ? { geminiModels: deps.geminiModels } : {}),
+    ...(deps.llm ? { settings: deps.llm } : {}),
+    usage,
+    ...(deps.sleep ? { sleep: deps.sleep } : {}),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
   if (clients.length === 0) {
-    throw new ScriptGenerationError("GEMINI_API_KEY か GROQ_API_KEY が要ります");
+    throw new ScriptGenerationError("GEMINI_API_KEY が要ります");
   }
   return clients;
 }
 
 /** `script` の段階。dry-run では API を呼ばず、決まった台本 (fixture) を返す。 */
 export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
+  const usage = deps.usage ?? new LlmUsage(deps.llm?.maxCallsPerRun ?? DEFAULT_MAX_CALLS_PER_RUN);
   return {
     name: "script",
     inputs: [TOPIC_FILE],
     outputs: [SCRIPT_FILE, SCRIPT_CHECK_FILE, PRONUNCIATION_REPORT_FILE],
     hashExtra: (ctx) => `${PROMPT_VERSION}:${ctx.dryRun}`,
     run: async (ctx) => {
+      const usageBefore = usage.snapshot();
       const topic = Topic.parse(JSON.parse(await readFile(join(ctx.runDir, TOPIC_FILE), "utf8")));
       const dictionary = await loadPronunciationDictionary(
         deps.dictionaryPath ?? DEFAULT_DICTIONARY_PATH,
@@ -70,7 +90,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         };
       } else {
         result = await generateScript({
-          clients: clientsForRun(deps, ctx.log),
+          clients: clientsForRun(deps, usage, ctx.log),
           topic,
           dictionary,
           log: ctx.log,
@@ -92,6 +112,8 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
       ctx.log(
         `script: ${result.client} (${result.model}) で作りました。未登録の語 ${result.report.unregistered.length} 件`,
       );
+      const llm = llmSince(usage, usageBefore);
+      return llm ? { llm } : {};
     },
   };
 }

@@ -1,3 +1,4 @@
+import type { LlmUsage } from "../llm/index.js";
 import { dirname, join } from "node:path";
 import type { Source } from "../sources/index.js";
 import {
@@ -33,6 +34,8 @@ export interface SelectRuntimeOptions {
   /** `config/videoforge.json` のパス。ほかの設定は同じディレクトリから読む */
   configPath: string;
   chooser?: TopicChooser | undefined;
+  /** 選定で使った LLM の回数を `manifest.json` に残すための記録 */
+  usage?: LlmUsage | undefined;
   now?: () => Date;
   fetch?: typeof fetch;
   store?: Pick<StateStore, "read" | "update"> | undefined;
@@ -88,6 +91,7 @@ export function createSelectStages(options: SelectRuntimeOptions): {
     ...(store ? { update: (mutate: (data: StateData) => void) => store.update(mutate) } : {}),
     loadExclude: () => loadExcludeConfig(join(configDir, "exclude.json")),
     chooser: options.chooser,
+    usage: options.usage,
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.now ? { now: options.now } : {}),
     ...(options.runIdFor ? { runIdFor: options.runIdFor } : {}),

@@ -1,7 +1,14 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { Candidate, Topic, type StageContext, type StageDefinition } from "../core/index.js";
+import {
+  Candidate,
+  Topic,
+  type StageContext,
+  type StageDefinition,
+  type StageOutcome,
+} from "../core/index.js";
+import { llmSince, type LlmUsage } from "../llm/index.js";
 import { collectCandidates, type Source, type SourceContext } from "../sources/index.js";
 import { recordSelected, toDateString, type StateData } from "../state/index.js";
 import type { ExcludeConfig } from "./exclude.js";
@@ -23,6 +30,8 @@ export interface SelectDeps {
   loadExclude: () => Promise<ExcludeConfig>;
   /** 選定の LLM。なければ点数の 1 位 */
   chooser?: TopicChooser | undefined;
+  /** 選定で使った LLM の回数を `manifest.json` に残すための記録 */
+  usage?: LlmUsage | undefined;
   now?: () => Date;
   /**
    * 題材が決まってから実行の ID を決めるとき (`ctx.runId` は日付だけの仮の ID)。
@@ -73,6 +82,11 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
     hashExtra: (ctx) =>
       `${ctx.config.dedupe.publishedDays}:${ctx.config.dedupe.selectedDays}:${deps.chooser?.id ?? ""}`,
     run: async (ctx) => {
+      const usageBefore = deps.usage?.snapshot();
+      const outcome = (): StageOutcome => {
+        const llm = llmSince(deps.usage, usageBefore);
+        return llm ? { llm } : {};
+      };
       const now = (deps.now ?? (() => new Date()))();
       const candidates = z
         .array(Candidate)
@@ -119,7 +133,7 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
 
       if (ctx.dryRun) {
         ctx.log("select: dry-run なので state に記録しません");
-        return;
+        return outcome();
       }
       if (!deps.update) throw new Error("state に書き込めないため、選んだ題材を記録できません");
       await deps.update((data) =>
@@ -129,6 +143,7 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
           date: toDateString(now),
         }),
       );
+      return outcome();
     },
   };
 }

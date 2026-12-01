@@ -18,10 +18,14 @@ pnpm format:check
 
 ### LLM のキーとモデルの切り替え
 
-題材の選定と台本は Gemini を使います。必須なのは `GEMINI_API_KEY` だけで、`GROQ_API_KEY` は任意です。
+題材の選定と台本は Gemini を使います。必要なキーは `GEMINI_API_KEY` だけです。
 
-- Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` の 2 つです (`gemini-3.6-flash` などは、設定に足せます)。無料枠の回数はモデルごとに別なので、上限 (429)・5xx・タイムアウトのときは次のモデルへ回ります。台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
-- `GROQ_API_KEY` があるときだけ、Groq を最後の予備にします。ないときは警告を出して、Gemini だけで続けます。
+- Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` の 4 つです。無料枠の回数はモデルごとに別です。
+- 503・429・タイムアウト・接続の失敗は、同じモデルで間を空けてやり直します (既定は 30 秒・60 秒・120 秒の最大 3 回。`llm.retry.waitsMs`)。1 つのモデルに使う合計の時間は `llm.retry.maxMsPerModel` (既定 4 分) までで、それでもだめなら次のモデルへ回ります。400 など直らないエラーは、やり直さず次のモデルへ回ります。
+- thinking の水準とタイムアウトは、モデルごとに `llm.models` で決めます。既定では、`gemini-4-hydrogen` を `thinkingLevel: "low"`・90 秒にしています。台本は JSON スキーマの出力で、深い推論は要らないためです。
+- 1 回の実行で LLM を呼ぶ回数 (やり直しを含む。題材の選定と台本の合計) は `llm.maxCallsPerRun` までです。既定は 16 回で、無料枠の 1 日 20 回 (モデルごと) に収まります。
+- 台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
+- どのモデルで成功したか、何回呼んで何回やり直したかは、ログと実行の `manifest.json` (段階ごとの `llm`) に残ります。
 - すべてのモデルが失敗したときは、モデルごとの理由を並べて止まります。
 
 ## 毎日の生成と投稿
