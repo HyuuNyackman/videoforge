@@ -20,7 +20,7 @@ pnpm format:check
 
 題材の選定と台本は Gemini を使います。必須なのは `GEMINI_API_KEY` だけで、`GROQ_API_KEY` は任意です。
 
-- Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` です。無料枠の回数はモデルごとに別なので、上限 (429)・5xx・タイムアウトのときは次のモデルへ回ります。台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
+- Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` の 2 つです (`gemini-3.6-flash` などは、設定に足せます)。無料枠の回数はモデルごとに別なので、上限 (429)・5xx・タイムアウトのときは次のモデルへ回ります。台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
 - `GROQ_API_KEY` があるときだけ、Groq を最後の予備にします。ないときは警告を出して、Gemini だけで続けます。
 - すべてのモデルが失敗したときは、モデルごとの理由を並べて止まります。
 
