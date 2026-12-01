@@ -166,16 +166,16 @@ describe("generateScript", () => {
       return { fetch, called };
     };
 
-    it("1 つ目のモデルが 429 なら、2 つ目のモデルで成功する", async () => {
+    it("1 つ目のモデルが 429 のままなら、やり直してから 2 つ目のモデルで成功する", async () => {
       const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 429, "gemini-3.8-flash": 200 });
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch });
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
+      expect(called).toEqual([...Array(4).fill("gemini-4-hydrogen"), "gemini-3.8-flash"]);
       expect(result.client).toBe("gemini");
       expect(result.model).toBe("gemini-3.8-flash");
     });
 
-    it("5xx も次のモデルへ回る (設定で足したモデルまで)", async () => {
+    it("5xx はやり直してから次のモデルへ回る (4 つ目のモデルまで)", async () => {
       const { fetch, called } = fakeFetch({ "gemini-3.5-flash-lite": 200 });
       const geminiModels = [
         "gemini-4-hydrogen",
@@ -183,20 +183,24 @@ describe("generateScript", () => {
         "gemini-3.6-flash",
         "gemini-3.5-flash-lite",
       ];
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, geminiModels });
+      const clients = llmClientsFromEnv(
+        { GEMINI_API_KEY: "k" },
+        { fetch, sleep: async () => {}, settings: { geminiModels } },
+      );
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      // 5xx はそれぞれ 1 回 + 3 回やり直してから次へ回る
       expect(called).toEqual([
-        "gemini-4-hydrogen",
-        "gemini-3.8-flash",
-        "gemini-3.6-flash",
+        ...Array(4).fill("gemini-4-hydrogen"),
+        ...Array(4).fill("gemini-3.8-flash"),
+        ...Array(4).fill("gemini-3.6-flash"),
         "gemini-3.5-flash-lite",
       ]);
       expect(result.model).toBe("gemini-3.5-flash-lite");
     });
 
-    it("すべての Gemini が失敗し Groq のキーもないなら、モデル名と理由を並べて止まる", async () => {
-      const { fetch } = fakeFetch({});
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch });
+    it("4 つともやり直しても失敗したら、モデル名と理由を並べて止まる", async () => {
+      const { fetch, called } = fakeFetch({});
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
       const error: unknown = await generateScript({
         clients,
         topic,
@@ -204,9 +208,45 @@ describe("generateScript", () => {
       }).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ScriptGenerationError);
       const message = (error as Error).message;
-      expect(message).toContain("gemini-4-hydrogen");
-      expect(message).toContain("gemini-3.8-flash");
-      expect(message).toContain("GROQ_API_KEY");
+      for (const model of [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+      ]) {
+        expect(message).toContain(model);
+      }
+      expect(message).toContain("4 個のモデルがすべて失敗");
+      expect(message).not.toContain("GROQ");
+      // 500 はやり直す。1 モデル 4 回ずつ呼ぶが、実行の上限 (16 回) に収まる
+      expect(called).toHaveLength(16);
+    });
+
+    it("400 はやり直さず次のモデルへ回る", async () => {
+      const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 400, "gemini-3.8-flash": 200 });
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
+      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
+      expect(result.model).toBe("gemini-3.8-flash");
+    });
+
+    it("503 は待って同じモデルで成功する", async () => {
+      const calls: string[] = [];
+      const sleeps: number[] = [];
+      const fetch = async (url: string) => {
+        calls.push(/models\/([^:]+):/.exec(url)?.[1] ?? "");
+        return calls.length < 3
+          ? new Response("{}", { status: 503 })
+          : new Response(JSON.stringify(geminiBody(good)), { status: 200 });
+      };
+      const clients = llmClientsFromEnv(
+        { GEMINI_API_KEY: "k" },
+        { fetch, sleep: async (ms) => void sleeps.push(ms) },
+      );
+      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      expect(calls).toEqual(Array(3).fill("gemini-4-hydrogen"));
+      expect(sleeps).toEqual([30_000, 60_000]);
+      expect(result.model).toBe("gemini-4-hydrogen");
     });
   });
 });

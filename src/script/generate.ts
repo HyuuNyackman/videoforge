@@ -11,7 +11,7 @@ export class ScriptGenerationError extends Error {
 }
 
 export interface GenerateScriptOptions {
-  /** 使う順 (設定のモデルの順に Gemini、最後に Groq)。前のものが失敗したら次へ回す */
+  /** 使う順 (設定のモデルの順)。一時的な失敗のやり直しは、クライアントの側で済んでいる。前のものが失敗したら次へ回す */
   clients: readonly LlmClient[];
   topic: Topic;
   dictionary: PronunciationDictionary;
@@ -108,8 +108,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
       if (round === 1) failures.push(`${label}: ${problems.slice(0, 3).join(" / ")}`);
     }
   }
-  const note = clients.some((client) => client.id === "groq")
-    ? []
-    : ["(GROQ_API_KEY がないので、Groq の予備は使っていません)"];
-  throw new ScriptGenerationError(`台本を作れませんでした\n${[...failures, ...note].join("\n")}`);
+  throw new ScriptGenerationError(
+    `台本を作れませんでした (${clients.length} 個のモデルがすべて失敗しました)\n${failures.join("\n")}`,
+  );
 }

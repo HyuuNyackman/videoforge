@@ -20,13 +20,18 @@ export interface StageContext {
  * 段階の定義。「入力のファイルを読み、出力のファイルを書く」処理にする。
  * `inputs` と `outputs` は、実行のディレクトリからの相対パス (ディレクトリも可)。
  */
+/** 段階が `manifest.json` に残したい情報 */
+export interface StageOutcome {
+  llm?: { model?: string; calls: number; retries: number };
+}
+
 export interface StageDefinition {
   name: StageName;
   inputs: readonly string[];
   outputs: readonly string[];
   /** 入力のファイルのほかに、結果を変える値 (設定など)。ハッシュに混ぜる */
   hashExtra?: (ctx: StageContext) => string;
-  run: (ctx: StageContext) => Promise<void>;
+  run: (ctx: StageContext) => Promise<StageOutcome | void>;
 }
 
 export type StageStatus = "ran" | "cached";
@@ -140,7 +145,7 @@ export async function runStages(options: RunOptions): Promise<StageResult[]> {
     }
 
     ctx.log(`${stage.name}: 実行します${ctx.dryRun ? " (dry-run)" : ""}`);
-    await stage.run(ctx);
+    const outcome = await stage.run(ctx);
     const missing: string[] = [];
     for (const output of stage.outputs) {
       if (!(await exists(join(ctx.runDir, output)))) missing.push(output);
@@ -153,6 +158,7 @@ export async function runStages(options: RunOptions): Promise<StageResult[]> {
       outputs: [...stage.outputs],
       finishedAt: now().toISOString(),
       dryRun: ctx.dryRun,
+      ...(outcome?.llm ? { llm: outcome.llm } : {}),
     };
     // 段階ごとに書く。後ろの段階で落ちても、ここまでは再利用できる
     await writeManifest(ctx.runDir, manifest);

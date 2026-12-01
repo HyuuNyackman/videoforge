@@ -50,7 +50,7 @@ function choiceSchema(candidates: readonly Candidate[]): Record<string, unknown>
 }
 
 /**
- * LLM で候補から 1 つ選ぶ。クライアントを順に試し (設定のモデルの順に Gemini、最後に Groq)、答えが不正なものは次へ回す。
+ * LLM で候補から 1 つ選ぶ。クライアントを順に試し (設定のモデルの順)、答えが不正なものは次へ回す。
  * 全部だめなときは投げる。選定の側が点数の 1 位に戻る。
  */
 export function createLlmTopicChooser(clients: readonly LlmClient[]): TopicChooser {

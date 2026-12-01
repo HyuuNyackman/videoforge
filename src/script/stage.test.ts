@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseConfig } from "../core/config.js";
+import { readManifest } from "../core/manifest.js";
 import { runStages } from "../core/runner.js";
 import { PronunciationReport } from "../speech/dictionary/index.js";
 import { Script } from "../core/script-schema.js";
@@ -54,6 +55,37 @@ describe("createScriptStage", () => {
     });
     const report = JSON.parse(await readFile(join(runDir, "pronunciation-report.json"), "utf8"));
     expect(report.unregistered).toContainEqual({ surface: "Vite", count: 1 });
+  });
+
+  it("成功したモデルと、呼んだ回数・やり直した回数を manifest に残す", async () => {
+    const { runDir, dictionaryPath, config } = await setup();
+    const text = JSON.stringify(fixtureScript(topic.key));
+    let n = 0;
+    const fetch = async (url: string) => {
+      n++;
+      if (n === 1) return new Response("{}", { status: 503 });
+      if (n === 2) return new Response("{}", { status: 400 });
+      void url;
+      return new Response(
+        JSON.stringify({
+          candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
+        }),
+      );
+    };
+    const stage = createScriptStage({
+      env: { GEMINI_API_KEY: "k" },
+      dictionaryPath,
+      fetch,
+      sleep: async () => {},
+    });
+    await runStages({
+      stages: [stage],
+      to: "script",
+      ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
+    });
+    // 1 つ目のモデル: 503 → やり直して 400 → 次のモデルへ → 成功
+    const record = (await readManifest(runDir))?.stages.script;
+    expect(record?.llm).toEqual({ model: "gemini-3.8-flash", calls: 3, retries: 1 });
   });
 
   it("キーがなければ、本番の実行は分かる言葉で失敗する", async () => {

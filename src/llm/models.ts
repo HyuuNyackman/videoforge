@@ -1,3 +1,5 @@
+import type { ModelSettings, RetryPolicy } from "./types.js";
+
 // モデル名と API の場所。公式のドキュメント (AI Studio のモデルの一覧) で確かめた日: 2026-12-01。
 // - Gemini: 次の 5 つが安定版として載っていて、どれも構造化出力に対応している。
 //   Gemini 4 のうち無料枠があるのは Hydrogen だけ (Neon・Carbon・Argon は無料枠なし)。
@@ -16,15 +18,40 @@
 //
 //   `gemini-2.5-flash` は 2026-12-01 から別のモデルへ自動で回されるので使わない。
 //   `gemini-3.1-flash-lite-preview` は停止済みなので使わない。
-// - Groq: `openai/gpt-oss-120b` は `json_schema` の出力に対応している。
+// - thinking の水準 (公式の thinking のページ、確かめた日: 2026-12-01): Hydrogen は `low`・`medium`・
+//   `high`・`xhigh` (既定 `high`、`minimal` と無効化は不可)。3.8 Flash は `low`〜`high` (既定 `medium`)。
+//   3.6 Flash は `minimal`〜`high` (既定 `medium`)。3.5 Flash Lite は `minimal`〜`high` (既定 `minimal`)。
+//   台本は JSON スキーマの出力で深い推論は要らないので、Hydrogen は `low` にする。
 // モデル名と無料枠は版ごとに変わるので、見直すときは公式の一覧を確かめてから書き換える。
 
-/** 使う順の既定 (表のうち 2 つ。ほかのモデルは設定で足せる)。設定 (`config/videoforge.json` の `llm.geminiModels`) で上書きできる */
-export const DEFAULT_GEMINI_MODELS: readonly string[] = ["gemini-4-hydrogen", "gemini-3.8-flash"];
+/** 使う順の既定。設定 (`config/videoforge.json` の `llm.geminiModels`) で上書きできる */
+export const DEFAULT_GEMINI_MODELS: readonly string[] = [
+  "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+];
 export const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
-export const GROQ_MODEL = "openai/gpt-oss-120b";
-export const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-
-/** 1 回の呼び出しを待つ上限 (ミリ秒) */
+/** 1 回の呼び出しを待つ既定の上限 (ミリ秒) */
 export const LLM_TIMEOUT_MS = 120_000;
+
+/** モデルごとの thinking とタイムアウトの既定。ないモデルは、モデルの既定の thinking と `LLM_TIMEOUT_MS` */
+export const DEFAULT_MODEL_SETTINGS: Readonly<Record<string, ModelSettings>> = {
+  "gemini-4-hydrogen": { thinkingLevel: "low", timeoutMs: 90_000 },
+};
+
+/**
+ * 一時的な失敗 (503・429・タイムアウト・接続の失敗) のやり直し。30 秒・60 秒・120 秒の順に待つ。
+ * 1 つのモデルに使う合計は 4 分まで (待ちの 210 秒と、呼び出しの時間を含む)。
+ */
+export const DEFAULT_RETRY_POLICY: RetryPolicy = {
+  waitsMs: [30_000, 60_000, 120_000],
+  maxMsPerModel: 240_000,
+};
+
+/**
+ * 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回なので、
+ * 手で 1 回やり直しても収まるよう 16 回にする。
+ */
+export const DEFAULT_MAX_CALLS_PER_RUN = 16;

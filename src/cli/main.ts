@@ -25,7 +25,7 @@ import {
   historyLoader,
   writePublicUploadRecord,
 } from "../publish/index.js";
-import { llmClientsFromEnv } from "../llm/index.js";
+import { LlmUsage, llmClientsFromEnv } from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
 import { createLlmTopicChooser, createSelectStages, stateStoreFromEnv } from "../select/index.js";
 import type { StateStore } from "../state/index.js";
@@ -228,16 +228,19 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
     const store = cli.store ?? stateStoreFromEnv(env);
     const loadHistory = historyLoader(store);
-    // 選定と台本は、設定の順に Gemini のモデルを使い、Groq のキーがあれば最後の予備にする。
-    // dry-run とキーなしでは使わない
-    const geminiModels = config.llm.geminiModels;
-    const llmClients = dryRun ? [] : llmClientsFromEnv(env, { geminiModels });
+    // 選定と台本は、設定の順に Gemini のモデルを使う。一時的な失敗は待ってやり直す。
+    // 呼ぶ回数の上限は、選定と台本で共有する。dry-run とキーなしでは使わない
+    const llmUsage = new LlmUsage(config.llm.maxCallsPerRun);
+    const llmClients = dryRun
+      ? []
+      : llmClientsFromEnv(env, { settings: config.llm, usage: llmUsage, log });
     const chooser = llmClients.length > 0 ? createLlmTopicChooser(llmClients) : undefined;
     const selectStages = createSelectStages({
       env,
       configPath: values.config,
       now,
       chooser,
+      usage: llmUsage,
       store,
       ...(cli.fetch ? { fetch: cli.fetch } : {}),
       ...(givenRunId === undefined && command === "generate"
@@ -248,7 +251,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const replaced: Partial<Record<StageName, StageDefinition>> = {
       collect: selectStages.collect,
       select: selectStages.select,
-      script: createScriptStage({ env, geminiModels }),
+      script: createScriptStage({ env, llm: config.llm, usage: llmUsage }),
       synth: createSynthStage({ ...(cli.fetch ? { fetch: cli.fetch } : {}) }),
       render: createRenderStage(cli.render),
       plan: createPlanStage(),

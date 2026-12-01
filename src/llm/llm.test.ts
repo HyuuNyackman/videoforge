@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  createGeminiClient,
-  createGroqClient,
-  llmClientsFromEnv,
-  toLlmJsonSchema,
-  LlmError,
-} from "./index.js";
+import { createGeminiClient, llmClientsFromEnv, toLlmJsonSchema, LlmError } from "./index.js";
 import { scriptJsonSchema } from "../core/script-schema.js";
 
 const request = {
@@ -58,26 +52,6 @@ describe("createGeminiClient", () => {
   });
 });
 
-describe("createGroqClient", () => {
-  it("json_schema で送り、本文を返す", async () => {
-    const fetch = reply({ choices: [{ finish_reason: "stop", message: { content: "{}" } }] });
-    const client = createGroqClient({ apiKey: "g", fetch });
-    expect(await client.generateJson(request)).toBe("{}");
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect((init.headers as Record<string, string>).authorization).toBe("Bearer g");
-    const body = JSON.parse(init.body as string);
-    expect(body.response_format.type).toBe("json_schema");
-    expect(body.response_format.json_schema.name).toBe("script");
-  });
-
-  it("finish_reason が length なら LlmError", async () => {
-    const fetch = reply({ choices: [{ finish_reason: "length", message: { content: "{" } }] });
-    await expect(createGroqClient({ apiKey: "g", fetch }).generateJson(request)).rejects.toThrow(
-      LlmError,
-    );
-  });
-});
-
 describe("toLlmJsonSchema", () => {
   it("$schema を外し、oneOf を anyOf にする", () => {
     const out = JSON.stringify(toLlmJsonSchema(scriptJsonSchema()));
@@ -91,31 +65,92 @@ describe("llmClientsFromEnv", () => {
   const ids = (clients: { id: string; model: string }[]) =>
     clients.map((client) => `${client.id}:${client.model}`);
 
-  it("既定は 4 Hydrogen → 3.8 Flash、最後に Groq", () => {
+  it("既定は 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite の 4 つで、Groq はない", () => {
     const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g", GROQ_API_KEY: "q" });
     expect(ids(clients)).toEqual([
       "gemini:gemini-4-hydrogen",
       "gemini:gemini-3.8-flash",
-      "groq:openai/gpt-oss-120b",
+      "gemini:gemini-3.6-flash",
+      "gemini:gemini-3.5-flash-lite",
     ]);
+    expect(ids(clients).some((id) => id.startsWith("groq"))).toBe(false);
   });
 
   it("設定でモデルの順番を変えられる", () => {
     const clients = llmClientsFromEnv(
       { GEMINI_API_KEY: "g" },
-      { geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] },
+      { settings: { geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] } },
     );
     expect(ids(clients)).toEqual(["gemini:gemini-3.1-flash-lite", "gemini:gemini-3.8-flash"]);
   });
 
-  it("GROQ_API_KEY がなければ警告だけで、Groq は入らない", () => {
+  it("キーがなければ空で、理由をログに出す", () => {
     const log = vi.fn();
-    const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g" }, { log });
-    expect(clients.some((client) => client.id === "groq")).toBe(false);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("GROQ_API_KEY"));
+    expect(llmClientsFromEnv({}, { log })).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("GEMINI_API_KEY"));
   });
 
-  it("キーが 1 つもなければ空", () => {
-    expect(llmClientsFromEnv({})).toEqual([]);
+  it("Hydrogen の thinking は既定で low、モデルごとの設定で変えられる", async () => {
+    const fetch = reply({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }],
+    });
+    const [hydrogen] = llmClientsFromEnv({ GEMINI_API_KEY: "g" }, { fetch });
+    await hydrogen!.generateJson(request);
+    const first = JSON.parse(
+      (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(first.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
+
+    const [custom] = llmClientsFromEnv(
+      { GEMINI_API_KEY: "g" },
+      {
+        fetch,
+        settings: {
+          geminiModels: ["gemini-3.8-flash"],
+          models: { "gemini-3.8-flash": { thinkingLevel: "medium" } },
+        },
+      },
+    );
+    await custom!.generateJson(request);
+    const second = JSON.parse(
+      (fetch.mock.calls[1] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(second.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "medium" });
+  });
+
+  it("thinking の設定がないモデルには thinkingConfig を付けない", async () => {
+    const fetch = reply({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }],
+    });
+    const [client] = llmClientsFromEnv(
+      { GEMINI_API_KEY: "g" },
+      { fetch, settings: { geminiModels: ["gemini-3.6-flash"] } },
+    );
+    await client!.generateJson(request);
+    const body = JSON.parse(
+      (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(body.generationConfig.thinkingConfig).toBeUndefined();
+  });
+
+  it("タイムアウトの値は、モデルごとの設定が効く", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    const fetch = reply({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }],
+    });
+    const clients = llmClientsFromEnv(
+      { GEMINI_API_KEY: "g" },
+      {
+        fetch,
+        settings: {
+          geminiModels: ["gemini-4-hydrogen", "gemini-3.8-flash"],
+          models: { "gemini-4-hydrogen": { timeoutMs: 12_345 } },
+        },
+      },
+    );
+    await clients[0]!.generateJson(request);
+    await clients[1]!.generateJson(request);
+    expect(spy.mock.calls.map(([ms]) => ms)).toEqual([12_345, 120_000]);
+    spy.mockRestore();
   });
 });

@@ -1,0 +1,114 @@
+import { describe, expect, it, vi } from "vitest";
+import { LlmError, LlmUsage, llmSince, withRetry, type LlmClient } from "./index.js";
+
+const request = { system: "s", prompt: "p", jsonSchema: {}, schemaName: "x" };
+const policy = { waitsMs: [30_000, 60_000, 120_000], maxMsPerModel: 240_000 };
+
+const unavailable = () => new LlmError("Gemini: HTTP 503", { retryable: true, status: 503 });
+const badRequest = () => new LlmError("Gemini: HTTP 400", { retryable: false, status: 400 });
+
+/** 時間をモックで進める。`sleep` を呼ぶと、その分だけ `now` が進む。 */
+function setup(replies: (string | LlmError)[], maxCalls = 16, p = policy) {
+  let clock = 0;
+  const sleeps: number[] = [];
+  let calls = 0;
+  const inner: LlmClient = {
+    id: "gemini",
+    model: "m1",
+    async generateJson() {
+      const next = replies[calls++];
+      if (next === undefined) throw new Error("返答が尽きました");
+      if (next instanceof LlmError) throw next;
+      return next;
+    },
+  };
+  const usage = new LlmUsage(maxCalls);
+  const client = withRetry(inner, {
+    policy: p,
+    usage,
+    now: () => clock,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      clock += ms;
+    },
+    log: vi.fn(),
+  });
+  return { client, usage, sleeps, calls: () => calls };
+}
+
+describe("withRetry", () => {
+  it("503 のあと、待って同じモデルで成功する", async () => {
+    const t = setup([unavailable(), unavailable(), "ok"]);
+    expect(await t.client.generateJson(request)).toBe("ok");
+    expect(t.sleeps).toEqual([30_000, 60_000]);
+    expect(t.usage.calls).toBe(3);
+    expect(t.usage.retries).toBe(2);
+    expect(t.usage.lastModel).toBe("m1");
+  });
+
+  it("タイムアウト・接続の失敗・429 も同じようにやり直す", async () => {
+    const t = setup([
+      new LlmError("通信に失敗しました", { retryable: true }),
+      new LlmError("HTTP 429", { retryable: true, status: 429 }),
+      "ok",
+    ]);
+    expect(await t.client.generateJson(request)).toBe("ok");
+    expect(t.usage.retries).toBe(2);
+  });
+
+  it("やり直しの上限を超えたら投げる (呼び出しは 1 回 + 設定の回数)", async () => {
+    const t = setup([unavailable(), unavailable(), unavailable(), unavailable()], 16, {
+      waitsMs: [10, 20, 30],
+      maxMsPerModel: 1_000_000,
+    });
+    await expect(t.client.generateJson(request)).rejects.toThrow(/3 回やり直しても直りません/);
+    expect(t.calls()).toBe(4);
+    expect(t.sleeps).toEqual([10, 20, 30]);
+  });
+
+  it("上限を超えて投げた失敗は、外側から見るとやり直せない失敗", async () => {
+    const t = setup([unavailable()], 16, { waitsMs: [], maxMsPerModel: 1000 });
+    const error: unknown = await t.client.generateJson(request).catch((e: unknown) => e);
+    expect((error as LlmError).retryable).toBe(false);
+    expect((error as LlmError).status).toBe(503);
+  });
+
+  it("400 はやり直さず、すぐ投げる", async () => {
+    const t = setup([badRequest(), "ok"]);
+    await expect(t.client.generateJson(request)).rejects.toThrow(/HTTP 400/);
+    expect(t.calls()).toBe(1);
+    expect(t.sleeps).toEqual([]);
+  });
+
+  it("1 モデルの時間の上限を超える待ちは入れず、投げる", async () => {
+    const t = setup([unavailable(), unavailable(), unavailable()], 16, {
+      waitsMs: [100, 200, 300],
+      maxMsPerModel: 350,
+    });
+    await expect(t.client.generateJson(request)).rejects.toThrow(/時間の上限/);
+    expect(t.sleeps).toEqual([100, 200]);
+  });
+
+  it("呼ぶ回数の上限に達したら、呼ばずに投げる", async () => {
+    const t = setup([unavailable(), "ok"], 1);
+    await expect(t.client.generateJson(request)).rejects.toThrow(/上限 \(1\)/);
+    expect(t.calls()).toBe(1);
+  });
+});
+
+describe("llmSince", () => {
+  it("段階の前からの回数と、成功したモデルを返す", async () => {
+    const t = setup([unavailable(), "ok"]);
+    const before = t.usage.snapshot();
+    await t.client.generateJson(request);
+    expect(llmSince(t.usage, before)).toEqual({ model: "m1", calls: 2, retries: 1 });
+  });
+
+  it("呼んでいなければ undefined、成功がなければ model を省く", async () => {
+    const t = setup([badRequest()]);
+    const before = t.usage.snapshot();
+    expect(llmSince(t.usage, before)).toBeUndefined();
+    await t.client.generateJson(request).catch(() => {});
+    expect(llmSince(t.usage, before)).toEqual({ calls: 1, retries: 0 });
+  });
+});
