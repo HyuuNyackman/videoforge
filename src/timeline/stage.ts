@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StageContext, StageDefinition } from "../core/runner.js";
 import { Script } from "../core/script-schema.js";
+import { SHORTS_STATUS_FILE, type ShortsStatus } from "../core/shorts-status.js";
 import { Topic } from "../core/types.js";
 import { RenderInput } from "../render/schema.js";
 import {
@@ -57,7 +58,7 @@ export function createSynthStage(deps: SynthStageDeps = {}): StageDefinition {
   return {
     name: "synth",
     inputs: [TOPIC_FILE, SCRIPT_FILE],
-    outputs: [RENDER_INPUT_DIR, CREDITS_FILE],
+    outputs: [RENDER_INPUT_DIR, CREDITS_FILE, SHORTS_STATUS_FILE],
     hashExtra: (ctx) =>
       JSON.stringify([
         ctx.dryRun,
@@ -150,6 +151,20 @@ async function runSynth(ctx: StageContext, deps: SynthStageDeps, dictionaryPath:
   } else if (shorts && shorts.droppedLineIds.length > 0) {
     ctx.log(`synth: Shorts の長さの上限のため、${shorts.droppedLineIds.length} セリフを外しました`);
   }
+
+  const shortsStatus: ShortsStatus = !wantShorts
+    ? { schemaVersion: 1, status: "not-requested" }
+    : shorts?.timeline
+      ? { schemaVersion: 1, status: "made" }
+      : {
+          schemaVersion: 1,
+          status: "skipped",
+          reason: shorts?.reason ?? "理由は記録されていません",
+        };
+  await writeFile(
+    join(ctx.runDir, SHORTS_STATUS_FILE),
+    `${JSON.stringify(shortsStatus, null, 2)}\n`,
+  );
 
   const input = RenderInput.parse({
     schemaVersion: 1,

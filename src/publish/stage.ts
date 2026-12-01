@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StageDefinition } from "../core/runner.js";
+import { readShortsStatus } from "../core/shorts-status.js";
 import { recordUploaded, toDateString, type StateData, type StateStore } from "../state/index.js";
 import { PublishError } from "./errors.js";
 import { PublishPlan } from "./metadata.js";
@@ -62,6 +63,7 @@ export function createUploadStage(deps: UploadStageDeps): StageDefinition {
         const accessToken = await fetchAccessToken(credentialsFromEnv(deps.env), deps.fetch);
         client = new YouTubeClient({ accessToken, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
       }
+      const shortsStatus = await readShortsStatus(ctx.runDir);
       const history = (await deps.loadHistory?.()) ?? [];
       const results = await uploadVideos({
         runId: ctx.runId,
@@ -73,6 +75,7 @@ export function createUploadStage(deps: UploadStageDeps): StageDefinition {
         history,
         client,
         dryRun: ctx.dryRun,
+        shortsNotMadeReason: shortsStatus?.status === "skipped" ? shortsStatus.reason : undefined,
         ...(!ctx.dryRun && deps.store
           ? {
               onUploaded: async (format, videoId) => {
@@ -103,6 +106,10 @@ export function createUploadStage(deps: UploadStageDeps): StageDefinition {
           const entry = (current.uploads[result.format] ??= {});
           if (result.action === "skipped" && result.videoId && !entry.videoId) {
             entry.videoId = result.videoId;
+            changed = true;
+          }
+          if (result.action === "not-made" && entry.skippedReason !== result.reason) {
+            entry.skippedReason = result.reason;
             changed = true;
           }
         }

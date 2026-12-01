@@ -12,6 +12,8 @@ export const UploadEntry = z.object({
   uploadedAt: z.iso.datetime({ offset: true }).optional(),
   /** 上げた直後に取り直した公開の状態 */
   verifiedPrivacy: z.string().optional(),
+  /** 作られなかったため上げなかったときの理由 (動画の ID はない) */
+  skippedReason: z.string().min(1).optional(),
 });
 export type UploadEntry = z.infer<typeof UploadEntry>;
 

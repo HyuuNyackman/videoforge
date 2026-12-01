@@ -22,12 +22,15 @@ const VIDEO_CONTENT_TYPE = "video/mp4";
 /** dry-run で、まだ上がっていない本編の動画の代わりに概要欄へ入れる文字。 */
 export const DRY_RUN_LANDSCAPE_ID = "(本編の動画の ID)";
 
-export type UploadAction = "uploaded" | "skipped" | "dry-run";
+/** `not-made`: 生成が作らなかった (`reason` に理由) ので、上げなかった */
+export type UploadAction = "uploaded" | "skipped" | "dry-run" | "not-made";
 
 export interface UploadResult {
   format: VideoFormat;
   action: UploadAction;
   videoId?: string;
+  /** `not-made` のときの理由 */
+  reason?: string;
   /** dry-run のときの、送る予定の中身 */
   body?: InsertBody;
 }
@@ -46,6 +49,11 @@ export interface UploadOptions {
   /** dry-run のときは使わない (API を呼ばない) */
   client?: YouTubeClient | undefined;
   dryRun: boolean;
+  /**
+   * 生成が Shorts を作らなかったときの理由 (`shorts-status.json`)。
+   * あれば、Shorts の動画がなくても失敗にせず、Shorts だけ飛ばす。
+   */
+  shortsNotMadeReason?: string | undefined;
   /** 1 本上げて記録するたびに呼ぶ (state に「アップ済み」を書くため)。dry-run では呼ばない */
   onUploaded?: (format: VideoFormat, videoId: string) => Promise<void>;
   now?: () => Date;
@@ -90,6 +98,13 @@ export async function uploadVideos(options: UploadOptions): Promise<UploadResult
     if (existing) {
       log(`${format}: 上げ済みなので飛ばします (動画 ID: ${existing})`);
       results.push({ format, action: "skipped", videoId: existing });
+      continue;
+    }
+
+    if (format === "shorts" && options.shortsNotMadeReason !== undefined) {
+      const reason = options.shortsNotMadeReason;
+      log(`shorts: 今日は作られなかったので、本編だけ上げます (理由: ${reason})`);
+      results.push({ format, action: "not-made", reason });
       continue;
     }
 
