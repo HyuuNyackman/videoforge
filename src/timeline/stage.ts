@@ -169,7 +169,7 @@ async function runSynth(ctx: StageContext, deps: SynthStageDeps, dictionaryPath:
   const input = RenderInput.parse({
     schemaVersion: 1,
     theme: ctx.config.theme,
-    topic: topicCard(topic),
+    topic: topicCard(topic, script),
     landscape,
     ...(shorts?.timeline ? { shorts: shorts.timeline } : {}),
   });
