@@ -12,14 +12,14 @@ import {
 } from "../ops/archive.js";
 import { githubApiFromEnv, type GitHubApi } from "../ops/github.js";
 import { findGeneration } from "../ops/handoff.js";
-import { NOTIFY_KINDS, notifyIssue, type NotifyKind } from "../ops/notify.js";
+import { NOTIFY_KINDS, notifyWebhook, type NotifyKind } from "../ops/notify.js";
 import { buildRunSummary } from "../ops/summary.js";
 
 export const OPS_USAGE = `  vf handoff --workflow <ファイル名> [--run-id <id>]
     投稿の前に、今日 (日本時間) の成功した生成の artifact を探す。見つからなければ終了コード 3
     (--run-id を付けると、日付に関わらずその実行の artifact を探す)
-  vf notify --kind generate-failed|no-generation|publish-failed [--run-url <URL>] [--detail <文>]
-    GitHub の Issue で知らせる。同じ日の Issue があれば、コメントを足す
+  vf notify --kind generate-failed|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
+    失敗を Webhook (Gmail) に POST で知らせる。NOTIFY_WEBHOOK_URL と NOTIFY_TOKEN がなければ、送らずに警告だけ出す
   vf summary --run-id <id> [--config <パス>]
     読みの報告と投稿の結果を、ジョブのサマリー ($GITHUB_STEP_SUMMARY) に書く
   vf archive collect --run-id <id> --out <ディレクトリ> [--manifest] [--config <パス>]
@@ -77,24 +77,38 @@ export async function runHandoffCommand(
 }
 
 export async function runNotifyCommand(
-  options: { kind: string | undefined; runUrl: string | undefined; detail: string | undefined },
+  options: {
+    kind: string | undefined;
+    workflow: string | undefined;
+    runId: string | undefined;
+    stage: string | undefined;
+    errorKind: string | undefined;
+    runUrl: string | undefined;
+  },
   deps: OpsDeps,
 ): Promise<number> {
   const kind = NOTIFY_KINDS.find((k) => k === options.kind);
   if (kind === undefined) {
     throw new Error(`--kind は ${NOTIFY_KINDS.join(", ")} のどれかにしてください`);
   }
-  const api = deps.api ?? githubApiFromEnv(deps.env, deps.fetch);
-  const result = await notifyIssue(api, {
-    kind: kind as NotifyKind,
-    date: jstDateDashed(deps.now()),
-    runUrl: options.runUrl,
-    detail: options.detail,
-  });
+  if (options.workflow === undefined) throw new Error("notify には --workflow が要ります");
+  const result = await notifyWebhook(
+    { url: deps.env.NOTIFY_WEBHOOK_URL, token: deps.env.NOTIFY_TOKEN },
+    {
+      kind: kind as NotifyKind,
+      workflow: options.workflow,
+      date: jstDateDashed(deps.now()),
+      runId: options.runId,
+      stage: options.stage,
+      errorKind: options.errorKind,
+      runUrl: options.runUrl,
+    },
+    deps.fetch,
+  );
   deps.log(
-    result.action === "created"
-      ? `Issue #${result.number} を作りました`
-      : `同じ日の Issue #${result.number} にコメントを足しました`,
+    result.action === "sent"
+      ? "失敗を Webhook に送りました"
+      : `警告: 通知を送っていません (${result.reason})`,
   );
   return 0;
 }

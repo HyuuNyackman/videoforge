@@ -191,11 +191,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      issues: write
+      contents: read
     env:
-      GITHUB_REPOSITORY: ${{ github.repository }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+      NOTIFY_TOKEN: ${{ secrets.NOTIFY_TOKEN }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ needs.prepare.outputs.run_id }}
+      STAGE: ${{ needs.prepare.result == 'failure' && 'prepare' || 'produce' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -206,6 +208,4 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: ラベルがなければ作る
-        run: gh label create pipeline-failure --description "生成・投稿の自動実行の失敗" --color d93f0b || true
-      - run: pnpm vf notify --kind generate-failed --run-url "$RUN_URL"
+      - run: pnpm vf notify --kind generate-failed --workflow generate --run-id "$RUN_ID" --stage "$STAGE" --run-url "$RUN_URL"

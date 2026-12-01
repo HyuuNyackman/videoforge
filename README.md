@@ -105,26 +105,39 @@ pnpm vf handoff --workflow generate.yml [--run-id <id>]
 ```
 
 - 見つかれば終了コード 0 で、`found`・`workflow_run_id`・`artifact_name`・`run_id` を `$GITHUB_OUTPUT` に書きます。
-- 今日の成功した生成がない (artifact の保持が切れた場合も) ときは、終了コード 3 と `found=false` です。何も上げず、Issue で知らせます。前の日の残りは自動では上げません (1 日に上げるのは横 1 本と Shorts 1 本まで)。
+- 今日の成功した生成がない (artifact の保持が切れた場合も) ときは、終了コード 3 と `found=false` です。何も上げず、メールで知らせます。前の日の残りは自動では上げません (1 日に上げるのは横 1 本と Shorts 1 本まで)。
 - `--run-id` を付けると、日付に関わらずその実行の artifact を探します (手動の再実行用)。
 - artifact は公開のリポジトリでは誰でも取れるので、投稿の実行が残す記録は `upload.public.json` (再開用のアップロードの URL を外したもの) だけです。`upload.json` は artifact に入れません。
 
 ### 失敗の通知
 
-生成が失敗したとき、投稿の時点で今日の成功した生成がないとき、投稿が失敗したときは、GitHub の Issue で知らせます。
+生成が失敗したとき、投稿の時点で今日の成功した生成がないとき、投稿が失敗したときは、Webhook (Google Apps Script) 経由で Gmail にメールを送ります。GitHub の Issue は作りません。
 
 ```bash
-pnpm vf notify --kind generate-failed|no-generation|publish-failed [--run-url <URL>] [--detail <文>]
+pnpm vf notify --kind generate-failed|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
 ```
 
-- 題名は `パイプラインの失敗 (<日付 (日本時間)>)`、ラベルは `pipeline-failure` です。同じ日の Issue (閉じていても) があれば、新しく作らずコメントを足します。
-- `--detail` には、秘密の値を含まない短い文だけを渡します (500 字で切り、URL の認証情報は伏せます)。`invalid_grant` を含むと、リフレッシュトークンの取り直しが要る旨を足します。
+- 環境変数 `NOTIFY_WEBHOOK_URL` (Web アプリの URL) と `NOTIFY_TOKEN` (合言葉) が要ります。どちらかがなければ、送らずに警告だけ出して終了コード 0 で終わります (job は失敗になりません)。
+- メールの件名は `[videoforge] <workflow> の失敗 (<日付 (日本時間)>)` です。本文には、workflow の名前・日付・runId・失敗した段階・失敗の種類・実行の画面の URL を入れます。
+- `--error-kind` には `invalid_grant` のような短い印 (英数字と `_.-` で 64 字まで) だけを渡します。API の応答の全文や秘密の値は渡しません。URL の認証情報は伏せます。`invalid_grant` なら、リフレッシュトークンの取り直しが要る旨を足します。
+
+#### Webhook のデプロイ (Google Apps Script)
+
+1. <https://script.google.com> で、新しいプロジェクトを作ります。
+2. `scripts/notify/apps-script.gs` の中身を、`コード.gs` に貼ります。
+3. 「プロジェクトの設定」の「スクリプト プロパティ」に、次の 2 つを入れます。コードには書きません。
+   - `NOTIFY_TO`: 通知を受ける Gmail のアドレス
+   - `NOTIFY_TOKEN`: 合言葉。十分に長い乱数にします (例: `openssl rand -hex 32`)
+4. 「デプロイ」→「新しいデプロイ」で種類を「ウェブアプリ」にします。「次のユーザーとして実行」は自分、「アクセスできるユーザー」は全員にします。初回は、メールを送る権限を承認します。
+5. 出てきた「ウェブアプリの URL」を GitHub の Secrets `NOTIFY_WEBHOOK_URL` に、手順 3 の合言葉を `NOTIFY_TOKEN` に入れます。
+
+スクリプトを直したら、「デプロイを管理」で新しいバージョンに上げます (URL は変わりません)。本文の `token` が `NOTIFY_TOKEN` と合わない POST は、メールを送らず `{"ok":false}` を返します。
 
 ### 手動で投稿する
 
 19:00 に間に合わなかったとき、または投稿が失敗したときの手順です。YouTube への投稿は、必ず非公開です。公開は、人が YouTube Studio で行います。
 
-1. 通知の Issue (またはワークフローの実行の画面) で、何が起きたかを確かめます。
+1. 通知のメール (またはワークフローの実行の画面) で、何が起きたかを確かめます。
 2. **生成がなかった・失敗した**: Actions の `generate` を `workflow_dispatch` で動かします。`run_id` を空にすると、新しく題材を選びます。途中まで済んでいる実行を直すときは、その `run_id` と `from_stage` を指定します。
 3. **投稿だけが失敗した**: Actions の `publish` を `workflow_dispatch` で、`run_id` を指定して動かします。動画の ID が記録済みの形式は上げ直さないので、同じ `run_id` で何度動かしても二重に上がりません。
    - `invalid_grant` のときは、リフレッシュトークンを取り直して Secrets を直してから動かします (`pnpm auth:youtube`)。

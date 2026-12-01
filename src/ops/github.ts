@@ -15,14 +15,6 @@ export interface RunArtifact {
   expired: boolean;
 }
 
-export interface IssueSummary {
-  number: number;
-  title: string;
-  state: string;
-  /** Issue を引くと PR も混ざる。PR には `pull_request` がある */
-  pull_request?: unknown;
-}
-
 export class GitHubApiError extends Error {
   override name = "GitHubApiError";
   constructor(
@@ -37,13 +29,6 @@ export interface GitHubApi {
   /** 成功した実行を新しい順に返す */
   listSuccessfulRuns(workflow: string): Promise<WorkflowRun[]>;
   listRunArtifacts(runId: number): Promise<RunArtifact[]>;
-  listIssues(label: string): Promise<IssueSummary[]>;
-  createIssue(issue: {
-    title: string;
-    body: string;
-    labels: string[];
-  }): Promise<{ number: number }>;
-  commentIssue(number: number, body: string): Promise<void>;
 }
 
 export interface GitHubClientOptions {
@@ -108,23 +93,6 @@ export function createGitHubApi(options: GitHubClientOptions): GitHubApi {
         `/actions/runs/${runId}/artifacts?per_page=100`,
       );
       return data.artifacts;
-    },
-    async listIssues(label) {
-      return request<IssueSummary[]>(
-        `/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100`,
-      );
-    },
-    async createIssue(issue) {
-      return request<{ number: number }>("/issues", {
-        method: "POST",
-        body: JSON.stringify(issue),
-      });
-    },
-    async commentIssue(number, body) {
-      await request(`/issues/${number}/comments`, {
-        method: "POST",
-        body: JSON.stringify({ body }),
-      });
     },
   };
 }

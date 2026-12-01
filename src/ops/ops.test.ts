@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { main } from "../cli/main.js";
 import { buildRunId } from "../core/run-id.js";
-import { createGitHubApi, type GitHubApi, type IssueSummary, type RunArtifact } from "./github.js";
+import { createGitHubApi, type GitHubApi, type RunArtifact } from "./github.js";
 import { findGeneration } from "./handoff.js";
-import { buildNotification, notificationTitle, notifyIssue } from "./notify.js";
+import { buildNotification, notifyWebhook } from "./notify.js";
 import { buildRunSummary } from "./summary.js";
 
 // 日本時間 2026-12-01 18:47
@@ -20,9 +20,7 @@ interface FakeRun {
   artifacts: RunArtifact[];
 }
 
-function fakeApi(runs: FakeRun[], issues: IssueSummary[] = []) {
-  const created: { title: string; body: string; labels: string[] }[] = [];
-  const comments: { number: number; body: string }[] = [];
+function fakeApi(runs: FakeRun[]) {
   const api: GitHubApi = {
     listSuccessfulRuns: async () =>
       runs.map((r) => ({
@@ -33,17 +31,8 @@ function fakeApi(runs: FakeRun[], issues: IssueSummary[] = []) {
         html_url: `https://example.test/runs/${r.id}`,
       })),
     listRunArtifacts: async (id) => runs.find((r) => r.id === id)?.artifacts ?? [],
-    listIssues: async () => [
-      ...issues,
-      ...created.map((c, i) => ({ number: 100 + i, title: c.title, state: "open" })),
-    ],
-    createIssue: async (issue) => {
-      created.push(issue);
-      return { number: 100 + created.length - 1 };
-    },
-    commentIssue: async (number, body) => void comments.push({ number, body }),
   };
-  return { api, created, comments };
+  return { api };
 }
 
 const artifact = (runId: string, expired = false): RunArtifact => ({
@@ -158,61 +147,111 @@ describe("vf handoff", () => {
 
 describe("通知", () => {
   const input = {
-    kind: "no-generation" as const,
+    kind: "publish-failed" as const,
+    workflow: "publish",
     date: "2026-12-01",
+    runId: "20261201-abc",
+    stage: "publish",
+    errorKind: "invalid_grant",
     runUrl: "https://example.test/runs/9",
   };
+  const config = { url: "https://hooks.example.test/exec", token: "tok-secret" };
 
-  it("題名は日付、本文は種類・実行の URL・手動の手順への案内を含む", () => {
-    const { title, body } = buildNotification(input);
-    expect(title).toBe("パイプラインの失敗 (2026-12-01)");
-    expect(body).toContain("今日の成功した生成がない");
-    expect(body).toContain("https://example.test/runs/9");
-    expect(body).toContain("手動で投稿する");
+  function fakeFetch(status = 200) {
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return new Response('{"ok":true}', { status });
+    }) as typeof fetch;
+    return { calls, fetchFn };
+  }
+
+  it("本文に workflow・日付・runId・段階・失敗の種類・実行の URL が入る", () => {
+    const payload = buildNotification(input);
+    expect(payload.subject).toBe("publish の失敗 (2026-12-01)");
+    for (const text of [
+      "publish",
+      "2026-12-01",
+      "20261201-abc",
+      "失敗した段階: publish",
+      "失敗の種類: invalid_grant",
+      "https://example.test/runs/9",
+      "取り直し",
+      "手動で投稿する",
+    ]) {
+      expect(payload.message).toContain(text);
+    }
+    expect(payload.runId).toBe("20261201-abc");
   });
 
-  it("invalid_grant なら取り直しを書き、長い補足は切り、認証情報の入った URL は伏せる", () => {
-    const { body } = buildNotification({
-      kind: "publish-failed",
-      date: "2026-12-01",
-      detail: `invalid_grant https://user:secret-token@example.test/x ${"a".repeat(2000)}`,
+  it("秘密は入らない: 認証情報の入った URL は伏せ、自由な文の失敗の種類は捨てる", () => {
+    const payload = buildNotification({
+      ...input,
+      errorKind: "invalid_grant: token=abc123 secret",
+      runUrl: "https://user:secret-token@example.test/x",
     });
-    expect(body).toContain("取り直し");
-    expect(body).not.toContain("secret-token");
-    expect(body.length).toBeLessThan(1200);
+    const text = JSON.stringify(payload);
+    expect(text).not.toContain("secret-token");
+    expect(text).not.toContain("abc123");
+    expect(payload.errorKind).toBeUndefined();
   });
 
-  it("同じ日には Issue を重ねて作らず、コメントを足す", async () => {
-    const { api, created, comments } = fakeApi([]);
-    const first = await notifyIssue(api, input);
-    const second = await notifyIssue(api, { ...input, kind: "publish-failed" });
-    expect(first.action).toBe("created");
-    expect(second).toEqual({ action: "commented", number: first.number });
-    expect(created).toHaveLength(1);
-    expect(created[0]?.labels).toEqual(["pipeline-failure"]);
-    expect(comments).toHaveLength(1);
-    expect(comments[0]?.body).toContain("投稿が失敗");
+  it("Webhook に JSON を POST し、合言葉は token として送るが本文には出さない", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    const result = await notifyWebhook(config, input, fetchFn);
+    expect(result).toEqual({ action: "sent" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(config.url);
+    expect(calls[0]?.body.token).toBe("tok-secret");
+    expect(String(calls[0]?.body.message)).not.toContain("tok-secret");
   });
 
-  it("別の日、または PR は、同じ日の Issue とは数えない", async () => {
-    const { api, created } = fakeApi(
-      [],
-      [
-        { number: 5, title: notificationTitle("2026-11-30"), state: "closed" },
-        { number: 6, title: notificationTitle("2026-12-01"), state: "open", pull_request: {} },
-      ],
-    );
-    expect((await notifyIssue(api, input)).action).toBe("created");
-    expect(created).toHaveLength(1);
+  it("Webhook がエラーを返したら、本文を出さずに例外にする", async () => {
+    const { fetchFn } = fakeFetch(500);
+    const error = await notifyWebhook(config, input, fetchFn).catch((e: Error) => e);
+    expect((error as Error).message).toContain("500");
+    expect((error as Error).message).not.toContain("tok-secret");
   });
 
-  it("vf notify は不正な種類をエラーにし、正しければ Issue を作る", async () => {
-    const { api, created } = fakeApi([]);
+  it("URL か合言葉がなければ、送らずに警告だけ出す", async () => {
+    const { calls, fetchFn } = fakeFetch();
+    for (const partial of [
+      { url: undefined, token: "t" },
+      { url: "https://hooks.example.test/exec", token: undefined },
+      { url: "", token: "" },
+    ]) {
+      expect((await notifyWebhook(partial, input, fetchFn)).action).toBe("skipped");
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("vf notify は不正な種類と workflow なしをエラーにし、Secrets がなければ警告で 0 を返す", async () => {
+    const { calls, fetchFn } = fakeFetch();
     const lines: string[] = [];
-    const cli = { now: () => NOW, log: (m: string) => lines.push(m), env: {}, github: api };
-    expect(await main(["notify", "--kind", "nope"], cli)).toBe(1);
-    expect(await main(["notify", "--kind", "no-generation"], cli)).toBe(0);
-    expect(created[0]?.title).toBe("パイプラインの失敗 (2026-12-01)");
+    const base = { now: () => NOW, log: (m: string) => lines.push(m), fetch: fetchFn };
+    expect(
+      await main(["notify", "--kind", "nope", "--workflow", "publish"], { ...base, env: {} }),
+    ).toBe(1);
+    expect(await main(["notify", "--kind", "no-generation"], { ...base, env: {} })).toBe(1);
+    expect(
+      await main(["notify", "--kind", "no-generation", "--workflow", "publish"], {
+        ...base,
+        env: {},
+      }),
+    ).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(lines.join("\n")).toContain("警告");
+
+    const env = { NOTIFY_WEBHOOK_URL: config.url, NOTIFY_TOKEN: config.token };
+    expect(
+      await main(
+        ["notify", "--kind", "generate-failed", "--workflow", "generate", "--run-id", "r1"],
+        { ...base, env },
+      ),
+    ).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body.date).toBe("2026-12-01");
+    expect(calls[0]?.body.runId).toBe("r1");
   });
 });
 
