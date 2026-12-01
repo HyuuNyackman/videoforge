@@ -14,6 +14,9 @@ dependencies:
     - HyuuNyackman/agent-dev-kit/skills/commit-rules#v1.5.0
     - HyuuNyackman/agent-dev-kit/skills/pr-rules#v1.5.0
     - HyuuNyackman/agent-dev-kit/skills/branch-protection#v1.5.0
+    - remotion-dev/skills/skills/remotion-captions#10b5cd071dbddba63e0cf14f651a0dea529eae53
+    - remotion-dev/skills/skills/remotion-markup#10b5cd071dbddba63e0cf14f651a0dea529eae53
+    - remotion-dev/skills/skills/remotion-render#10b5cd071dbddba63e0cf14f651a0dea529eae53
   mcp: []
 includes: auto
 scripts: {}

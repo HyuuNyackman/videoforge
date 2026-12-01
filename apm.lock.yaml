@@ -83,6 +83,185 @@ dependencies:
   deployed_file_hashes:
     .claude/skills/pr-rules/SKILL.md: sha256:7b907e548710d463003ed35a5b8bcb4014206bf2967ffda22fcc8a8d7096e34f
   content_hash: sha256:4dd0ed156a7fd56102f4edc937f134fa95805fde2b342f1d0246088855f8e6a8
+- repo_url: remotion-dev/skills
+  name: remotion-captions
+  host: github.com
+  resolved_commit: 10b5cd071dbddba63e0cf14f651a0dea529eae53
+  resolved_ref: 10b5cd071dbddba63e0cf14f651a0dea529eae53
+  version: unknown
+  virtual_path: skills/remotion-captions
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/remotion-captions
+  - .claude/skills/remotion-captions/SKILL.md
+  - .claude/skills/remotion-captions/agents/openai.yaml
+  - .claude/skills/remotion-captions/assets/remotion-icon.svg
+  - .claude/skills/remotion-captions/display-captions.md
+  - .claude/skills/remotion-captions/import-srt-captions.md
+  - .claude/skills/remotion-captions/transcribe-captions.md
+  deployed_file_hashes:
+    .claude/skills/remotion-captions/SKILL.md: sha256:9cc63130fb715f172ce0f0e9f73908daefcc0adf3a86043ecec3df02dda82372
+    .claude/skills/remotion-captions/agents/openai.yaml: sha256:3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045
+    .claude/skills/remotion-captions/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+    .claude/skills/remotion-captions/display-captions.md: sha256:721c459a75f0a06f5e5361d4afb47a49a23e60b33a0add11d227a80c78264615
+    .claude/skills/remotion-captions/import-srt-captions.md: sha256:e328b6845babd08ed2a747f82c59796fd1d7b85140c8eb4d36e41639779473ad
+    .claude/skills/remotion-captions/transcribe-captions.md: sha256:1556f582a9447e8d80eeadea1f42d44159e70cd5a73486f1b2c3e280de0490d3
+  content_hash: sha256:e7a7be7d5da71ca51f36cf6bfd357049ffd1b7467f06723d84f11c02191fa1ce
+- repo_url: remotion-dev/skills
+  name: remotion-markup
+  host: github.com
+  resolved_commit: 10b5cd071dbddba63e0cf14f651a0dea529eae53
+  resolved_ref: 10b5cd071dbddba63e0cf14f651a0dea529eae53
+  version: unknown
+  virtual_path: skills/remotion-markup
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/remotion-markup
+  - .claude/skills/remotion-markup/3d.md
+  - .claude/skills/remotion-markup/SKILL.md
+  - .claude/skills/remotion-markup/agents/openai.yaml
+  - .claude/skills/remotion-markup/arabic-text.md
+  - .claude/skills/remotion-markup/assets/remotion-icon.svg
+  - .claude/skills/remotion-markup/audio-visualization.md
+  - .claude/skills/remotion-markup/audio.md
+  - .claude/skills/remotion-markup/calculate-metadata.md
+  - .claude/skills/remotion-markup/color-correction.md
+  - .claude/skills/remotion-markup/compositions.md
+  - .claude/skills/remotion-markup/connected-compositions.md
+  - .claude/skills/remotion-markup/cropping.md
+  - .claude/skills/remotion-markup/effects.md
+  - .claude/skills/remotion-markup/embedding-videos.md
+  - .claude/skills/remotion-markup/ffmpeg.md
+  - .claude/skills/remotion-markup/gifs.md
+  - .claude/skills/remotion-markup/google-fonts.md
+  - .claude/skills/remotion-markup/html-in-canvas.md
+  - .claude/skills/remotion-markup/images.md
+  - .claude/skills/remotion-markup/light-leaks.md
+  - .claude/skills/remotion-markup/local-fonts.md
+  - .claude/skills/remotion-markup/lottie.md
+  - .claude/skills/remotion-markup/measuring-dom-nodes.md
+  - .claude/skills/remotion-markup/measuring-text.md
+  - .claude/skills/remotion-markup/motion-blur.md
+  - .claude/skills/remotion-markup/multi-scene-video.md
+  - .claude/skills/remotion-markup/parameters.md
+  - .claude/skills/remotion-markup/remotion-maps/REFERENCE.md
+  - .claude/skills/remotion-markup/remotion-maps/agents/openai.yaml
+  - .claude/skills/remotion-markup/remotion-maps/assets/remotion-icon.svg
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/sample-river.geojson
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs
+  - .claude/skills/remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/mapbox/references/render-stability.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/maplibre/references/render-stability.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts
+  - .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md
+  - .claude/skills/remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md
+  - .claude/skills/remotion-markup/sequencing.md
+  - .claude/skills/remotion-markup/sfx.md
+  - .claude/skills/remotion-markup/silence-detection.md
+  - .claude/skills/remotion-markup/text-highlights.md
+  - .claude/skills/remotion-markup/timing-props.md
+  - .claude/skills/remotion-markup/timing.md
+  - .claude/skills/remotion-markup/transitions.md
+  - .claude/skills/remotion-markup/video-editing.md
+  - .claude/skills/remotion-markup/video-matting.md
+  deployed_file_hashes:
+    .claude/skills/remotion-markup/3d.md: sha256:42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d
+    .claude/skills/remotion-markup/SKILL.md: sha256:4655159f71b71e910b21b155763fa3084921a32229efa12efffacae15471e1f4
+    .claude/skills/remotion-markup/agents/openai.yaml: sha256:79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6
+    .claude/skills/remotion-markup/arabic-text.md: sha256:e062dc1e589275d98dd21d32ab08211cd85c2111b36a6fb522203a2ad1347922
+    .claude/skills/remotion-markup/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+    .claude/skills/remotion-markup/audio-visualization.md: sha256:0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9
+    .claude/skills/remotion-markup/audio.md: sha256:e4cab9365c92c54dcd281977b9fe7c73dd4c73e96cc08507f07db0312bba6283
+    .claude/skills/remotion-markup/calculate-metadata.md: sha256:17bae84913ade56d44feb0f591676818df97c9e2c6fddd506640cf8b2a23699c
+    .claude/skills/remotion-markup/color-correction.md: sha256:387bcf3bfd109d4e836fb13070d4732b2e516314746abd1991e2293e84a3d779
+    .claude/skills/remotion-markup/compositions.md: sha256:e6d310773b12ea424ba79bfc35fa0db8a26d981aae9fa3a227a18e9d111620f7
+    .claude/skills/remotion-markup/connected-compositions.md: sha256:437404e8081255252712a613020238c3159f3534b85232784159bae85e45fe34
+    .claude/skills/remotion-markup/cropping.md: sha256:6be2030e3c441876a80f6ea7b5d0c4623accc7a587f04ae43d39834909e87bf7
+    .claude/skills/remotion-markup/effects.md: sha256:b209d5c5403f920b766e2f22d2292a87e4a34d309b58678cfa2479dcc2db5322
+    .claude/skills/remotion-markup/embedding-videos.md: sha256:3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551
+    .claude/skills/remotion-markup/ffmpeg.md: sha256:1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770
+    .claude/skills/remotion-markup/gifs.md: sha256:91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22
+    .claude/skills/remotion-markup/google-fonts.md: sha256:fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd
+    .claude/skills/remotion-markup/html-in-canvas.md: sha256:28a0a7a794d67b105f7c2311eb02eca99d8c607f2e74b954319adc770a35ea1e
+    .claude/skills/remotion-markup/images.md: sha256:0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284
+    .claude/skills/remotion-markup/light-leaks.md: sha256:531514d4740c5a1a3798782300db69ebfe8f61191fc7852960bc5bdf5b82200b
+    .claude/skills/remotion-markup/local-fonts.md: sha256:d6725b548cc81c2d977a9ef27defa0992670ae533fe45baa6cbea7ef64efb7f9
+    .claude/skills/remotion-markup/lottie.md: sha256:666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826
+    .claude/skills/remotion-markup/measuring-dom-nodes.md: sha256:a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733
+    .claude/skills/remotion-markup/measuring-text.md: sha256:4bed81d1ea818db3975f878152dc24ecbc17e163117dcab10761dc8690c33f0c
+    .claude/skills/remotion-markup/motion-blur.md: sha256:40791d4e59e6bb2f4f46da1e8fd7b29def211333688f852351f9a881ac7d20c9
+    .claude/skills/remotion-markup/multi-scene-video.md: sha256:d541157e26dc0a1a7b81a4f3b3a90d15aa82a6eb6b9f30d515e8d7c2fa72566e
+    .claude/skills/remotion-markup/parameters.md: sha256:efe6f4565519d2d33112d500c69a1794794c3eba981d8b559a700a4fe3f9f7ec
+    .claude/skills/remotion-markup/remotion-maps/REFERENCE.md: sha256:158b9b7f7857fb1f7b76cb0d9a9c9d8afc827237800a25c6c8da5098ddce0f16
+    .claude/skills/remotion-markup/remotion-maps/agents/openai.yaml: sha256:9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee
+    .claude/skills/remotion-markup/remotion-maps/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx: sha256:b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json: sha256:329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json: sha256:3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx: sha256:51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts: sha256:140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/sample-river.geojson: sha256:2c9f6dd35ac4aed56580078046941235ed7e1a5d432a6549dbf7fea4e8d1e9be
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md: sha256:ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md: sha256:c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2
+    .claude/skills/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs: sha256:6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463
+    .claude/skills/remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md: sha256:d16c8e0445e4da4511d728d764c25f2818fb16f8952c138f01490206be278268
+    .claude/skills/remotion-markup/remotion-maps/techniques/mapbox/references/render-stability.md: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
+    .claude/skills/remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md: sha256:8a13debcd2abfce415b5c8b7f323420ec77092d81ceb935853171ca9697b902c
+    .claude/skills/remotion-markup/remotion-maps/techniques/maplibre/references/render-stability.md: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
+    .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md: sha256:adb461c94c0102c9490316f144559071c43bcbad3fcf427aba3015c76d252634
+    .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts: sha256:25bb02194ef5f9e565f086814fe5c5f9123f5751b18e5171c7acd7f8e818c8d9
+    .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md: sha256:6e7c7e7666087287ce40398fb4d319816bf928a05fea6a4ed939347be04e32ca
+    .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
+    .claude/skills/remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md: sha256:b6b289bd0ffad643a048f618efd43695f696f14a1e9a392b815a9cd42ea53947
+    .claude/skills/remotion-markup/sequencing.md: sha256:c788808b48a8cd753f2e8f5d3d7bb9539f259a923d3d0e7bbc4426d119532204
+    .claude/skills/remotion-markup/sfx.md: sha256:1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a
+    .claude/skills/remotion-markup/silence-detection.md: sha256:7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14
+    .claude/skills/remotion-markup/text-highlights.md: sha256:01a4e2b82be0ae2fc584d7c38504124cee666abc20fdb27d32bf67a67ab6517f
+    .claude/skills/remotion-markup/timing-props.md: sha256:8b0cbb2fcc1a83bef9eba89f225038628dd00dd77e4ed748591c24e3e7191ced
+    .claude/skills/remotion-markup/timing.md: sha256:48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac
+    .claude/skills/remotion-markup/transitions.md: sha256:06f8dbc2d5d0d040ee44c1a789d8722be0f66589789bf8fbb996806eee351181
+    .claude/skills/remotion-markup/video-editing.md: sha256:40f760a251b771be3096ce6d19bcde00c1459d96199bc97dac9cb17cf1f51171
+    .claude/skills/remotion-markup/video-matting.md: sha256:b90d95debe27ab99b1d678d0236c2cabf5a4e19865cdab2dd0b6f27349e00415
+  content_hash: sha256:52bc4ae254eacb038aade9bcb785aa196255a785bba10087770afd86a3b620b4
+- repo_url: remotion-dev/skills
+  name: remotion-render
+  host: github.com
+  resolved_commit: 10b5cd071dbddba63e0cf14f651a0dea529eae53
+  resolved_ref: 10b5cd071dbddba63e0cf14f651a0dea529eae53
+  version: unknown
+  virtual_path: skills/remotion-render
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/remotion-render
+  - .claude/skills/remotion-render/SKILL.md
+  - .claude/skills/remotion-render/agents/openai.yaml
+  - .claude/skills/remotion-render/assets/remotion-icon.svg
+  - .claude/skills/remotion-render/opentimeline.md
+  - .claude/skills/remotion-render/transparent-videos.md
+  deployed_file_hashes:
+    .claude/skills/remotion-render/SKILL.md: sha256:9ffcdc99fda26a60815cf85fa1d97ebabeb3a735a4d90e32cfe61cda0f237e21
+    .claude/skills/remotion-render/agents/openai.yaml: sha256:386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290
+    .claude/skills/remotion-render/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+    .claude/skills/remotion-render/opentimeline.md: sha256:7789018b51381f0f0ad188937b681fa8b414d71ae9ae6f2fd4f6a4ab51e0f9a6
+    .claude/skills/remotion-render/transparent-videos.md: sha256:394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4
+  content_hash: sha256:35f4cea64fa7fa27c070fc61e9b22df88a90fe42e30cce0c95c2d258b53647a4
 deployments:
 - kind: project-relative
   target: claude
@@ -228,3 +407,660 @@ deployments:
   - hyuunyackman/agent-dev-kit/skills/pr-rules
   active_owner: hyuunyackman/agent-dev-kit/skills/pr-rules
   content_hash: sha256:7b907e548710d463003ed35a5b8bcb4014206bf2967ffda22fcc8a8d7096e34f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-captions
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-captions
+  active_owner: remotion-dev/skills/skills/remotion-captions
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-captions/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-captions
+  active_owner: remotion-dev/skills/skills/remotion-captions
+  content_hash: sha256:9cc63130fb715f172ce0f0e9f73908daefcc0adf3a86043ecec3df02dda82372
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-captions/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-captions
+  active_owner: remotion-dev/skills/skills/remotion-captions
+  content_hash: sha256:3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-captions/assets/remotion-icon.svg
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-captions
+  active_owner: remotion-dev/skills/skills/remotion-captions
+  content_hash: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-captions/display-captions.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-captions
+  active_owner: remotion-dev/skills/skills/remotion-captions
+  content_hash: sha256:721c459a75f0a06f5e5361d4afb47a49a23e60b33a0add11d227a80c78264615
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-captions/import-srt-captions.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-captions
+  active_owner: remotion-dev/skills/skills/remotion-captions
+  content_hash: sha256:e328b6845babd08ed2a747f82c59796fd1d7b85140c8eb4d36e41639779473ad
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-captions/transcribe-captions.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-captions
+  active_owner: remotion-dev/skills/skills/remotion-captions
+  content_hash: sha256:1556f582a9447e8d80eeadea1f42d44159e70cd5a73486f1b2c3e280de0490d3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/3d.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:4655159f71b71e910b21b155763fa3084921a32229efa12efffacae15471e1f4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/arabic-text.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:e062dc1e589275d98dd21d32ab08211cd85c2111b36a6fb522203a2ad1347922
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/assets/remotion-icon.svg
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/audio-visualization.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/audio.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:e4cab9365c92c54dcd281977b9fe7c73dd4c73e96cc08507f07db0312bba6283
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/calculate-metadata.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:17bae84913ade56d44feb0f591676818df97c9e2c6fddd506640cf8b2a23699c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/color-correction.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:387bcf3bfd109d4e836fb13070d4732b2e516314746abd1991e2293e84a3d779
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/compositions.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:e6d310773b12ea424ba79bfc35fa0db8a26d981aae9fa3a227a18e9d111620f7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/connected-compositions.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:437404e8081255252712a613020238c3159f3534b85232784159bae85e45fe34
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/cropping.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:6be2030e3c441876a80f6ea7b5d0c4623accc7a587f04ae43d39834909e87bf7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/effects.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:b209d5c5403f920b766e2f22d2292a87e4a34d309b58678cfa2479dcc2db5322
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/embedding-videos.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/ffmpeg.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/gifs.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/google-fonts.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/html-in-canvas.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:28a0a7a794d67b105f7c2311eb02eca99d8c607f2e74b954319adc770a35ea1e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/images.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/light-leaks.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:531514d4740c5a1a3798782300db69ebfe8f61191fc7852960bc5bdf5b82200b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/local-fonts.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:d6725b548cc81c2d977a9ef27defa0992670ae533fe45baa6cbea7ef64efb7f9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/lottie.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/measuring-dom-nodes.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/measuring-text.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:4bed81d1ea818db3975f878152dc24ecbc17e163117dcab10761dc8690c33f0c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/motion-blur.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:40791d4e59e6bb2f4f46da1e8fd7b29def211333688f852351f9a881ac7d20c9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/multi-scene-video.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:d541157e26dc0a1a7b81a4f3b3a90d15aa82a6eb6b9f30d515e8d7c2fa72566e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/parameters.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:efe6f4565519d2d33112d500c69a1794794c3eba981d8b559a700a4fe3f9f7ec
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/REFERENCE.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:158b9b7f7857fb1f7b76cb0d9a9c9d8afc827237800a25c6c8da5098ddce0f16
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/assets/remotion-icon.svg
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/assets/sample-river.geojson
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:2c9f6dd35ac4aed56580078046941235ed7e1a5d432a6549dbf7fea4e8d1e9be
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:d16c8e0445e4da4511d728d764c25f2818fb16f8952c138f01490206be278268
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/mapbox/references/render-stability.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:8a13debcd2abfce415b5c8b7f323420ec77092d81ceb935853171ca9697b902c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/maplibre/references/render-stability.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:adb461c94c0102c9490316f144559071c43bcbad3fcf427aba3015c76d252634
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:25bb02194ef5f9e565f086814fe5c5f9123f5751b18e5171c7acd7f8e818c8d9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:6e7c7e7666087287ce40398fb4d319816bf928a05fea6a4ed939347be04e32ca
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:b6b289bd0ffad643a048f618efd43695f696f14a1e9a392b815a9cd42ea53947
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/sequencing.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:c788808b48a8cd753f2e8f5d3d7bb9539f259a923d3d0e7bbc4426d119532204
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/sfx.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/silence-detection.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/text-highlights.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:01a4e2b82be0ae2fc584d7c38504124cee666abc20fdb27d32bf67a67ab6517f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/timing-props.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:8b0cbb2fcc1a83bef9eba89f225038628dd00dd77e4ed748591c24e3e7191ced
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/timing.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/transitions.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:06f8dbc2d5d0d040ee44c1a789d8722be0f66589789bf8fbb996806eee351181
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/video-editing.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:40f760a251b771be3096ce6d19bcde00c1459d96199bc97dac9cb17cf1f51171
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-markup/video-matting.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-markup
+  active_owner: remotion-dev/skills/skills/remotion-markup
+  content_hash: sha256:b90d95debe27ab99b1d678d0236c2cabf5a4e19865cdab2dd0b6f27349e00415
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-render
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-render
+  active_owner: remotion-dev/skills/skills/remotion-render
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-render/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-render
+  active_owner: remotion-dev/skills/skills/remotion-render
+  content_hash: sha256:9ffcdc99fda26a60815cf85fa1d97ebabeb3a735a4d90e32cfe61cda0f237e21
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-render/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-render
+  active_owner: remotion-dev/skills/skills/remotion-render
+  content_hash: sha256:386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-render/assets/remotion-icon.svg
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-render
+  active_owner: remotion-dev/skills/skills/remotion-render
+  content_hash: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-render/opentimeline.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-render
+  active_owner: remotion-dev/skills/skills/remotion-render
+  content_hash: sha256:7789018b51381f0f0ad188937b681fa8b414d71ae9ae6f2fd4f6a4ab51e0f9a6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/remotion-render/transparent-videos.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-render
+  active_owner: remotion-dev/skills/skills/remotion-render
+  content_hash: sha256:394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4
