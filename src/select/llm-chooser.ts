@@ -48,12 +48,12 @@ function choiceSchema(candidates: readonly Candidate[]): Record<string, unknown>
 }
 
 /**
- * LLM で候補から 1 つ選ぶ。クライアントを順に試し (Gemini → Groq)、答えが不正なものは次へ回す。
+ * LLM で候補から 1 つ選ぶ。クライアントを順に試し (設定のモデルの順に Gemini、最後に Groq)、答えが不正なものは次へ回す。
  * 全部だめなときは投げる。選定の側が点数の 1 位に戻る。
  */
 export function createLlmTopicChooser(clients: readonly LlmClient[]): TopicChooser {
   return {
-    id: clients.map((client) => client.id).join("+") || "none",
+    id: clients.map((client) => `${client.id}:${client.model}`).join("+") || "none",
     async choose({ candidates }) {
       const failures: string[] = [];
       for (const client of clients) {
@@ -71,7 +71,7 @@ export function createLlmTopicChooser(clients: readonly LlmClient[]): TopicChoos
           return choice;
         } catch (error) {
           if (!(error instanceof LlmError) && !(error instanceof Error)) throw error;
-          failures.push(`${client.id}: ${error.message}`);
+          failures.push(`${client.id}:${client.model}: ${error.message}`);
         }
       }
       throw new Error(`LLM で選べませんでした (${failures.join(" / ") || "クライアントなし"})`);

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { DEFAULT_GEMINI_MODELS } from "../llm/models.js";
 
 /** 設定の値が足りない、または型が違うときのエラー。 */
 export class ConfigError extends Error {
@@ -31,6 +32,20 @@ export const Config = z.strictObject({
     .strictObject({
       /** YouTube の「合成メディア」の開示の値。既定は false */
       containsSyntheticMedia: z.boolean().default(false),
+    })
+    .prefault({}),
+  /** 題材の選定と台本に使う LLM */
+  llm: z
+    .strictObject({
+      /**
+       * 使う Gemini のモデルの API 名を、使う順に並べる。上限 (429)・5xx・タイムアウトのときは
+       * 次のモデルへ回る。無料枠の回数はモデルごとに別。
+       */
+      geminiModels: z
+        .array(z.string().min(1))
+        .min(1)
+        .refine((models) => new Set(models).size === models.length, "同じモデルを 2 回書けません")
+        .default([...DEFAULT_GEMINI_MODELS]),
     })
     .prefault({}),
   /** 音声の合成と、タイムラインの間 (ま) */

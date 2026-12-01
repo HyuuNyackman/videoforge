@@ -75,4 +75,22 @@ describe("createLlmTopicChooser", () => {
     });
     expect(result.method).toBe("score");
   });
+
+  it("同じ Gemini の 1 つ目のモデルが上限 (429) で落ちたら、2 つ目のモデルで選ぶ", async () => {
+    const first = {
+      ...client("gemini", new LlmError("Gemini: HTTP 429")),
+      model: "gemini-3.8-flash",
+    };
+    const second = { ...client("gemini", answer("github:b/two")), model: "gemini-3.6-flash" };
+    const choice = await createLlmTopicChooser([first, second]).choose({ candidates });
+    expect(choice).toMatchObject({ key: "github:b/two" });
+  });
+
+  it("全部落ちたときのエラーに、モデル名が入る", async () => {
+    const a = { ...client("gemini", new LlmError("HTTP 429")), model: "gemini-3.8-flash" };
+    const b = { ...client("gemini", new LlmError("HTTP 503")), model: "gemini-3.6-flash" };
+    await expect(createLlmTopicChooser([a, b]).choose({ candidates })).rejects.toThrow(
+      /gemini-3\.8-flash.*gemini-3\.6-flash/s,
+    );
+  });
 });

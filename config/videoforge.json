@@ -3,6 +3,14 @@
   "formats": ["landscape", "shorts"],
   "runsDir": "runs",
   "dedupe": { "publishedDays": 90, "selectedDays": 3 },
+  "llm": {
+    "geminiModels": [
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite"
+    ]
+  },
   "youtube": { "containsSyntheticMedia": false },
   "speech": {
     "engine": "voicevox",

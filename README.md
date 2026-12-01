@@ -16,6 +16,14 @@ pnpm format:check
 
 手元で動かすときは、`.env.example` を `.env` にコピーして値を入れます。`.env` はコミットしません。
 
+### LLM のキーとモデルの切り替え
+
+題材の選定と台本は Gemini を使います。必須なのは `GEMINI_API_KEY` だけで、`GROQ_API_KEY` は任意です。
+
+- Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` です。無料枠の回数はモデルごとに別なので、上限 (429)・5xx・タイムアウトのときは次のモデルへ回ります。台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
+- `GROQ_API_KEY` があるときだけ、Groq を最後の予備にします。ないときは警告を出して、Gemini だけで続けます。
+- すべてのモデルが失敗したときは、モデルごとの理由を並べて止まります。
+
 ## 毎日の生成と投稿
 
 毎日、朝に動画を作り (生成)、19:00 ごろに YouTube へ非公開で上げます (投稿)。2 つを別のコマンドに分けています。
