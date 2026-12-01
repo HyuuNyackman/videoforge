@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { Source } from "../sources/index.js";
 import {
   createGithubSource,
+  createGithubFactsLoader,
   createHnSource,
   createRssSource,
   loadFeedsConfig,
@@ -10,6 +11,7 @@ import {
 } from "../sources/index.js";
 import { StateStore, type StateData } from "../state/index.js";
 import { loadExcludeConfig } from "./exclude.js";
+import { loadVetConfig } from "./vet.js";
 import { createCollectStage, createSelectStage, type SelectDeps } from "./stages.js";
 import type { TopicChooser } from "./model.js";
 import type { StageDefinition } from "../core/index.js";
@@ -90,6 +92,8 @@ export function createSelectStages(options: SelectRuntimeOptions): {
     readHistory: async () => (await (store ?? emptyStore).read()).history,
     ...(store ? { update: (mutate: (data: StateData) => void) => store.update(mutate) } : {}),
     loadExclude: () => loadExcludeConfig(join(configDir, "exclude.json")),
+    loadVet: () => loadVetConfig(join(configDir, "vet.json")),
+    factsLoader: (ctx) => createGithubFactsLoader({ token: options.env.GITHUB_TOKEN, ctx }),
     chooser: options.chooser,
     usage: options.usage,
     ...(options.fetch ? { fetch: options.fetch } : {}),

@@ -76,6 +76,41 @@ describe("generateScript", () => {
     expect(prompts[1]).toContain("30 字以上同じ文字列");
   });
 
+  it("侮辱の語がある台本は作り直しになり、問題がプロンプトに入る", async () => {
+    const insulting = fixtureScript(topic.key);
+    insulting.sections[1]!.lines[0]!.text = "作者は無能なので、これは使うべきではありません。";
+    const prompts: string[] = [];
+    const gemini = mockClient("gemini", [JSON.stringify(insulting), good]);
+    const original = gemini.generateJson.bind(gemini);
+    gemini.generateJson = async (request) => {
+      prompts.push(request.prompt);
+      return original(request);
+    };
+    const result = await generateScript({
+      clients: [gemini],
+      topic,
+      dictionary: emptyDictionary,
+      policy: { insultTerms: ["無能"] },
+    });
+    expect(gemini.calls).toBe(2);
+    expect(result.attempts).toBe(2);
+    expect(prompts[1]).toContain("無能");
+  });
+
+  it("プロンプトに、貶めない・断定的に否定しない・噂を書かない・思想に賛否を書かない指示が入る", async () => {
+    const prompts: string[] = [];
+    const gemini = mockClient("gemini", [good]);
+    const original = gemini.generateJson.bind(gemini);
+    gemini.generateJson = async (request) => {
+      prompts.push(request.prompt);
+      return original(request);
+    };
+    await generateScript({ clients: [gemini], topic, dictionary: emptyDictionary });
+    for (const phrase of ["貶めない", "断定的に否定しない", "噂", "賛成・反対"]) {
+      expect(prompts[0]).toContain(phrase);
+    }
+  });
+
   it("全部のクライアントが落ちたら ScriptGenerationError", async () => {
     const a = mockClient("gemini", [invalid, invalid]);
     const b = mockClient("groq", [new LlmError("HTTP 500")]);

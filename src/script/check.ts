@@ -1,5 +1,8 @@
+import { readFile } from "node:fs/promises";
+import { z } from "zod";
 import type { Script } from "../core/script-schema.js";
 import type { Topic } from "../core/types.js";
+import { findTerm } from "../select/vet.js";
 
 /** 元の本文と、これ以上の長さで同じ文字列が続いたら写しとみなす (文字数)。 */
 export const COPY_RUN_LIMIT = 30;
@@ -8,7 +11,7 @@ export const COPY_NGRAM_MAX_RATIO = 0.2;
 const NGRAM = 5;
 
 export interface CheckProblem {
-  code: "copy-run" | "copy-ngram" | "missing-role";
+  code: "copy-run" | "copy-ngram" | "missing-role" | "insult";
   message: string;
   /** 問題のあるセリフの id */
   lineId?: string;
@@ -90,14 +93,53 @@ export function checkRoles(script: Script): CheckProblem[] {
   return problems;
 }
 
+/**
+ * 強い否定・侮辱の語 (`config/script-policy.json` の `insultTerms`) が、セリフにないか。
+ * 声の利用規約が、誹謗中傷や第三者に不快感を与える使い方を禁じているため。
+ */
+export function checkInsults(script: Script, terms: readonly string[]): CheckProblem[] {
+  const problems: CheckProblem[] = [];
+  for (const line of scriptLines(script)) {
+    const term = findTerm(line.text.normalize("NFKC"), terms);
+    if (term) {
+      problems.push({
+        code: "insult",
+        lineId: line.id,
+        message: `${line.id}: 強い否定や侮辱の語「${term}」があります。製品・企業・作者・利用者を貶めない、中立な言い方に直してください`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** 台本の検査の設定。 */
+export const ScriptPolicy = z.strictObject({
+  insultTerms: z.array(z.string().min(1)).default([]),
+});
+export type ScriptPolicy = z.infer<typeof ScriptPolicy>;
+
+export const DEFAULT_SCRIPT_POLICY_PATH = "config/script-policy.json";
+
+export async function loadScriptPolicy(path: string): Promise<ScriptPolicy> {
+  return ScriptPolicy.parse(JSON.parse(await readFile(path, "utf8")));
+}
+
 /** 元の本文: 選んだ題材の説明と、README・記事の抜粋。 */
 export function topicSource(topic: Topic): string {
   return [topic.description ?? "", topic.excerpt].join("\n");
 }
 
-/** 検証を通った台本の検査 (写し・必須の節)。 */
-export function checkScript(script: Script, topic: Topic): ScriptCheck {
+/** 検証を通った台本の検査 (写し・必須の節・侮辱の語)。 */
+export function checkScript(
+  script: Script,
+  topic: Topic,
+  policy: ScriptPolicy = { insultTerms: [] },
+): ScriptCheck {
   const copy = checkCopy(script, topicSource(topic));
-  const problems = [...checkRoles(script), ...copy.problems];
+  const problems = [
+    ...checkRoles(script),
+    ...checkInsults(script, policy.insultTerms),
+    ...copy.problems,
+  ];
   return { ok: problems.length === 0, problems, stats: copy.stats };
 }

@@ -124,6 +124,18 @@ jobs:
           echo "VOICEVOX が起動しませんでした" >&2
           exit 1
       - run: pnpm vf generate --run-id "$RUN_ID" --from "${FROM_STAGE:-synth}"
+      # 失敗した実行も、そこまでの軽い生成物を archive に残すため、集めるのはここ (VOICEVOX が動いている)。
+      # push は別のジョブで行う
+      - name: archive に残す軽い生成物を集める
+        if: always() && inputs.dry_run != true
+        run: pnpm vf archive collect --run-id "$RUN_ID" --out archive-out --manifest
+      - uses: actions/upload-artifact@v7
+        if: always() && inputs.dry_run != true
+        with:
+          name: archive-${{ needs.prepare.outputs.run_id }}
+          path: archive-out
+          if-no-files-found: ignore
+          retention-days: 3
       - name: ジョブのサマリー (読みの報告)
         if: always()
         run: pnpm vf summary --run-id "$RUN_ID"
@@ -139,6 +151,36 @@ jobs:
             !runs/${{ needs.prepare.outputs.run_id }}/render-input
           if-no-files-found: error
           retention-days: 3
+
+  archive:
+    # 軽い生成物を、孤立ブランチ archive に置く。書き込みの権限は、このジョブだけが持つ
+    needs: [prepare, produce]
+    if: >-
+      always() && inputs.dry_run != true && needs.prepare.outputs.run_id != '' &&
+      (github.event_name != 'schedule' || vars.VF_SCHEDULE_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # archive ブランチへの push
+    env:
+      RUN_ID: ${{ needs.prepare.outputs.run_id }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: archive-${{ needs.prepare.outputs.run_id }}
+          path: archive-out
+      - run: pnpm vf archive push --run-id "$RUN_ID" --input archive-out
 
   notify:
     needs: [prepare, produce]

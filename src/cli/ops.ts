@@ -1,7 +1,15 @@
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadConfig } from "../core/config.js";
+import { applyFormatsOverride, loadConfig } from "../core/config.js";
 import { jstDateDashed } from "../core/run-id.js";
+import { createSpeechEngineClient, ENGINES } from "../speech/index.js";
+import {
+  archiveStoreFromEnv,
+  currentSha,
+  remotionVersion,
+  stageArchive,
+  type ArchiveStore,
+} from "../ops/archive.js";
 import { githubApiFromEnv, type GitHubApi } from "../ops/github.js";
 import { findGeneration } from "../ops/handoff.js";
 import { NOTIFY_KINDS, notifyIssue, type NotifyKind } from "../ops/notify.js";
@@ -13,7 +21,11 @@ export const OPS_USAGE = `  vf handoff --workflow <ファイル名> [--run-id <i
   vf notify --kind generate-failed|no-generation|publish-failed [--run-url <URL>] [--detail <文>]
     GitHub の Issue で知らせる。同じ日の Issue があれば、コメントを足す
   vf summary --run-id <id> [--config <パス>]
-    読みの報告と投稿の結果を、ジョブのサマリー ($GITHUB_STEP_SUMMARY) に書く`;
+    読みの報告と投稿の結果を、ジョブのサマリー ($GITHUB_STEP_SUMMARY) に書く
+  vf archive collect --run-id <id> --out <ディレクトリ> [--manifest] [--config <パス>]
+    実行の軽い生成物 (許可の一覧にあるものだけ) を --out に集める。--manifest で再現のための manifest.json も作る
+  vf archive push --run-id <id> --input <ディレクトリ> [--dry-run]
+    集めたものを、孤立ブランチ archive の runs/<日付>/<実行の ID>/ に push する (dry-run では何もしない)`;
 
 export interface OpsDeps {
   env: Record<string, string | undefined>;
@@ -102,4 +114,90 @@ export async function runSummaryCommand(
   if (target) await appendFile(target, `${markdown}\n`);
   else deps.log(markdown);
   return 0;
+}
+
+export interface ArchiveCommandOptions {
+  action: string | undefined;
+  runId: string | undefined;
+  out: string | undefined;
+  input: string | undefined;
+  manifest: boolean;
+  dryRun: boolean;
+  configPath: string;
+}
+
+export interface ArchiveDeps extends OpsDeps {
+  /** テストで archive の置き場所を差し替える */
+  archive?: Pick<ArchiveStore, "push"> | undefined;
+}
+
+function formatBytes(bytes: number): string {
+  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KiB`;
+}
+
+export async function runArchiveCommand(
+  options: ArchiveCommandOptions,
+  deps: ArchiveDeps,
+): Promise<number> {
+  if (options.runId === undefined) throw new Error("archive には --run-id が要ります");
+  if (!/^[A-Za-z0-9_-]+$/.test(options.runId)) {
+    throw new Error(`--run-id は英数字・_・- だけにしてください: ${options.runId}`);
+  }
+  if (options.action === "collect") {
+    if (options.out === undefined) throw new Error("archive collect には --out が要ります");
+    const config = applyFormatsOverride(await loadConfig(options.configPath), deps.env.VF_FORMATS);
+    const runDir = join(config.runsDir, options.runId);
+    let engineVersion: string | null = null;
+    if (options.manifest && !options.dryRun) {
+      const baseUrl = config.speech.baseUrl ?? ENGINES[config.speech.engine].defaultUrl;
+      try {
+        engineVersion = await createSpeechEngineClient({
+          baseUrl,
+          ...(deps.fetch ? { fetch: deps.fetch } : {}),
+        }).health();
+      } catch {
+        deps.log("エンジンの版を取れませんでした (manifest には null で書きます)");
+      }
+    }
+    const { files, totalBytes } = await stageArchive({
+      runDir,
+      outDir: options.out,
+      manifest: options.manifest
+        ? {
+            runId: options.runId,
+            config,
+            now: deps.now(),
+            sha: await currentSha(deps.env),
+            remotionVersion: await remotionVersion(),
+            engineVersion,
+          }
+        : undefined,
+    });
+    deps.log(
+      `archive: ${files.length} ファイル、合計 ${formatBytes(totalBytes)} (${totalBytes} バイト)`,
+    );
+    for (const file of files) deps.log(`  ${file.path} ${formatBytes(file.bytes)}`);
+    return 0;
+  }
+  if (options.action === "push") {
+    if (options.input === undefined) throw new Error("archive push には --input が要ります");
+    if (options.dryRun) {
+      deps.log("dry-run なので、archive には push しません");
+      return 0;
+    }
+    const store = deps.archive ?? archiveStoreFromEnv(deps.env);
+    if (!store) {
+      throw new Error(
+        "archive の置き場所がありません (ARCHIVE_REMOTE か GITHUB_REPOSITORY と GITHUB_TOKEN)",
+      );
+    }
+    await store.push({
+      runId: options.runId,
+      dir: options.input,
+      fallbackDate: jstDateDashed(deps.now()),
+    });
+    deps.log(`archive: ${options.runId} を push しました`);
+    return 0;
+  }
+  throw new Error("archive には collect か push を指定してください");
 }

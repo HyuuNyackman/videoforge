@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCopy, checkRoles, checkScript } from "./check.js";
+import { checkCopy, checkInsults, checkRoles, checkScript } from "./check.js";
 import { fixtureScript } from "./fixture.js";
 import { topic } from "./testing.js";
 
@@ -57,5 +57,26 @@ describe("checkRoles", () => {
       expect.stringContaining("usecase"),
       expect.stringContaining("caveat"),
     ]);
+  });
+});
+
+describe("checkInsults", () => {
+  const terms = ["無能", "scam", "ダメダメ"];
+
+  it("侮辱の語があるセリフを、id つきで報告する", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[1]!.lines[0]!.text = "作者は無能なので、このライブラリはダメダメです。";
+    const problems = checkInsults(script, terms);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ code: "insult", lineId: script.sections[1]!.lines[0]!.id });
+    expect(checkScript(script, topic, { insultTerms: terms }).ok).toBe(false);
+  });
+
+  it("普通の台本と、語の設定がないときは通る。英単語は語の一部では当てない", () => {
+    const script = fixtureScript(topic.key);
+    expect(checkInsults(script, terms)).toEqual([]);
+    script.sections[1]!.lines[0]!.text = "Scammer という名前の別のライブラリとは無関係です。";
+    expect(checkInsults(script, terms)).toEqual([]);
+    expect(checkScript(script, topic).ok).toBe(true);
   });
 });

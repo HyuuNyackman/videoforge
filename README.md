@@ -28,6 +28,26 @@ pnpm format:check
 - どのモデルで成功したか、何回呼んで何回やり直したかは、ログと実行の `manifest.json` (段階ごとの `llm`) に残ります。
 - すべてのモデルが失敗したときは、モデルごとの理由を並べて止まります。
 
+### 題材の足切り
+
+星を水増しした、不正なソフトの配布とみなせるリポジトリは、題材にしません。点数の高い順に調べ、当たったものは外して、件数と理由をログに出します。LLM の選定が失敗して点数の 1 位にするときも、足切りを通った候補だけから選びます。値と語の一覧は `config/vet.json` にあります。
+
+- 作られて `youngRepoDays` 日以内で、1 日あたりの星が `maxStarsPerDay` を超える (`star-surge`)
+- 作者のアカウントが `minAuthorAgeDays` 日より新しい (`new-author`、GitHub の users API。点数の上位 `maxChecked` 件だけ)
+- README が `minReadmeChars` 字より短い、またはない (`thin-readme`)
+- README が配布物 (exe・zip・msi・apk・dmg) やダウンロードに誘導する (`download-link`、`downloadPatterns`)
+- 題・説明・README に `terms` の語がある (`term`)
+- 題・説明・README に `policyTerms` の語がある (`policy`・`policy-in-readme`)。声の利用規約が、誹謗中傷・第三者に不快感を与えるもの・特定の思想や団体に関わるものへの利用を禁じているため、政治 (選挙・政党・政策の主張)、宗教、思想や団体の主張の題材を外します。AI の法規制のような技術の規制のニュースも、政治の主張と分けにくいので、まとめて外します
+- 情報を取れなかったものは、確かめられないので外す (`unverified`)
+
+LLM の選定の指示にも、同じ題材を選ばないことを入れています。
+
+### 台本の書き方の制限
+
+台本の指示に、製品・企業・作者・利用者を貶めない、断定的に否定しない、根拠のない比較や噂を書かない、特定の思想・団体への賛否を書かない、ことを入れています。作った台本に `config/script-policy.json` の `insultTerms` (強い否定・侮辱の語) があれば、既存の作り直し (1 回) に回し、見つけた語を次の指示に載せます。
+
+リポジトリ単位で外すときは、`config/exclude.json` の `keys` に `github:<owner>/<repo>` を足します。
+
 ## 毎日の生成と投稿
 
 毎日、朝に動画を作り (生成)、19:00 ごろに YouTube へ非公開で上げます (投稿)。2 つを別のコマンドに分けています。
@@ -45,6 +65,39 @@ pnpm vf publish --run-id <id> [--dry-run]
 - **`VF_FORMATS`**: 作る・上げる形式を上書きします (例: `VF_FORMATS=landscape`)。知らない形式はエラーです。
 - **state**: 投稿の履歴と星の記録は、このリポジトリの孤立したブランチ `state` に置きます。Actions では `GITHUB_REPOSITORY` と `GITHUB_TOKEN` (`contents: write`) で読み書きします。手元では `STATE_REMOTE` を指定します。どちらもなければ、dry-run 以外の `generate`・`publish` は止まります。
 - **読みの報告** (`pronunciation-report.json`) と投稿の結果は、`pnpm vf summary --run-id <id>` でジョブのサマリー (`$GITHUB_STEP_SUMMARY`) に書きます。辞書にない語は、`pnpm vf dict suggest --run-id <id>` で下書きにできます。
+
+### 実行ごとの軽い生成物を archive に残す
+
+実行ごとに、同じ動画を後から作り直せる軽いファイルだけを、孤立したブランチ `archive` の `runs/<日付>/<runId>/` に置きます (`state` とは別のブランチです)。動画・音声・画像は置きません。置くファイルは `src/ops/archive.ts` の許可の一覧で決めます。
+
+- 置くもの: `topic.json` (題材)、`script.json` (台本)、`script.check.json`、`pronunciation-report.json` (読みの報告)、`shorts-status.json`、`credits.json`、`render-input/render-input.json` (音声を除く描画の入力)、`publish.json`、`upload.public.json` (再開用の URL を除いた投稿の結果)、`manifest.json`。
+- `manifest.json` には、コードのコミット (SHA)、設定の写し、実際に使った LLM とモデル名、音声エンジンの版と話者、Remotion の版、置いたファイルの大きさ (`files`・`totalBytes`) を書きます。1 実行あたりの大きさは `vf archive collect` のログにも出ます。
+- 生成の workflow は、最後の `archive` ジョブで push します (失敗した実行も、そこまでの生成物を残します)。投稿の workflow は、投稿のあとに結果を足します。dry-run では push しません。push が競合したら、`state` と同じく取り直して再試行します。
+- 手元では `ARCHIVE_REMOTE` (なければ `GITHUB_REPOSITORY` と `GITHUB_TOKEN`) に置き場所を指定します。
+
+```bash
+pnpm vf archive collect --run-id <id> --out <ディレクトリ> [--manifest]
+pnpm vf archive push --run-id <id> --input <ディレクトリ> [--dry-run]
+```
+
+#### 同じ台本から動画を作り直す
+
+```bash
+# 1. manifest.json の code.sha を checkout して、依存を入れる
+git fetch origin archive
+git show origin/archive:runs/<日付>/<runId>/manifest.json   # code.sha を見る
+git checkout <code.sha> && pnpm install --frozen-lockfile
+
+# 2. archive の台本などを、実行のディレクトリ (既定は runs/<runId>/) に置く
+mkdir -p runs/<runId>
+git archive origin/archive runs/<日付>/<runId> | tar -x --strip-components=3 -C runs/<runId>
+rm runs/<runId>/manifest.json   # 実行の manifest (段階の記録) と別のものなので、置かない
+
+# 3. 音声エンジン (manifest.json の speech.engineVersion の版) を起動して、合成から作り直す
+pnpm vf generate --run-id <runId> --from synth
+```
+
+`--from synth` は `topic.json` と `script.json` を読んで、音声の合成・描画・`publish.json` までを作り直します。設定は、その SHA の `config/videoforge.json` を使います (`manifest.json` の `config` と同じ内容のはずです)。
 
 ### 生成の結果を投稿に渡す
 
