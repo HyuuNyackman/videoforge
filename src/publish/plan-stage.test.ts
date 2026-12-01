@@ -33,6 +33,10 @@ describe("plan の段階", () => {
       JSON.parse(await readFile(join(runDir, "publish.json"), "utf8")),
     );
     expect(plan.topicKey).toBe(topic.key);
+    // YouTube のタイトルは、題材の元の題でなく台本の題
+    const { metadata } = fixtureScript(topic.key);
+    expect(plan.titles).toEqual({ landscape: metadata.title, shorts: metadata.shortsTitle });
+    expect(plan.titles.landscape).not.toBe(topic.title);
     expect(plan.sources).toEqual([{ title: topic.title, url: topic.url }]);
     expect(plan.credits).toEqual(["VOICEVOX:ずんだもん"]);
   });

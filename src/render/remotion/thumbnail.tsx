@@ -1,5 +1,7 @@
 import { AbsoluteFill } from "remotion";
+import { THUMBNAIL } from "../frames.js";
 import type { RenderInput } from "../schema.js";
+import { fitTitle } from "../title-fit.js";
 import { pickTheme } from "../theme.js";
 import { background } from "./style.js";
 
@@ -10,10 +12,18 @@ const KIND_LABEL = {
   news: "ニュース",
 };
 
+/** 題の字の大きさ (大きい順に試す) と、収める行数。 */
+const TITLE_FONT_SIZES = [100, 88, 76, 64] as const;
+const TITLE_MAX_LINES = 3;
+
 /** サムネイル。テーマの色と題材の文字だけで作る (スクリーンショット・ロゴ・外の画像は使わない)。 */
 export function Thumbnail({ input }: { input: RenderInput }) {
   const theme = pickTheme(input.theme, input.topic.title);
-  const fontSize = input.topic.title.length > 28 ? 76 : 100;
+  const { fontSize, lines } = fitTitle(input.topic.title, {
+    widthPx: THUMBNAIL.width - 140,
+    fontSizes: TITLE_FONT_SIZES,
+    maxLines: TITLE_MAX_LINES,
+  });
   return (
     <AbsoluteFill style={{ ...background(theme), padding: 70 }}>
       <div
@@ -37,10 +47,13 @@ export function Thumbnail({ input }: { input: RenderInput }) {
           fontSize,
           fontWeight: 900,
           lineHeight: 1.25,
-          wordBreak: "auto-phrase",
         }}
       >
-        {input.topic.title}
+        <div>
+          {lines.map((row, i) => (
+            <div key={i}>{row}</div>
+          ))}
+        </div>
       </div>
       <div style={{ display: "flex", gap: 20 }}>
         {input.topic.facts.slice(0, 3).map((fact) => (

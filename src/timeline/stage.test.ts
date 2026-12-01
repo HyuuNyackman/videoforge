@@ -51,7 +51,7 @@ describe("createSynthStage", () => {
       "s4",
       "shorts-outro",
     ]);
-    expect(input.topic.title).toBe(topic.title);
+    expect(input.topic.title).toBe(fixtureScript(topic.key).metadata.title);
     const credits = JSON.parse(await readFile(join(runDir, "credits.json"), "utf8"));
     expect(credits).toEqual(["VOICEVOX:ずんだもん"]);
   });
