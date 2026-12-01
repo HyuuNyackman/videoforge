@@ -46,6 +46,18 @@ describe("createLlmTopicChooser", () => {
     expect(properties.key.enum).toEqual(["github:a/one", "github:b/two"]);
   });
 
+  it("候補が多いときは、スキーマの enum を外す (key は受け取ったあとに検証する)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      ...candidates[0]!,
+      key: `github:a/r${i}`,
+    }));
+    const seen: LlmRequest[] = [];
+    const chooser = createLlmTopicChooser([client("gemini", answer("github:a/r3"), seen)]);
+    expect(await chooser.choose({ candidates: many })).toMatchObject({ key: "github:a/r3" });
+    const properties = seen[0]!.jsonSchema.properties as { key: Record<string, unknown> };
+    expect(properties.key).toEqual({ type: "string" });
+  });
+
   it("1 つ目が失敗しても、次のクライアントで選ぶ", async () => {
     const chooser = createLlmTopicChooser([
       client("gemini", new LlmError("HTTP 503")),

@@ -17,6 +17,10 @@ export const StageRecord = z.object({
     .object({
       /** 成功したモデル。1 回も成功しなかったときは省く */
       model: z.string().min(1).optional(),
+      /** 成功した形。`schema` は簡単にしたスキーマ、`json` は JSON モード */
+      schemaForm: z.enum(["schema", "json"]).optional(),
+      /** スキーマが API に断られて JSON モードに落とした回数。なければ省く */
+      jsonModeFallbacks: z.number().int().positive().optional(),
       calls: z.number().int().nonnegative(),
       retries: z.number().int().nonnegative(),
     })

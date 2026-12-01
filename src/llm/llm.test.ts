@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { createGeminiClient, llmClientsFromEnv, toLlmJsonSchema, LlmError } from "./index.js";
+import {
+  MAX_ENUM_VALUES,
+  createGeminiClient,
+  llmClientsFromEnv,
+  toLlmJsonSchema,
+  LlmError,
+} from "./index.js";
 import { scriptJsonSchema } from "../core/script-schema.js";
 
 const request = {
@@ -58,6 +64,116 @@ describe("toLlmJsonSchema", () => {
     expect(out).not.toContain("oneOf");
     expect(out).not.toContain("$schema");
     expect(out).toContain("anyOf");
+  });
+
+  it("台本のスキーマの木に、長さ・個数・パターン・説明・長い enum がない", () => {
+    const banned = [
+      "minLength",
+      "maxLength",
+      "pattern",
+      "minItems",
+      "maxItems",
+      "description",
+      "prefixItems",
+      "additionalProperties",
+      "format",
+    ];
+    const found: string[] = [];
+    const walk = (node: unknown, path: string): void => {
+      if (Array.isArray(node)) return node.forEach((child, i) => walk(child, `${path}[${i}]`));
+      if (node === null || typeof node !== "object") return;
+      for (const [key, child] of Object.entries(node)) {
+        if (key === "properties") {
+          for (const [name, value] of Object.entries(child as object)) {
+            walk(value, `${path}.${name}`);
+          }
+          continue;
+        }
+        if (banned.includes(key)) found.push(`${path}.${key}`);
+        if (key === "enum" && (child as unknown[]).length > MAX_ENUM_VALUES)
+          found.push(`${path}.enum`);
+        walk(child, `${path}.${key}`);
+      }
+    };
+    walk(toLlmJsonSchema(scriptJsonSchema()), "$");
+    expect(found).toEqual([]);
+  });
+
+  it("型・必須の項目・短い enum・const は残し、項目の名前は外さない", () => {
+    const out = toLlmJsonSchema({
+      type: "object",
+      properties: {
+        pattern: { type: "string", maxLength: 3, description: "長い説明" },
+        role: { type: "string", enum: ["a", "b"] },
+        key: { type: "string", enum: Array.from({ length: 20 }, (_, i) => `k${i}`) },
+        rows: {
+          type: "array",
+          minItems: 1,
+          prefixItems: [{ type: "string" }, { type: "string" }],
+        },
+      },
+      required: ["pattern"],
+      additionalProperties: false,
+    });
+    expect(out).toEqual({
+      type: "object",
+      properties: {
+        pattern: { type: "string" },
+        role: { type: "string", enum: ["a", "b"] },
+        key: { type: "string" },
+        rows: { type: "array", items: { type: "string" } },
+      },
+      required: ["pattern"],
+    });
+  });
+});
+
+describe("Gemini のスキーマの 400 と JSON モード", () => {
+  const tooManyStates = {
+    error: {
+      code: 400,
+      message:
+        "The specified schema produces a constraint that has too many states for serving. Typical causes of this error are schemas with lots of text",
+    },
+  };
+
+  it("スキーマが原因の 400 は schemaRejected になり、ほかの 400 はならない", async () => {
+    const rejected: unknown = await createGeminiClient({
+      apiKey: "k",
+      fetch: reply(tooManyStates, 400),
+    })
+      .generateJson(request)
+      .catch((e: unknown) => e);
+    expect(rejected).toBeInstanceOf(LlmError);
+    expect((rejected as LlmError).schemaRejected).toBe(true);
+    expect((rejected as LlmError).retryable).toBe(false);
+    const other: unknown = await createGeminiClient({
+      apiKey: "k",
+      fetch: reply({ error: { message: "API key not valid" } }, 400),
+    })
+      .generateJson(request)
+      .catch((e: unknown) => e);
+    expect((other as LlmError).schemaRejected).toBe(false);
+  });
+
+  it("JSON モードは、スキーマを渡さず、形の説明をプロンプトに足す", async () => {
+    const fetch = reply({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }],
+    });
+    const jsonSchema = { type: "object", properties: { a: { type: "string" } } };
+    await createGeminiClient({ apiKey: "k", fetch }).generateJson({
+      ...request,
+      jsonSchema,
+      responseMode: "json",
+    });
+    const body = JSON.parse(
+      (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(body.generationConfig.responseMimeType).toBe("application/json");
+    expect(body.generationConfig.responseFormat).toBeUndefined();
+    const prompt = body.contents[0].parts[0].text as string;
+    expect(prompt).toContain("p\n");
+    expect(prompt).toContain(JSON.stringify(jsonSchema));
   });
 });
 

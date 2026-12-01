@@ -1,11 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { fixtureScript } from "./fixture.js";
 import { generateScript, ScriptGenerationError } from "./generate.js";
-import { LlmError, llmClientsFromEnv } from "../llm/index.js";
+import { LlmError, LlmUsage, llmClientsFromEnv, withRetry, type LlmRequest } from "../llm/index.js";
 import { emptyDictionary, mockClient, topic } from "./testing.js";
 
 const good = JSON.stringify(fixtureScript(topic.key));
 const invalid = JSON.stringify({ schemaVersion: 1 });
+
+describe("generateScript: スキーマの 400 と JSON モード", () => {
+  const rejected = () =>
+    new LlmError("Gemini: HTTP 400 too many states", { status: 400, schemaRejected: true });
+
+  function wrapped(replies: (string | Error)[]) {
+    const seen: LlmRequest[] = [];
+    const inner = mockClient("gemini", replies);
+    const original = inner.generateJson.bind(inner);
+    inner.generateJson = async (request) => {
+      seen.push(request);
+      return original(request);
+    };
+    const usage = new LlmUsage(16);
+    const client = withRetry(inner, {
+      policy: { waitsMs: [], maxMsPerModel: 1000 },
+      usage,
+      sleep: async () => {},
+    });
+    return { client, seen, usage };
+  }
+
+  it("スキーマの 400 のあと、JSON モードで成功する", async () => {
+    const t = wrapped([rejected(), good]);
+    const result = await generateScript({
+      clients: [t.client],
+      topic,
+      dictionary: emptyDictionary,
+    });
+    expect(result.client).toBe("gemini");
+    expect(t.seen.map((r) => r.responseMode)).toEqual([undefined, "json"]);
+    expect(t.usage.lastForm).toBe("json");
+  });
+
+  it("JSON モードの出力が Zod に落ちたら、作り直す (最初から JSON モードで送る)", async () => {
+    const t = wrapped([rejected(), invalid, good]);
+    const result = await generateScript({
+      clients: [t.client],
+      topic,
+      dictionary: emptyDictionary,
+    });
+    expect(result.attempts).toBe(2);
+    expect(t.seen.map((r) => r.responseMode)).toEqual([undefined, "json", "json"]);
+    expect(t.seen[2]!.prompt).toContain("前回の出力の問題");
+  });
+});
 
 describe("generateScript", () => {
   it("検証に通れば 1 回で返し、読みの案も整える", async () => {

@@ -1,5 +1,5 @@
 import type { Candidate } from "../core/index.js";
-import { LlmError, type LlmClient } from "../llm/index.js";
+import { LlmError, toLlmJsonSchema, type LlmClient } from "../llm/index.js";
 import { TopicChoice, type TopicChooser } from "./model.js";
 
 const SYSTEM_PROMPT = `あなたは、日本語の開発者向けに技術ニュースを解説する動画の編集者です。
@@ -63,7 +63,7 @@ export function createLlmTopicChooser(clients: readonly LlmClient[]): TopicChoos
           const text = await client.generateJson({
             system: SYSTEM_PROMPT,
             prompt: buildPrompt(candidates),
-            jsonSchema: choiceSchema(candidates),
+            jsonSchema: toLlmJsonSchema(choiceSchema(candidates)),
             schemaName: "topic_choice",
           });
           const choice = TopicChoice.parse(JSON.parse(text));
