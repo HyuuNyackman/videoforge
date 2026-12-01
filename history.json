@@ -18,6 +18,12 @@
       "status": "selected",
       "date": "2026-12-01",
       "runId": "20261201-96bf9561"
+    },
+    {
+      "key": "https://zenn.dev/trust/articles/claude-code-harness-redesign",
+      "status": "selected",
+      "date": "2026-12-01",
+      "runId": "20261202-d151d37d"
     }
   ]
 }
