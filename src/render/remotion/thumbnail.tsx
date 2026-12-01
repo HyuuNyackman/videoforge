@@ -1,7 +1,7 @@
 import { AbsoluteFill } from "remotion";
 import type { RenderInput } from "../schema.js";
 import { pickTheme } from "../theme.js";
-import { FONT_FAMILY, background } from "./style.js";
+import { background } from "./style.js";
 
 const KIND_LABEL = {
   repo: "注目のリポジトリ",
@@ -15,7 +15,7 @@ export function Thumbnail({ input }: { input: RenderInput }) {
   const theme = pickTheme(input.theme, input.topic.title);
   const fontSize = input.topic.title.length > 28 ? 76 : 100;
   return (
-    <AbsoluteFill style={{ ...background(theme), fontFamily: FONT_FAMILY, padding: 70 }}>
+    <AbsoluteFill style={{ ...background(theme), padding: 70 }}>
       <div
         style={{
           alignSelf: "flex-start",
