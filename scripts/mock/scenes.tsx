@@ -1,14 +1,9 @@
 // モックの場面。題材は架空 (設定ファイルを検査する CLI「Kumo」)。数字もすべて架空。
 import type { CSSProperties } from "react";
-import {
-  AbsoluteFill,
-  interpolate,
-  spring,
-  staticFile,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
+import { AbsoluteFill, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { FONT_FAMILY } from "../../src/render/remotion/style.js";
+import { LANDSCAPE, useEnter } from "./common.js";
+import { HOOK, type HookContent } from "./content.js";
 import { Icon, type IconName } from "./icons.js";
 import {
   ChapterProgress,
@@ -25,21 +20,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const THEME = NEON_THEMES.cyan!;
 
 /** 横の本編の配置 (1920×1080)。字幕の帯とパネルの領域を分ける */
-export const L = {
-  side: 96,
-  headerTop: 52,
-  panelTop: 170,
-  panelBottom: 790,
-  subtitleTop: 818,
-  subtitleBottom: 1036,
-} as const;
-
-/** 入りの動き: spring で下から。`delay` はフレーム */
-function useEnter(delay: number, damping = 14) {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  return spring({ frame: frame - delay, fps, config: { damping, stiffness: 160, mass: 0.7 } });
-}
+export const L = LANDSCAPE;
 
 /** 横の本編の枠: 背景・上の帯・字幕・進み具合 */
 function LandscapeFrame({
@@ -73,10 +54,10 @@ function LandscapeFrame({
         <HudHeader
           theme={theme}
           index={index}
-          total={6}
+          total={HOOK.chapters}
           heading={heading}
-          tag="架空の CLI"
-          tagIcon="box"
+          tag={HOOK.tag}
+          tagIcon={HOOK.tagIcon}
         />
       </div>
       <div
@@ -117,7 +98,13 @@ function LandscapeFrame({
 
 // --- 場面 1: 冒頭のつかみ (キネティック タイポグラフィ) ---------------------------
 
-export function HookScene({ theme = THEME }: { theme?: NeonTheme }) {
+export function HookScene({
+  theme = THEME,
+  content = HOOK,
+}: {
+  theme?: NeonTheme;
+  content?: HookContent;
+}) {
   const frame = useCurrentFrame();
   const w1 = useEnter(0);
   const w2 = useEnter(8);
@@ -128,9 +115,9 @@ export function HookScene({ theme = THEME }: { theme?: NeonTheme }) {
   return (
     <LandscapeFrame
       theme={theme}
-      index={1}
-      heading="今日の題材"
-      subtitle={"設定ファイルの[[間違い]]を、\n実行する前に見つけてくれる道具です。"}
+      index={content.chapter}
+      heading={content.section}
+      subtitle={content.subtitle}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 80 }}>
         <div
@@ -147,11 +134,11 @@ export function HookScene({ theme = THEME }: { theme?: NeonTheme }) {
             transform: `scale(${ring}) rotate(${(1 - ring) * -40}deg)`,
           }}
         >
-          <Icon name="shieldAlert" size={220} color={theme.secondary} glow strokeWidth={1.6} />
+          <Icon name={content.icon} size={220} color={theme.secondary} glow strokeWidth={1.6} />
         </div>
         <div>
           <div style={{ ...LABEL, fontSize: 30, color: theme.muted, marginBottom: 18 }}>
-            Today&apos;s tool — Kumo
+            {content.kicker}
           </div>
           <div
             style={{
@@ -162,7 +149,7 @@ export function HookScene({ theme = THEME }: { theme?: NeonTheme }) {
               opacity: w1,
             }}
           >
-            設定ミスを
+            {content.titleLines[0]}
           </div>
           <div
             style={{
@@ -176,7 +163,7 @@ export function HookScene({ theme = THEME }: { theme?: NeonTheme }) {
               opacity: Math.min(1, w2 * 1.5),
             }}
           >
-            実行前に止める
+            {content.titleLines[1]}
           </div>
         </div>
       </div>
