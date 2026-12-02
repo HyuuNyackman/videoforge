@@ -285,6 +285,7 @@ ADR 0001 の PoC では、単色の背景と字幕だけの 4 分 24 秒 (7,935 
 
 - 作り方: `pnpm tsx scripts/mock/render.ts` で原寸の PNG を `runs/mock/stills/` に描き、容量を抑えるため 256 色に減らして (FFmpeg の `palettegen` / `paletteuse`) ここに置いた。色の帯 (グラデーションの段) が少し出るが、実際の動画では出ない。
 - 計測: `pnpm tsx scripts/mock/render.ts --bench` (§14)。
+- 冒頭の場面を別の見た目で描いて比べるしくみ (`--pattern`) と、11 種類の見た目の仕様は [style-patterns.md](style-patterns.md)。
 - `scripts/mock/` は設計のための仮のコードで、本番の描画からは使わない。実装の Issue で `src/render/` に移したら消す。
 
 ## 19. 参考にした資料
