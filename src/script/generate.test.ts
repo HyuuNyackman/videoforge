@@ -481,3 +481,38 @@ describe("generateScript: 無料枠の使い切り", () => {
     expect(usage.exhaustedModels.has("a")).toBe(true);
   });
 });
+
+describe("generateScript: Shorts の字数の目安", () => {
+  async function promptFor(shorts?: { targetMs: number; charsPerSecond: number }) {
+    const prompts: string[] = [];
+    const client = mockClient("gemini", [good]);
+    const original = client.generateJson.bind(client);
+    client.generateJson = async (request) => {
+      prompts.push(request.prompt);
+      return original(request);
+    };
+    await generateScript({
+      clients: [client],
+      topic,
+      dictionary: emptyDictionary,
+      ...(shorts ? { shorts } : {}),
+    });
+    return prompts[0]!;
+  }
+
+  it("既定では約 30 秒・約 150 字がプロンプトに入る", async () => {
+    const prompt = await promptFor();
+    expect(prompt).toContain("約 30 秒");
+    expect(prompt).toContain("約 150 字");
+  });
+
+  it("設定の目標と話す速さから字数を出す", async () => {
+    const prompt = await promptFor({ targetMs: 20_000, charsPerSecond: 6 });
+    expect(prompt).toContain("約 20 秒");
+    expect(prompt).toContain("約 120 字");
+  });
+
+  it("つかみは冒頭の 2〜3 秒で題材が分かる一言にする", async () => {
+    expect(await promptFor()).toContain("冒頭の 2〜3 秒");
+  });
+});

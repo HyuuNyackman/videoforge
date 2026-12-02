@@ -2,7 +2,7 @@ import type { Topic } from "../core/types.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-3";
+export const PROMPT_VERSION = "script-4";
 
 /** 抜粋をプロンプトに入れる長さの上限 (文字数) */
 const EXCERPT_MAX = 6000;
@@ -16,6 +16,10 @@ export interface PromptInput {
   topic: Topic;
   /** 辞書にある語の表記 (読みは渡さない。作らせない) */
   dictionarySurfaces: readonly string[];
+  /** Shorts で話す字数の目安 (つかみ・締めを含む)。設定の目標の長さと話す速さから出す */
+  shortsTargetChars: number;
+  /** Shorts の目標の長さ (秒) */
+  shortsTargetSeconds: number;
   /** 前の出力の問題 (作り直しのとき) */
   problems?: readonly string[];
 }
@@ -54,8 +58,10 @@ export function buildPrompt(input: PromptInput): string {
     "- 出典の URL は書かない (プログラムが概要欄に入れる)。",
     "",
     "## Shorts",
-    "- `shorts.sectionIds` に、本編の中で最も伝わる節を、本編で続いた 1〜2 節で選ぶ。",
-    "- `hook` は Shorts の最初の一言、`outro` は「詳しくは本編で」のような終わりの一言。本編の節には入れない。",
+    `- Shorts は約 ${input.shortsTargetSeconds} 秒で、話す字数は \`hook\`・選んだ節のセリフ・\`outro\` を合わせて約 ${input.shortsTargetChars} 字までにする。`,
+    "- `shorts.sectionIds` に、本編の中で最も伝わる節を、本編で続いた 1〜2 節で選ぶ。字数が収まるように、節の数と長さを選ぶ。",
+    "- `hook` は Shorts の最初の一言。冒頭の 2〜3 秒 (20 字前後) で、題材が何か分かる一言にする。本編の節には入れない。",
+    "- `outro` は「詳しくは本編で」のような、短い終わりの一言。本編の節には入れない。",
     "",
     "## 読み",
     "- 読み上げ用の辞書に、次の語は登録済みです。これらの読みは作らない:",

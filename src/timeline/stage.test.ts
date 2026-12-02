@@ -149,7 +149,7 @@ describe("createSynthStage", () => {
       status: "not-requested",
     });
     // 上限を極端に小さくして、Shorts が収まらない日にする
-    const tooLong = await read(await synth({ timeline: { shortsMaxMs: 1 } }));
+    const tooLong = await read(await synth({ timeline: { shortsTargetMs: 1, shortsMaxMs: 1 } }));
     expect(tooLong.status).toBe("skipped");
     expect(tooLong.reason).toContain("収まらず");
   });
