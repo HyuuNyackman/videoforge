@@ -65,7 +65,8 @@ describe("parseConfig", () => {
     const { llm } = parseConfig({ sources: ["hn"] });
     expect(llm.retry).toEqual({ retryWaitMs: 15_000, rounds: 2, roundGapMs: 60_000 });
     expect(llm.maxTotalMs).toBe(25 * 60_000);
-    expect(llm.maxCallsPerRun).toBe(16);
+    expect(llm.maxCallsPerRun).toBe(24);
+    expect(llm.maxCallsPerModel).toBe(8);
     expect(llm.models["gemini-4-hydrogen"]).toEqual({ thinkingLevel: "low", timeoutMs: 90_000 });
     const custom = parseConfig({
       sources: ["hn"],

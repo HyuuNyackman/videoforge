@@ -14,7 +14,8 @@
       "gemini-4-hydrogen": { "thinkingLevel": "low", "timeoutMs": 90000 }
     },
     "retry": { "retryWaitMs": 15000, "rounds": 2, "roundGapMs": 60000 },
-    "maxCallsPerRun": 16,
+    "maxCallsPerRun": 24,
+    "maxCallsPerModel": 8,
     "maxTotalMs": 1500000
   },
   "youtube": { "containsSyntheticMedia": false },

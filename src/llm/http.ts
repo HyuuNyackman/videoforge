@@ -1,4 +1,5 @@
 import { LLM_TIMEOUT_MS } from "./models.js";
+import { classifyQuota429 } from "./quota.js";
 import { isRetryableStatus, LlmError, type FetchFn } from "./types.js";
 
 /** JSON を POST して JSON を受け取る。失敗は `LlmError` (キーは本文にもメッセージにも含めない)。 */
@@ -23,9 +24,13 @@ export async function postJson(
   }
   const text = await response.text();
   if (!response.ok) {
+    // 429 は本文を全部読んで、1 日の使い切りか 1 分あたりの上限かを見分ける (メッセージには 200 字までしか出さない)
+    const quota = response.status === 429 ? classifyQuota429(text) : undefined;
     throw new LlmError(`${label}: HTTP ${response.status} ${text.slice(0, 200)}`, {
       status: response.status,
-      retryable: isRetryableStatus(response.status),
+      retryable: quota ? quota.kind === "rate" : isRetryableStatus(response.status),
+      ...(quota ? { quota: quota.kind } : {}),
+      ...(quota?.retryDelayMs !== undefined ? { retryDelayMs: quota.retryDelayMs } : {}),
     });
   }
   try {

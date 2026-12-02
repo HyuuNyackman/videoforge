@@ -18,7 +18,7 @@ import { buildRunSummary } from "../ops/summary.js";
 export const OPS_USAGE = `  vf handoff --workflow <ファイル名> [--run-id <id>]
     投稿の前に、今日 (日本時間) の成功した生成の artifact を探す。見つからなければ終了コード 3
     (--run-id を付けると、日付に関わらずその実行の artifact を探す)
-  vf notify --kind generate-failed|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
+  vf notify --kind generate-failed|quota-exhausted|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
     失敗を Gmail API で知らせる。NOTIFY_* の環境変数がなければ、送らずに警告だけ出す。送れなかったときは、ジョブのサマリーに警告を書く (終了コードは 0)
   vf summary --run-id <id> [--config <パス>]
     読みの報告と投稿の結果を、ジョブのサマリー ($GITHUB_STEP_SUMMARY) に書く

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { StageDefinition } from "../core/runner.js";
 import { Topic } from "../core/types.js";
 import {
+  DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MAX_TOTAL_MS,
   llmClientsFromEnv,
@@ -70,6 +71,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
     new LlmUsage(
       deps.llm?.maxCallsPerRun ?? DEFAULT_MAX_CALLS_PER_RUN,
       deps.llm?.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS,
+      deps.llm?.maxCallsPerModel ?? DEFAULT_MAX_CALLS_PER_MODEL,
     );
   return {
     name: "script",
@@ -97,6 +99,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
           model: "fixture",
           attempts: 0,
           promptVersion: PROMPT_VERSION,
+          warnings: [],
         };
       } else {
         result = await generateScript({
@@ -118,6 +121,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         model: result.model,
         attempts: result.attempts,
         promptVersion: result.promptVersion,
+        ...(result.warnings.length > 0 ? { warnings: result.warnings } : {}),
       });
       await write(PRONUNCIATION_REPORT_FILE, result.report);
       const llm = llmSince(usage, usageBefore);

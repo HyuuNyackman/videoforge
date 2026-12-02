@@ -4,6 +4,7 @@ import {
   LlmUsage,
   llmSince,
   withRetry,
+  withRoundGap,
   type LlmClient,
   type LlmRequest,
 } from "./index.js";
@@ -173,5 +174,117 @@ describe("llmSince", () => {
     expect(llmSince(t.usage, before)).toBeUndefined();
     await t.client.generateJson(request).catch(() => {});
     expect(llmSince(t.usage, before)).toEqual({ calls: 1, retries: 0 });
+  });
+});
+
+/** 429 の本文から作る、使い切りと 1 分あたりのエラー */
+const exhausted = () =>
+  new LlmError("Gemini: HTTP 429", { status: 429, quota: "exhausted", retryable: false });
+const rate = (retryDelayMs?: number) =>
+  new LlmError("Gemini: HTTP 429", {
+    status: 429,
+    quota: "rate",
+    retryable: true,
+    ...(retryDelayMs !== undefined ? { retryDelayMs } : {}),
+  });
+
+describe("withRetry: 429 の見分け", () => {
+  it("1 日の使い切りは、やり直さず投げて、同じモデルを次から呼ばない", async () => {
+    const t = setup([exhausted(), "ok"]);
+    await expect(t.client.generateJson(request)).rejects.toThrow(/HTTP 429/);
+    expect(t.sleeps).toEqual([]);
+    expect(t.calls()).toBe(1);
+    expect(t.usage.exhaustedModels.has("m1")).toBe(true);
+    // 2 周目 (同じ使用の記録を共有する別のクライアント) でも、API を呼ばず、回数にも数えない
+    const error: unknown = await t.client.generateJson(request).catch((e: unknown) => e);
+    expect((error as LlmError).quota).toBe("exhausted");
+    expect(t.calls()).toBe(1);
+    expect(t.usage.calls).toBe(1);
+  });
+
+  it("1 分あたりの上限は、retryDelay だけ待ってやり直す", async () => {
+    const t = setup([rate(28_000), "ok"]);
+    expect(await t.client.generateJson(request)).toBe("ok");
+    expect(t.sleeps).toEqual([28_000]);
+    expect(t.usage.retries).toBe(1);
+  });
+
+  it("retryDelay がなければ、今までの待ち時間でやり直す", async () => {
+    const t = setup([rate(), "ok"]);
+    expect(await t.client.generateJson(request)).toBe("ok");
+    expect(t.sleeps).toEqual([15_000]);
+  });
+
+  it("retryDelay が長すぎるときは待たずに投げる", async () => {
+    const t = setup([rate(300_000), "ok"]);
+    await expect(t.client.generateJson(request)).rejects.toThrow(/上限を超える/);
+    expect(t.sleeps).toEqual([]);
+  });
+
+  it("2 周目の最初のモデルが使い切りなら、周の間を待たない", async () => {
+    const sleeps: number[] = [];
+    const usage = new LlmUsage(16);
+    const inner: LlmClient = {
+      id: "gemini",
+      model: "m1",
+      generateJson: async () => {
+        throw exhausted();
+      },
+    };
+    const options = { policy, usage, sleep: async (ms: number) => void sleeps.push(ms) };
+    await withRetry(inner, options)
+      .generateJson(request)
+      .catch(() => {});
+    await withRoundGap(withRetry(inner, options), options)
+      .generateJson(request)
+      .catch(() => {});
+    expect(sleeps).toEqual([]);
+    expect(usage.calls).toBe(1);
+  });
+
+  it("飛ばしたモデルは llmSince の quotaExhausted に残る", async () => {
+    const t = setup([exhausted()]);
+    const before = t.usage.snapshot();
+    await t.client.generateJson(request).catch(() => {});
+    await t.client.generateJson(request).catch(() => {});
+    expect(llmSince(t.usage, before)).toEqual({ quotaExhausted: ["m1"], calls: 1, retries: 0 });
+  });
+});
+
+describe("LlmUsage: 回数の上限は、実際に API を呼んだ回数", () => {
+  it("使い切りで飛ばした呼び出しと、時間の上限で止めた呼び出しは数えない", async () => {
+    const t = setup([exhausted()]);
+    await t.client.generateJson(request).catch(() => {});
+    await t.client.generateJson(request).catch(() => {});
+    t.usage.elapsedMs = t.usage.maxTotalMs;
+    await t.client.generateJson(request).catch(() => {});
+    expect(t.usage.calls).toBe(1);
+    expect(t.calls()).toBe(1);
+  });
+
+  it("やり直しと JSON モードへの送り直しは、1 回ずつ数える", async () => {
+    const t = setup([schemaRejected(), unavailable(), "ok"]);
+    await t.client.generateJson(request);
+    expect(t.usage.calls).toBe(3);
+    expect(t.calls()).toBe(3);
+  });
+
+  it("1 つのモデルの上限に達したら、全体に余裕があっても呼ばずに投げる", async () => {
+    const usage = new LlmUsage(24, 1_500_000, 2);
+    let calls = 0;
+    const inner: LlmClient = {
+      id: "gemini",
+      model: "m1",
+      generateJson: async () => {
+        calls++;
+        return "ok";
+      },
+    };
+    const client = withRetry(inner, { policy, usage, sleep: async () => {} });
+    await client.generateJson(request);
+    await client.generateJson(request);
+    await expect(client.generateJson(request)).rejects.toThrow(/1 つのモデル.*\(2\)/);
+    expect(calls).toBe(2);
+    expect(usage.calls).toBe(2);
   });
 });

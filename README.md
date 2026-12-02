@@ -21,10 +21,15 @@ pnpm format:check
 題材の選定と台本は Gemini を使います。必要なキーは `GEMINI_API_KEY` だけです。
 
 - Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` の 4 つです。無料枠の回数はモデルごとに別です。
-- 503・429・タイムアウト・接続の失敗は、周回でやり直します。1 つのモデルでは、`llm.retry.retryWaitMs` (既定 15 秒) だけ待って同じモデルで 1 回だけやり直し、だめなら次のモデルへ回ります。4 つすべてがだめなら、`llm.retry.roundGapMs` (既定 60 秒) 待って、もう一周します。周の数は `llm.retry.rounds` (既定 2)。400 など直らないエラーは、やり直さず次のモデルへ回ります。
+- 503・1 分あたりの 429・タイムアウト・接続の失敗は、周回でやり直します。1 つのモデルでは、`llm.retry.retryWaitMs` (既定 15 秒) だけ待って同じモデルで 1 回だけやり直し、だめなら次のモデルへ回ります。4 つすべてがだめなら、`llm.retry.roundGapMs` (既定 60 秒) 待って、もう一周します。周の数は `llm.retry.rounds` (既定 2)。400 など直らないエラーは、やり直さず次のモデルへ回ります。
 - 選定と台本を合わせて LLM に使う時間 (呼び出しと待ちの合計) は、`llm.maxTotalMs` (既定 25 分) までです。超えたら、以降の呼び出しとやり直しはせず止まります (選定は点数の 1 位に戻り、台本は失敗します)。生成の `prepare` ジョブの上限 (40 分) に収まる値にしてください。
 - thinking の水準とタイムアウトは、モデルごとに `llm.models` で決めます。既定では、`gemini-4-hydrogen` を `thinkingLevel: "low"`・90 秒にしています。台本は JSON スキーマの出力で、深い推論は要らないためです。
-- 1 回の実行で LLM を呼ぶ回数 (やり直しを含む。題材の選定と台本の合計) は `llm.maxCallsPerRun` までです。既定は 16 回で、周回を入れても、無料枠の 1 日 20 回 (モデルごと) に収まります。
+- 429 は、応答の本文 (`details` の `QuotaFailure` の `quotaId`、`RetryInfo` の `retryDelay`) を見て、1 日の枠の使い切りと、1 分あたりの上限を見分けます。見分けられないときは、使い切りとして扱います。
+  - 使い切り: そのモデルは、その実行ではやり直さず、2 周目でも呼ばずに飛ばします。飛ばしたモデルは、ログと `manifest.json` の `llm.quotaExhausted` に残ります。
+  - 1 分あたりの上限: `retryDelay` があればその分だけ (90 秒まで)、なければ `llm.retry.retryWaitMs` 待って 1 回だけやり直します。
+  - すべてのモデルが使い切りのときは、「Gemini の無料枠を使い切った。太平洋時間の 0 時 (日本時間の 17 時。夏時間の間は 16 時) 以降に再実行する」で止まります。通知には `--kind quota-exhausted` か `--error-kind gemini_quota_exhausted` を渡すと、この文が本文に入ります。
+- 1 回の実行で LLM を API に実際に送る回数 (やり直しを含む。題材の選定と台本の合計。使い切りで飛ばしたモデルは数えません) は `llm.maxCallsPerRun` までです。既定は 24 回です。4 モデル × 2 周の 8 回に、台本の作り直しの 8 回と、一時的な失敗のやり直しの 8 回を足した値です。1 つのモデルを呼ぶ回数は `llm.maxCallsPerModel` (既定 8 回) までです。無料枠は 1 日にモデルごと 20 回なので、1 つのモデルに集まっても 12 回が残り、その日のうちに手で 1 回やり直せます。
+- 台本の `sections[].visual.component` は、スキーマの `enum` で縛り、JSON モードのプロンプトにも使える値の一覧を入れます。それでも知らない値が返ったら、検証には落とさず `bullets` に置き換えて (`items` が使えなければ、その節の本文から箇条書きを作る)、ログに警告を出し、`script.check.json` の `warnings` に残します。
 - 台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
 - API に渡すスキーマは簡単にします。型と必須の項目だけを残し、長さ・個数・パターン・長い `enum`・説明は外します (`src/llm/schema.ts`)。外した制約は、受け取ったあとに Zod で検証します。
 - 「スキーマが複雑すぎる」という 400 (`too many states`) が返ったときは、待たずに、同じモデルへスキーマを渡さず JSON の出力だけを指定する形 (JSON モード) で 1 回だけ送り直します。形の説明はプロンプトに入れ、出力は Zod で検証します。この送り直しは、やり直しの回数には数えません。呼ぶ回数 (`llm.maxCallsPerRun`) には数えます。
@@ -129,7 +134,7 @@ pnpm vf handoff --workflow generate.yml [--run-id <id>]
 生成が失敗したとき、投稿の時点で今日の成功した生成がないとき、投稿が失敗したときは、CI の中から Gmail API でメールを送って知らせます。GitHub の Issue は作りません。
 
 ```bash
-pnpm vf notify --kind generate-failed|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
+pnpm vf notify --kind generate-failed|quota-exhausted|no-generation|publish-failed --workflow <名前> [--run-id <id>] [--stage <段階>] [--error-kind <種類>] [--run-url <URL>]
 ```
 
 - 毎回、リフレッシュトークンからアクセストークンを取り、Gmail API の `users.messages.send` で送ります。送信元は、トークンを取った Google アカウントです。
