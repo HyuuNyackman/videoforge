@@ -10,6 +10,12 @@ export interface RepoFacts {
   readme?: string | undefined;
 }
 
+/**
+ * README の本文を、足切りの確認と本文の取得で使い回すための入れ物 (キーは `github:<owner>/<repo>`)。
+ * 足切りで取った README を、選んだあとにもう一度取らないために、同じものを両方に渡す。
+ */
+export type ReadmeCache = Map<string, string | undefined>;
+
 const User = z.object({ created_at: z.string().optional() });
 
 /**
@@ -19,6 +25,8 @@ const User = z.object({ created_at: z.string().optional() });
 export function createGithubFactsLoader(options: {
   token?: string | undefined;
   ctx: SourceContext;
+  /** 取った README を入れる。本文の取得と共有すると、README を取り直さずに済む */
+  readmeCache?: ReadmeCache;
 }): (key: string) => Promise<RepoFacts> {
   const client = createGithubClient(options);
   return async (key) => {
@@ -29,6 +37,7 @@ export function createGithubFactsLoader(options: {
       client.json(`/users/${owner}`),
       client.raw(`/repos/${slug}/readme`),
     ]);
+    options.readmeCache?.set(key, readme);
     return { authorCreatedAt: User.parse(user).created_at, readme };
   };
 }

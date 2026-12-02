@@ -14,5 +14,8 @@
     }
   ],
   "backfillLimit": 100,
-  "maxReadmeChars": 6000
+  "maxReadmeChars": 6000,
+  "maxReleaseChars": 3000,
+  "maxLanguages": 5,
+  "maxTopLevelEntries": 40
 }

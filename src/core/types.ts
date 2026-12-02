@@ -26,11 +26,36 @@ export const Candidate = z.object({
 });
 export type Candidate = z.infer<typeof Candidate>;
 
+/**
+ * 台本の材料のうち、本文 (`excerpt`) 以外のもの。ソースが取れたものだけを入れる。
+ * どれも台本の元ネタで、そのまま読み上げない。
+ */
+export const Materials = z.object({
+  /** 最新のリリースの注記 (リポジトリ) */
+  latestRelease: z
+    .object({
+      tag: z.string(),
+      name: z.string().optional(),
+      publishedAt: z.string().optional(),
+      body: z.string(),
+    })
+    .optional(),
+  /** 主な言語と、コードの量に対する割合 (%)。多い順 */
+  languages: z.array(z.object({ name: z.string(), percent: z.number() })).optional(),
+  /** リポジトリの最上位の項目の名前 (ディレクトリは末尾に `/`) */
+  topLevelEntries: z.array(z.string()).optional(),
+  /** 記事の本文。記事のソースが取れるようになったら入れる (今は使わない) */
+  articleBody: z.string().optional(),
+});
+export type Materials = z.infer<typeof Materials>;
+
 /** 題材の本文まわりの情報。`Source.fetchDetail` が返す。 */
 export const TopicDetail = z.object({
   /** README や記事の抜粋。台本の元ネタで、そのまま読み上げない */
   excerpt: z.string(),
   license: z.string().optional(),
+  /** 抜粋のほかの材料。なければ省く */
+  materials: Materials.optional(),
 });
 export type TopicDetail = z.infer<typeof TopicDetail>;
 

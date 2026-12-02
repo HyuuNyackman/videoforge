@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Candidate, type TopicDetail } from "../../core/index.js";
+import { Candidate, type Materials, type TopicDetail } from "../../core/index.js";
 import {
   setSnapshot,
   toDateString,
@@ -9,7 +9,13 @@ import {
 import { githubRepoKey } from "../keys.js";
 import { plainText } from "../text.js";
 import type { Source, SourceContext } from "../types.js";
-import { createGithubClient, GithubRateLimitError, type GithubClient } from "./client.js";
+import {
+  createGithubClient,
+  GithubHttpError,
+  GithubRateLimitError,
+  type GithubClient,
+} from "./client.js";
+import type { ReadmeCache } from "./facts.js";
 import { expandQuery, type GithubConfig } from "./config.js";
 import { starsGain } from "./gain.js";
 
@@ -29,6 +35,15 @@ const Repo = z.object({
 });
 type Repo = z.infer<typeof Repo>;
 
+const Release = z.object({
+  tag_name: z.string(),
+  name: z.string().nullish(),
+  published_at: z.string().nullish(),
+  body: z.string().nullish(),
+});
+const Languages = z.record(z.string(), z.number().nonnegative());
+const Contents = z.array(z.object({ name: z.string(), type: z.string() }));
+
 const SearchResponse = z.object({ items: z.array(z.unknown()) });
 
 export interface GithubSourceOptions {
@@ -38,6 +53,8 @@ export interface GithubSourceOptions {
   /** `GITHUB_TOKEN`。なければ未認証 */
   token?: string | undefined;
   now?: () => Date;
+  /** 足切りで取った README の入れ物。あれば、本文の取得で README を取り直さない */
+  readmeCache?: ReadmeCache;
 }
 
 /** `Repo` を `Candidate` にする。壊れた・対象外 (archived・fork) は undefined。 */
@@ -159,19 +176,59 @@ export function createGithubSource(options: GithubSourceOptions): Source {
     async fetchDetail(candidate, ctx): Promise<TopicDetail> {
       const client = clientFor(ctx);
       const slug = candidate.key.slice("github:".length);
-      const readme = await client.raw(`/repos/${slug}/readme`);
-      let license: string | undefined;
-      try {
-        const repo = Repo.safeParse(await client.json(`/repos/${slug}`));
-        const id = repo.success ? repo.data.license?.spdx_id : undefined;
-        if (id && id !== "NOASSERTION") license = id;
-      } catch (error) {
-        if (error instanceof GithubRateLimitError) throw error;
-      }
+      // 呼び出しは、リポジトリ・リリース・言語・最上位の項目の 4 回と、README (足切りで取っていれば 0 回)。
+      // 材料の取得に失敗しても (404 を含む)、あるものだけで台本を作る。上限に達したときだけ投げる。
+      const optional = async <T>(path: string, schema: z.ZodType<T>): Promise<T | undefined> => {
+        try {
+          const parsed = schema.safeParse(await client.json(path));
+          return parsed.success ? parsed.data : undefined;
+        } catch (error) {
+          if (error instanceof GithubRateLimitError) throw error;
+          if (!(error instanceof GithubHttpError && error.status === 404)) {
+            ctx.warn(`GitHub: ${path} を取れませんでした: ${(error as Error).message}`);
+          }
+          return undefined;
+        }
+      };
+      const cache = options.readmeCache;
+      const [readme, repo, release, languages, contents] = await Promise.all([
+        cache?.has(candidate.key)
+          ? Promise.resolve(cache.get(candidate.key))
+          : client.raw(`/repos/${slug}/readme`),
+        optional(`/repos/${slug}`, Repo),
+        optional(`/repos/${slug}/releases/latest`, Release),
+        optional(`/repos/${slug}/languages`, Languages),
+        optional(`/repos/${slug}/contents`, Contents),
+      ]);
+      const id = repo?.license?.spdx_id;
+      const license = id && id !== "NOASSERTION" ? id : undefined;
       const text = readme ? truncate(readme, config.maxReadmeChars) : undefined;
+
+      const materials: Materials = {};
+      if (release && release.body?.trim()) {
+        materials.latestRelease = {
+          tag: release.tag_name,
+          ...(release.name ? { name: release.name } : {}),
+          ...(release.published_at ? { publishedAt: release.published_at } : {}),
+          body: plainText(release.body, config.maxReleaseChars),
+        };
+      }
+      const total = languages ? Object.values(languages).reduce((a, b) => a + b, 0) : 0;
+      if (languages && total > 0) {
+        materials.languages = Object.entries(languages)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, config.maxLanguages)
+          .map(([name, bytes]) => ({ name, percent: Math.round((bytes / total) * 1000) / 10 }));
+      }
+      if (contents && contents.length > 0) {
+        materials.topLevelEntries = contents
+          .slice(0, config.maxTopLevelEntries)
+          .map((entry) => (entry.type === "dir" ? `${entry.name}/` : entry.name));
+      }
       return {
         excerpt: text || candidate.description || candidate.title,
         ...(license ? { license } : {}),
+        ...(Object.keys(materials).length > 0 ? { materials } : {}),
       };
     },
   };

@@ -31,3 +31,20 @@ it("作者が見つからないときは投げる", async () => {
   });
   await expect(load("github:o/r")).rejects.toThrow();
 });
+
+it("README を入れ物に残す (本文の取得で使い回すため)", async () => {
+  const readmeCache = new Map<string, string | undefined>();
+  const load = createGithubFactsLoader({
+    token: "t",
+    readmeCache,
+    ctx: {
+      fetch: (async (input: string | URL | Request) =>
+        new URL(String(input)).pathname === "/users/o"
+          ? Response.json({ created_at: "2020-01-01T00:00:00Z" })
+          : new Response("# hi")) as typeof fetch,
+      warn: () => {},
+    },
+  });
+  await load("github:o/r");
+  expect(readmeCache.get("github:o/r")).toBe("# hi");
+});

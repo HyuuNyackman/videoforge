@@ -18,6 +18,12 @@ export const GithubConfig = z.strictObject({
   backfillLimit: z.number().int().nonnegative().default(100),
   /** 候補に付ける README の最大の文字数 */
   maxReadmeChars: z.number().int().positive().default(6000),
+  /** 台本の材料に付ける、最新のリリースの注記の最大の文字数 */
+  maxReleaseChars: z.number().int().positive().default(3000),
+  /** 台本の材料に付ける、主な言語の数 */
+  maxLanguages: z.number().int().positive().default(5),
+  /** 台本の材料に付ける、最上位の項目の名前の数 */
+  maxTopLevelEntries: z.number().int().positive().default(40),
 });
 export type GithubConfig = z.infer<typeof GithubConfig>;
 

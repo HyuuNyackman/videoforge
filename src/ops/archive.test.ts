@@ -46,6 +46,10 @@ beforeEach(async () => {
       promptVersion: "p1",
     }),
   );
+  await put("script.facts.json", "{}");
+  await put("script.outline.json", "{}");
+  await put("script.draft.json", "{}");
+  await put("script.review.json", "{}");
   await put("shorts-status.json", '{"schemaVersion":1,"status":"made"}');
   await put("render-input/render-input.json", "{}");
   await put("render-input/audio/l1.wav", new Uint8Array(1000));
@@ -84,7 +88,11 @@ describe("許可の一覧", () => {
     expect(names).toEqual([
       "render-input/render-input.json",
       "script.check.json",
+      "script.draft.json",
+      "script.facts.json",
       "script.json",
+      "script.outline.json",
+      "script.review.json",
       "shorts-status.json",
       "topic.json",
       "upload.public.json",
