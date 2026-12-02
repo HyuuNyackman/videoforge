@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { speechCredits } from "../speech/credit.js";
-import { ConfigError, applyFormatsOverride, loadConfig, parseConfig } from "./config.js";
+import {
+  ConfigError,
+  applyFormatsOverride,
+  loadConfig,
+  parseConfig,
+  shortsTargetChars,
+} from "./config.js";
 
 describe("同梱の設定の声", () => {
   it("春日部つむぎ (ノーマル) で、概要欄のクレジットが VOICEVOX:春日部つむぎ になる", async () => {
@@ -159,5 +165,39 @@ describe("applyFormatsOverride", () => {
     expect(() => applyFormatsOverride(base, "landscape,square")).toThrow(ConfigError);
     expect(() => applyFormatsOverride(base, "landscape,")).toThrow(/VF_FORMATS/);
     expect(() => applyFormatsOverride(base, "Landscape")).toThrow(ConfigError);
+  });
+});
+
+describe("Shorts の長さの設定", () => {
+  it("既定は目標 30 秒・上限 35 秒・5 文字/秒で、目安は 150 字", () => {
+    const { timeline } = parseConfig({ sources: ["hn"] });
+    expect(timeline).toMatchObject({
+      shortsTargetMs: 30_000,
+      shortsMaxMs: 35_000,
+      charsPerSecond: 5,
+    });
+    expect(shortsTargetChars(timeline)).toBe(150);
+  });
+
+  it("設定で目標・上限・話す速さを変えられる", () => {
+    const { timeline } = parseConfig({
+      sources: ["hn"],
+      timeline: { shortsTargetMs: 20_000, shortsMaxMs: 25_000, charsPerSecond: 6 },
+    });
+    expect(timeline.shortsTargetMs).toBe(20_000);
+    expect(timeline.shortsMaxMs).toBe(25_000);
+    expect(shortsTargetChars(timeline)).toBe(120);
+  });
+
+  it("目標が上限より長い設定は通らない", () => {
+    expect(() =>
+      parseConfig({ sources: ["hn"], timeline: { shortsTargetMs: 40_000, shortsMaxMs: 35_000 } }),
+    ).toThrow();
+  });
+
+  it("同梱の設定は目標 30 秒・上限 35 秒", async () => {
+    const config = await loadConfig("config/videoforge.json");
+    expect(config.timeline.shortsTargetMs).toBe(30_000);
+    expect(config.timeline.shortsMaxMs).toBe(35_000);
   });
 });

@@ -112,15 +112,26 @@ export const Config = z.strictObject({
         .default({ narrator: { styleId: 8, characterName: "春日部つむぎ" } }),
     })
     .prefault({}),
-  /** タイムラインの間 (ミリ秒) と、Shorts の長さの上限 */
+  /** タイムラインの間 (ミリ秒) と、Shorts の長さの目標・上限 */
   timeline: z
     .strictObject({
       lineGapMs: z.number().int().nonnegative().default(250),
       sectionGapMs: z.number().int().nonnegative().default(600),
       shortsLineGapMs: z.number().int().nonnegative().default(150),
       shortsSectionGapMs: z.number().int().nonnegative().default(400),
-      /** Shorts の合計の上限。YouTube の Shorts は 60 秒までなので余裕を持たせる */
-      shortsMaxMs: z.number().int().positive().default(58_000),
+      /** Shorts の長さの目標。台本の生成で、節を選ぶ字数の目安 (目標 × 話す速さ) になる */
+      shortsTargetMs: z.number().int().positive().default(30_000),
+      /** Shorts の合計の上限。超えたら、選んだ節の後ろのセリフから外す。YouTube の Shorts は 60 秒までなので余裕を持たせる */
+      shortsMaxMs: z.number().int().positive().default(35_000),
+      /**
+       * 声の話す速さ (文字/秒)。春日部つむぎ (話速 1.0) の実測のおよその値。
+       * 2026-12 に確認。声や話速を変えたら見直す。
+       */
+      charsPerSecond: z.number().positive().default(5),
+    })
+    .refine((t) => t.shortsTargetMs <= t.shortsMaxMs, {
+      message: "timeline.shortsTargetMs は shortsMaxMs 以下にしてください",
+      path: ["shortsTargetMs"],
     })
     .prefault({}),
   /** 描画のテーマの id (描画の側が持つテーマから選ぶ) */
@@ -189,4 +200,12 @@ export function applyFormatsOverride(config: Config, value: string | undefined):
     }
   }
   return { ...config, formats };
+}
+
+/** Shorts で話す字数の目安 (つかみ・締めを含む)。目標の長さ × 話す速さ。 */
+export function shortsTargetChars(timeline: {
+  shortsTargetMs: number;
+  charsPerSecond: number;
+}): number {
+  return Math.round((timeline.shortsTargetMs / 1000) * timeline.charsPerSecond);
 }
