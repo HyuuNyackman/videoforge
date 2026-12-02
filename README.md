@@ -28,7 +28,7 @@ pnpm format:check
   - 使い切り: そのモデルは、その実行ではやり直さず、2 周目でも呼ばずに飛ばします。飛ばしたモデルは、ログと `manifest.json` の `llm.quotaExhausted` に残ります。
   - 1 分あたりの上限: `retryDelay` があればその分だけ (90 秒まで)、なければ `llm.retry.retryWaitMs` 待って 1 回だけやり直します。
   - すべてのモデルが使い切りのときは、「Gemini の無料枠を使い切った。太平洋時間の 0 時 (日本時間の 17 時。夏時間の間は 16 時) 以降に再実行する」で止まります。通知には `--kind quota-exhausted` か `--error-kind gemini_quota_exhausted` を渡すと、この文が本文に入ります。
-- 1 回の実行で LLM を API に実際に送る回数 (やり直しを含む。題材の選定と台本の合計。使い切りで飛ばしたモデルは数えません) は `llm.maxCallsPerRun` までです。既定は 24 回です。4 モデル × 2 周の 8 回に、台本の作り直しの 8 回と、一時的な失敗のやり直しの 8 回を足した値です。1 つのモデルを呼ぶ回数は `llm.maxCallsPerModel` (既定 8 回) までです。無料枠は 1 日にモデルごと 20 回なので、1 つのモデルに集まっても 12 回が残り、その日のうちに手で 1 回やり直せます。
+- 1 回の実行で LLM を API に実際に送る回数 (やり直しを含む。題材の選定と台本の合計。使い切りで飛ばしたモデルは数えません) は `llm.maxCallsPerRun` までです。既定は 24 回です。台本は 4 つの段階 (下の「台本の作り方」) に分けるので、順調なら選定 1 回 + 台本 4 回の 5 回で済みます。どの段階も 1 回ずつ作り直しになっても 9 回で、一時的な失敗のやり直しが全部の呼び出しに付いても 18 回なので、24 回に収まります。1 つのモデルを呼ぶ回数は `llm.maxCallsPerModel` (既定 8 回) までです。無料枠は 1 日にモデルごと 20 回なので、1 つのモデルに集まっても 12 回が残り、その日のうちに手で 1 回やり直せます。台本の段階は、前の段階で成功したモデルから続けます (落ちたモデルを呼び直しません)。順調なら 1 つのモデルに 5 回が集まり、全段階が作り直しになって 9 回目になるときは、次のモデルへ回ります。
 - 台本の `sections[].visual.component` は、スキーマの `enum` で縛り、JSON モードのプロンプトにも使える値の一覧を入れます。それでも知らない値が返ったら、検証には落とさず `bullets` に置き換えて (`items` が使えなければ、その節の本文から箇条書きを作る)、ログに警告を出し、`script.check.json` の `warnings` に残します。
 - 台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
 - API に渡すスキーマは簡単にします。型と必須の項目だけを残し、長さ・個数・パターン・長い `enum`・説明は外します (`src/llm/schema.ts`)。外した制約は、受け取ったあとに Zod で検証します。
@@ -59,6 +59,23 @@ pnpm format:check
 
 LLM の選定の指示にも、同じ題材を選ばないことを入れています。
 
+### 台本の作り方 (4 つの段階)
+
+台本は、LLM を 1 回呼んで書くのではなく、4 つの段階に分けて作ります。各段階の出力は、実行のディレクトリに残り、archive にも入ります。
+
+| 段階      | 入力                | 出力のファイル                                           | 内容                                                                                             |
+| --------- | ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1. 事実   | 材料 (`topic.json`) | `script.facts.json`                                      | 材料から事実を抜き出す。各事実に `source` (材料の種類) と `evidence` (材料のどこからか) を付ける |
+| 2. 構成   | 事実の一覧          | `script.outline.json`                                    | 決まった構成の節ごとに、使う事実と要点を決める                                                   |
+| 3. 書く   | 事実・構成          | `script.draft.json`                                      | 構成の節の並びで台本 (下書き) を書く                                                             |
+| 4. 見直し | 材料・事実・下書き  | `script.review.json` (指摘と、使った台本)、`script.json` | 薄いところ・根拠のないところ (材料にない数字・固有名詞・推測) を指摘して直す                     |
+
+- 決まった構成は、「何が新しいか → なぜ注目か → 仕組み → 具体的な使いどころ・例 → ほかとの違い → 注意点・限界」で、最後に任意でまとめの節を足します。台本の節の種類 (`role`) とは、`hook`・`overview`・`detail`・`usecase`・`detail`・`caveat` (・`summary`) の順に対応します (`src/script/steps.ts`)。節の型がそろわない構成と、構成と節の並びが合わない台本は、作り直します。
+- 事実は材料にあるものだけを使い、材料から言い切れないことは推測と分かる言い方にします。見直しの段階で、材料にない数字・固有名詞を指摘させて直します。プログラムも、材料にない数字の疑い (2 桁以上の数と小数) を見つけて見直しに渡し、最終の台本に残った疑いを `script.check.json` の `ungroundedNumbers` に残します。
+- 見直しの出力は、台本の検査 (写し・必須の節・侮辱の語・Zod) を通します。通らなければ作り直し、それでも通らなければ (または LLM を呼べなければ)、検査を通った下書きを使います (`script.review.json` の `applied: false`)。
+- 材料は、GitHub の題材では README に加えて、最新のリリースの注記 (あれば)、主な言語、最上位のディレクトリ・ファイルの名前、ライセンスです (`topic.json` の `materials` と `license`)。足切りで取った README は使い回し、本文の取得は 4〜5 回の API 呼び出しです。記事の本文 (`materials.articleBody`) は、取れるようになったら差し込めるように、型だけ用意しています。
+- `script.check.json` の `stageAttempts` に、段階ごとに LLM を呼んだ回数が残ります。
+
 ### 台本の書き方の制限
 
 台本の指示に、製品・企業・作者・利用者を貶めない、断定的に否定しない、根拠のない比較や噂を書かない、特定の思想・団体への賛否を書かない、ことを入れています。作った台本に `config/script-policy.json` の `insultTerms` (強い否定・侮辱の語) があれば、既存の作り直し (1 回) に回し、見つけた語を次の指示に載せます。
@@ -87,7 +104,7 @@ pnpm vf publish --run-id <id> [--dry-run]
 
 実行ごとに、同じ動画を後から作り直せる軽いファイルだけを、孤立したブランチ `archive` の `runs/<日付>/<runId>/` に置きます (`state` とは別のブランチです)。動画・音声・画像は置きません。置くファイルは `src/ops/archive.ts` の許可の一覧で決めます。
 
-- 置くもの: `topic.json` (題材)、`script.json` (台本)、`script.check.json`、`pronunciation-report.json` (読みの報告)、`shorts-status.json`、`credits.json`、`render-input/render-input.json` (音声を除く描画の入力)、`publish.json`、`upload.public.json` (再開用の URL を除いた投稿の結果)、`manifest.json`。
+- 置くもの: `topic.json` (題材)、`script.json` (台本)、`script.check.json`、`script.facts.json`・`script.outline.json`・`script.draft.json`・`script.review.json` (台本の段階ごとの出力)、`pronunciation-report.json` (読みの報告)、`shorts-status.json`、`credits.json`、`render-input/render-input.json` (音声を除く描画の入力)、`publish.json`、`upload.public.json` (再開用の URL を除いた投稿の結果)、`manifest.json`。
 - `manifest.json` には、コードのコミット (SHA)、設定の写し、実際に使った LLM とモデル名、音声エンジンの版と話者、Remotion の版、置いたファイルの大きさ (`files`・`totalBytes`) を書きます。1 実行あたりの大きさは `vf archive collect` のログにも出ます。
 - 生成の workflow は、最後の `archive` ジョブで push します (失敗した実行も、そこまでの生成物を残します)。投稿の workflow は、投稿のあとに結果を足します。dry-run では push しません。push が競合したら、`state` と同じく取り直して再試行します。
 - 手元では `ARCHIVE_REMOTE` (なければ `GITHUB_REPOSITORY` と `GITHUB_TOKEN`) に置き場所を指定します。

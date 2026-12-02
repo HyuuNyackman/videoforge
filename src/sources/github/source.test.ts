@@ -186,6 +186,115 @@ describe("createGithubSource", () => {
   });
 });
 
+describe("fetchDetail の材料", () => {
+  const candidate = {
+    key: "github:a/one",
+    kind: "repo",
+    sourceId: "github-search",
+    title: "a/one",
+    url: "https://github.com/a/one",
+  } as const;
+
+  /** パスごとの応答を返す fetch。呼んだパスを記録する */
+  function detailSetup(
+    routes: Record<string, Response | (() => Response)>,
+    readmeCache?: Map<string, string | undefined>,
+  ) {
+    const paths: string[] = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const path = new URL(String(input)).pathname;
+      paths.push(path);
+      const route = routes[path];
+      if (!route) return new Response("{}", { status: 404 });
+      return typeof route === "function" ? route() : route.clone();
+    });
+    const warn = vi.fn();
+    const ctx: SourceContext = { fetch: fetchMock as unknown as typeof fetch, warn };
+    const source = createGithubSource({
+      config: parseGithubConfig({
+        searches: [{ id: "s", query: "q" }],
+        maxReleaseChars: 30,
+        maxLanguages: 2,
+        maxTopLevelEntries: 3,
+      }),
+      store: { read: async () => ({ history: [], snapshots: [] }), update: async () => {} },
+      token: "t",
+      now: () => NOW,
+      ...(readmeCache ? { readmeCache } : {}),
+    });
+    return { source, ctx, paths, warn };
+  }
+
+  const full = {
+    "/repos/a/one/readme": new Response("# One"),
+    "/repos/a/one": Response.json(repo("a/one", 1, { license: { spdx_id: "MIT" } })),
+    "/repos/a/one/releases/latest": Response.json({
+      tag_name: "v1.2.0",
+      name: "Streaming",
+      published_at: "2026-11-20T00:00:00Z",
+      body: "<p>Adds streaming.</p> " + "x".repeat(100),
+    }),
+    "/repos/a/one/languages": Response.json({ Rust: 100, TypeScript: 300, Shell: 5 }),
+    "/repos/a/one/contents": Response.json([
+      { name: "src", type: "dir" },
+      { name: "README.md", type: "file" },
+      { name: "docs", type: "dir" },
+      { name: "LICENSE", type: "file" },
+    ]),
+  };
+
+  it("リリースの注記・主な言語・最上位の項目・ライセンスを材料に付ける", async () => {
+    const { source, ctx } = detailSetup(full);
+    const detail = await source.fetchDetail(candidate, ctx);
+    expect(detail.license).toBe("MIT");
+    expect(detail.materials?.latestRelease).toMatchObject({
+      tag: "v1.2.0",
+      name: "Streaming",
+      publishedAt: "2026-11-20T00:00:00Z",
+    });
+    expect([...detail.materials!.latestRelease!.body]).toHaveLength(31);
+    expect(detail.materials?.latestRelease?.body.startsWith("Adds streaming.")).toBe(true);
+    expect(detail.materials?.languages).toEqual([
+      { name: "TypeScript", percent: 74.1 },
+      { name: "Rust", percent: 24.7 },
+    ]);
+    expect(detail.materials?.topLevelEntries).toEqual(["src/", "README.md", "docs/"]);
+  });
+
+  it("リリースなどがなくても (404)、あるものだけで返す。警告も出さない", async () => {
+    const { source, ctx, warn } = detailSetup({ "/repos/a/one/readme": new Response("# One") });
+    const detail = await source.fetchDetail(candidate, ctx);
+    expect(detail).toEqual({ excerpt: "# One" });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("1 回の呼び出しは 5 回 (README・リポジトリ・リリース・言語・最上位の項目)", async () => {
+    const { source, ctx, paths } = detailSetup(full);
+    await source.fetchDetail(candidate, ctx);
+    expect(paths).toHaveLength(5);
+  });
+
+  it("足切りで取った README を使い回し、取り直さない", async () => {
+    const cache = new Map<string, string | undefined>([["github:a/one", "# cached"]]);
+    const { source, ctx, paths } = detailSetup(full, cache);
+    const detail = await source.fetchDetail(candidate, ctx);
+    expect(detail.excerpt).toBe("# cached");
+    expect(paths).not.toContain("/repos/a/one/readme");
+    expect(paths).toHaveLength(4);
+  });
+
+  it("上限に達したら投げる", async () => {
+    const { source, ctx } = detailSetup({
+      ...full,
+      "/repos/a/one/languages": new Response("{}", {
+        status: 403,
+        headers: { "x-ratelimit-remaining": "0" },
+      }),
+    });
+    await expect(source.fetchDetail(candidate, ctx)).rejects.toBeInstanceOf(GithubRateLimitError);
+  });
+});
+
 describe("starsGain", () => {
   const today = "2026-11-30";
   it("前日との差", () => {

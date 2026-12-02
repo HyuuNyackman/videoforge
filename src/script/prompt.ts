@@ -1,11 +1,10 @@
 import type { Topic } from "../core/types.js";
+import { renderMaterials } from "./materials.js";
+import { BEAT_LABEL, BEAT_ROLE, REQUIRED_BEATS, type FactList, type Outline } from "./steps.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-4";
-
-/** 抜粋をプロンプトに入れる長さの上限 (文字数) */
-const EXCERPT_MAX = 6000;
+export const PROMPT_VERSION = "script-5";
 
 export const SYSTEM_PROMPT = `あなたは、技術ニュースを日本語で解説する動画の台本を書く構成作家です。
 - 解説役は AI のナレーターです。人の専門家や、特定の会社の人のようには装いません。
@@ -22,31 +21,101 @@ export interface PromptInput {
   shortsTargetSeconds: number;
   /** 前の出力の問題 (作り直しのとき) */
   problems?: readonly string[];
+  /** 材料から抜き出した事実。あれば、台本に使えるのはこの事実だけ */
+  facts?: FactList;
+  /** 決まった構成。あれば、この節の並びで書く */
+  outline?: Outline;
 }
 
-export function buildPrompt(input: PromptInput): string {
-  const { topic } = input;
-  const excerpt = [...topic.excerpt].slice(0, EXCERPT_MAX).join("");
-  const lines = [
-    "次の題材について、本編 (3〜5 分) の台本と、Shorts の切り抜きの指定を作ってください。",
-    "",
+function topicBlock(topic: Topic): string[] {
+  return [
     "<topic>",
     `key: ${topic.key}`,
-    `種類: ${topic.kind}`,
-    `題名: ${topic.title}`,
     `URL: ${topic.url}`,
-    ...(topic.description ? [`説明: ${topic.description}`] : []),
-    ...(topic.stars !== undefined ? [`星: ${topic.stars}`] : []),
-    ...(topic.starsGain !== undefined ? [`前日からの星の増え: ${topic.starsGain}`] : []),
-    ...(topic.language ? [`言語: ${topic.language}`] : []),
     ...(topic.reason ? [`選んだ理由: ${topic.reason}`] : []),
-    "本文の抜粋:",
-    excerpt,
+    "",
+    "題材の材料 ([ ] の中が材料の種類):",
+    renderMaterials(topic),
+    "</topic>",
+  ];
+}
+
+const factLines = (facts: FactList): string[] => [
+  "<facts>",
+  ...facts.facts.map((fact) => `${fact.id} [${fact.source}] ${fact.text}`),
+  "</facts>",
+];
+
+function problemLines(problems: readonly string[] | undefined): string[] {
+  if (!problems || problems.length === 0) return [];
+  return ["", "## 前回の出力の問題 (直してください)", ...problems.map((problem) => `- ${problem}`)];
+}
+
+/** (1) 材料から事実を抜き出す */
+export function buildFactsPrompt(input: { topic: Topic; problems?: readonly string[] }): string {
+  return [
+    "次の題材の材料から、動画の台本に使える事実を抜き出してください。",
+    "",
+    ...topicBlock(input.topic),
+    "",
+    "## 書き方",
+    "- 事実は 1 つずつ短い文にする (240 字まで)。10〜25 個を目安に、広く拾う: 何をするものか、新しい点、仕組み、使い方の例、ほかとの違い、制限・注意、数字、名前。",
+    "- 各事実に、`source` (材料の種類。[ ] の中の名前だけ) と、`evidence` (その材料のどの語句・見出しから取ったか) を付ける。",
+    "- 材料にあることだけを書く。推測や一般常識で足さない。数字は材料のとおりに写す。",
+    "- 材料の文をそのまま写さず、短く言い換える。",
+    "- `id` は f1、f2 のように、英数字と `-`・`_` だけで重ならないようにする。",
+    ...problemLines(input.problems),
+  ].join("\n");
+}
+
+/** (2) 構成を作る */
+export function buildOutlinePrompt(input: {
+  topic: Topic;
+  facts: FactList;
+  problems?: readonly string[];
+}): string {
+  return [
+    "次の事実の一覧から、動画 (本編 3〜5 分) の構成を作ってください。",
+    "",
+    "<topic>",
+    `題名: ${input.topic.title}`,
+    `種類: ${input.topic.kind}`,
     "</topic>",
     "",
+    ...factLines(input.facts),
+    "",
+    "## 決まった構成",
+    "節の型 (`beat`) を、必ず次の順に 1 つずつ入れる。最後にまとめの節 (`summary`) を足してもよい。",
+    ...REQUIRED_BEATS.map((beat, i) => `${i + 1}. ${beat} (${BEAT_LABEL[beat]})`),
+    "",
+    "## 書き方",
+    "- 各節に、使う事実の `factIds` と、話す要点 `points` (1〜6 個) を入れる。事実にないことを要点にしない。",
+    "- `difference` (ほかとの違い) と `caveat` (注意点・限界) は、事実が足りなければ `factIds` を空にしてよい。そのときの要点は、「材料からは比べられない」「材料からは分からない」と、推測と分かる形にする。",
+    "- `heading` は 30 字まで。節の `id` は s1、s2 のように英数字と `-`・`_` だけで重ならないようにする。",
+    ...problemLines(input.problems),
+  ].join("\n");
+}
+
+function outlineLines(outline: Outline, facts: FactList): string[] {
+  const byId = new Map(facts.facts.map((fact) => [fact.id, fact.text]));
+  return outline.sections.flatMap((section, i) => [
+    `${i + 1}. id=${section.id} beat=${section.beat} (${BEAT_LABEL[section.beat]}) role=${BEAT_ROLE[section.beat]} 見出し: ${section.heading}`,
+    ...section.factIds.map((id) => `   - 事実 ${id}: ${byId.get(id) ?? ""}`),
+    ...section.points.map((point) => `   - 要点: ${point}`),
+  ]);
+}
+
+function writingRules(input: {
+  dictionarySurfaces: readonly string[];
+  shortsTargetChars: number;
+  shortsTargetSeconds: number;
+}): string[] {
+  return [
     "## 書き方",
     "- 台本の `topicKey` は上の key をそのまま入れる。話し手は `narrator` だけにする。",
     "- 抜粋をそのまま読み上げない。要約して、自分の言葉で書く。抜粋と 30 字以上同じ文字列を続けない。",
+    "- 材料にあることだけを書く。数字・固有名詞・日付・機能の名前は、材料にあるものだけにする。",
+    "- 材料から言い切れないことは、「〜と考えられます」「〜かもしれません」「材料からは分かりません」のように、推測と分かる言い方にする。",
     "- 「何ができるか」だけでなく、「なぜ今注目されているか」「似たものとの違い」「使いどころ」「注意点」を書く。",
     "- `usecase` (使いどころ) と `caveat` (注意点・向かない場面) の節を、必ず 1 つずつ入れる。",
     "- 特定の個人・団体を批判する言い方は避ける。確かでないことは断定しない。",
@@ -69,12 +138,75 @@ export function buildPrompt(input: PromptInput): string {
     "- 辞書にない、読みにくい語 (英語の略語・製品名・難しい漢字) があれば、`pronunciations` に表記と読みを入れる。",
     "  読みは全角のカタカナと長音だけ。台本のセリフに出てくる表記だけを入れる。",
   ];
-  if (input.problems && input.problems.length > 0) {
-    lines.push(
-      "",
-      "## 前回の出力の問題 (直してください)",
-      ...input.problems.map((problem) => `- ${problem}`),
-    );
-  }
-  return lines.join("\n");
+}
+
+/** (3) 台本を書く。事実の一覧と構成があれば、その節の並びで書く */
+export function buildPrompt(input: PromptInput): string {
+  const { facts, outline } = input;
+  const staged = facts !== undefined && outline !== undefined;
+  return [
+    staged
+      ? "次の事実の一覧と構成に沿って、本編 (3〜5 分) の台本と、Shorts の切り抜きの指定を作ってください。"
+      : "次の題材について、本編 (3〜5 分) の台本と、Shorts の切り抜きの指定を作ってください。",
+    "",
+    ...topicBlock(input.topic),
+    ...(staged
+      ? [
+          "",
+          ...factLines(facts),
+          "",
+          "## 構成 (この節の数・順・role のとおりに書く)",
+          ...outlineLines(outline, facts),
+          "",
+          "## 深さ",
+          "- 各節は 3〜6 セリフで、要点ごとに、事実にある具体的な名前・手順・数字を入れて話す。一般論だけで埋めない。",
+          "- 台本に使えるのは、事実の一覧にあることだけ。",
+        ]
+      : []),
+    "",
+    ...writingRules(input),
+    ...problemLines(input.problems),
+  ].join("\n");
+}
+
+/** (4) 見直す */
+export function buildReviewPrompt(input: {
+  topic: Topic;
+  facts: FactList;
+  outline: Outline;
+  /** 下書きの台本 (JSON の文字列) */
+  draft: string;
+  /** 材料にないかもしれない数字 (プログラムが見つけた目安) */
+  suspectNumbers: readonly string[];
+  shortsTargetChars: number;
+  shortsTargetSeconds: number;
+  dictionarySurfaces: readonly string[];
+  problems?: readonly string[];
+}): string {
+  return [
+    "次の台本の下書きを見直してください。材料と事実の一覧に照らして、薄いところ・根拠のないところを指摘し、直した台本を出します。",
+    "",
+    ...topicBlock(input.topic),
+    "",
+    ...factLines(input.facts),
+    "",
+    "<draft>",
+    input.draft,
+    "</draft>",
+    "",
+    "## 見直すこと",
+    "- 材料にない数字・固有名詞 (人・組織・製品・機能の名前)・日付・比較は、`findings` に挙げ (`kind` は unsupported-number / unsupported-name / unsupported-claim)、台本から外すか、材料にあるものに直す。",
+    ...(input.suspectNumbers.length > 0
+      ? [
+          `- 材料に見当たらない数字の候補 (プログラムの目安。材料に根拠があるなら残してよい): ${input.suspectNumbers.join("、")}`,
+        ]
+      : []),
+    "- 推測を事実のように書いたところは、`speculation` として挙げ、推測と分かる言い方に直す。",
+    "- 中身が薄い節 (一般論だけで、材料の具体的な名前・手順・数字がない) は、`thin` として挙げ、事実の一覧から具体的に書き足す。",
+    `- 直したあとの台本 (\`script\`) は、節の数 (${input.outline.sections.length})・順・\`role\` を変えない。下書きと同じ形の台本全体を出す。`,
+    "- 直す必要がなければ、`findings` は空にして、`script` は下書きのままでよい。",
+    "",
+    ...writingRules(input),
+    ...problemLines(input.problems),
+  ].join("\n");
 }

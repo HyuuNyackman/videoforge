@@ -19,7 +19,8 @@ import {
 } from "../speech/dictionary/index.js";
 import { checkScript, DEFAULT_SCRIPT_POLICY_PATH, loadScriptPolicy } from "./check.js";
 import { fixtureScript } from "./fixture.js";
-import { generateScript, ScriptGenerationError, type GeneratedScript } from "./generate.js";
+import { ScriptGenerationError, type GeneratedScript } from "./generate.js";
+import { generateStagedScript, type StagedScript } from "./pipeline.js";
 import { PROMPT_VERSION } from "./prompt.js";
 import { reviewPronunciations, toReport } from "./pronunciation.js";
 
@@ -27,6 +28,11 @@ export const TOPIC_FILE = "topic.json";
 export const SCRIPT_FILE = "script.json";
 export const SCRIPT_CHECK_FILE = "script.check.json";
 export const PRONUNCIATION_REPORT_FILE = "pronunciation-report.json";
+/** 段階ごとの出力: (1) 事実の一覧 (2) 構成 (3) 下書き (4) 見直しの指摘と、使った台本 */
+export const FACTS_FILE = "script.facts.json";
+export const OUTLINE_FILE = "script.outline.json";
+export const DRAFT_FILE = "script.draft.json";
+export const REVIEW_FILE = "script.review.json";
 
 export interface ScriptStageDeps {
   /** `GEMINI_API_KEY` を読む。dry-run では読まない */
@@ -76,7 +82,15 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
   return {
     name: "script",
     inputs: [TOPIC_FILE],
-    outputs: [SCRIPT_FILE, SCRIPT_CHECK_FILE, PRONUNCIATION_REPORT_FILE],
+    outputs: [
+      SCRIPT_FILE,
+      SCRIPT_CHECK_FILE,
+      PRONUNCIATION_REPORT_FILE,
+      FACTS_FILE,
+      OUTLINE_FILE,
+      DRAFT_FILE,
+      REVIEW_FILE,
+    ],
     hashExtra: (ctx) =>
       `${PROMPT_VERSION}:${ctx.dryRun}:${ctx.config.timeline.shortsTargetMs}:${ctx.config.timeline.charsPerSecond}`,
     run: async (ctx) => {
@@ -89,6 +103,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
       const policy = await loadScriptPolicy(deps.policyPath ?? DEFAULT_SCRIPT_POLICY_PATH);
 
       let result: GeneratedScript;
+      let staged: StagedScript | undefined;
       if (ctx.dryRun) {
         const fixture = fixtureScript(topic.key);
         const review = reviewPronunciations(fixture, dictionary);
@@ -98,12 +113,13 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
           report: toReport(review),
           client: "fixture",
           model: "fixture",
+          clientIndex: 0,
           attempts: 0,
           promptVersion: PROMPT_VERSION,
           warnings: [],
         };
       } else {
-        result = await generateScript({
+        staged = await generateStagedScript({
           clients: clientsForRun(deps, usage, ctx.log),
           topic,
           dictionary,
@@ -114,6 +130,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
           },
           log: ctx.log,
         });
+        result = staged;
       }
 
       await mkdir(ctx.runDir, { recursive: true });
@@ -126,9 +143,28 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         model: result.model,
         attempts: result.attempts,
         promptVersion: result.promptVersion,
+        ...(staged
+          ? {
+              stageAttempts: staged.stageAttempts,
+              reviewApplied: staged.review.applied,
+              findings: staged.review.findings.length,
+              ungroundedNumbers: staged.ungroundedNumbers,
+            }
+          : {}),
         ...(result.warnings.length > 0 ? { warnings: result.warnings } : {}),
       });
       await write(PRONUNCIATION_REPORT_FILE, result.report);
+      if (staged) {
+        await write(FACTS_FILE, staged.facts);
+        await write(OUTLINE_FILE, staged.outline);
+        await write(DRAFT_FILE, staged.draft);
+        await write(REVIEW_FILE, { ...staged.review, script: staged.script });
+      } else {
+        // dry-run: 段階は動かさない。ファイルがそろうように、印だけ書く
+        for (const name of [FACTS_FILE, OUTLINE_FILE, DRAFT_FILE, REVIEW_FILE]) {
+          await write(name, { skipped: "dry-run" });
+        }
+      }
       const llm = llmSince(usage, usageBefore);
       const form = llm?.schemaForm === "json" ? "JSON モード" : "簡単なスキーマ";
       ctx.log(

@@ -124,9 +124,14 @@ export async function loadScriptPolicy(path: string): Promise<ScriptPolicy> {
   return ScriptPolicy.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
-/** 元の本文: 選んだ題材の説明と、README・記事の抜粋。 */
+/** 元の本文: 選んだ題材の説明と、README・記事の抜粋、リリースの注記、記事の本文。 */
 export function topicSource(topic: Topic): string {
-  return [topic.description ?? "", topic.excerpt].join("\n");
+  return [
+    topic.description ?? "",
+    topic.excerpt,
+    topic.materials?.latestRelease?.body ?? "",
+    topic.materials?.articleBody ?? "",
+  ].join("\n");
 }
 
 /** 検証を通った台本の検査 (写し・必須の節・侮辱の語)。 */

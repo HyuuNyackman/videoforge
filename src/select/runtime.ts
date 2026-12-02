@@ -4,6 +4,7 @@ import type { Source } from "../sources/index.js";
 import {
   createGithubSource,
   createGithubFactsLoader,
+  type ReadmeCache,
   createHnSource,
   createRssSource,
   loadFeedsConfig,
@@ -54,6 +55,9 @@ export function createSelectStages(options: SelectRuntimeOptions): {
   const store = options.store ?? stateStoreFromEnv(options.env);
   const emptyStore = { read: async (): Promise<StateData> => ({ history: [], snapshots: [] }) };
 
+  // 足切りで取った README を、選んだあとの本文の取得で使い回す
+  const readmeCache: ReadmeCache = new Map();
+
   const deps: SelectDeps = {
     sources: async (ctx) => {
       if (!store && !ctx.dryRun) {
@@ -76,6 +80,7 @@ export function createSelectStages(options: SelectRuntimeOptions): {
               config: await loadGithubConfig(join(configDir, "github.json")),
               store: github,
               token: options.env.GITHUB_TOKEN,
+              readmeCache,
               ...(options.now ? { now: options.now } : {}),
             }),
           );
@@ -93,7 +98,8 @@ export function createSelectStages(options: SelectRuntimeOptions): {
     ...(store ? { update: (mutate: (data: StateData) => void) => store.update(mutate) } : {}),
     loadExclude: () => loadExcludeConfig(join(configDir, "exclude.json")),
     loadVet: () => loadVetConfig(join(configDir, "vet.json")),
-    factsLoader: (ctx) => createGithubFactsLoader({ token: options.env.GITHUB_TOKEN, ctx }),
+    factsLoader: (ctx) =>
+      createGithubFactsLoader({ token: options.env.GITHUB_TOKEN, ctx, readmeCache }),
     chooser: options.chooser,
     usage: options.usage,
     ...(options.fetch ? { fetch: options.fetch } : {}),
