@@ -7,8 +7,16 @@ import {
   useCurrentFrame,
 } from "remotion";
 import { lineSpanInSegment, segmentSpan, timelineFrames } from "../frames.js";
+import {
+  HEADING_LINE_HEIGHT,
+  SUBTITLE_LINE_HEIGHT,
+  panelKind,
+  segmentLayout,
+  subtitleRows,
+  type Rect,
+} from "../layout.js";
 import type { Bgm, RenderInput, Timeline } from "../schema.js";
-import { wrapSubtitle } from "../subtitle.js";
+import { sanitizeRenderInput } from "../text.js";
 import { pickTheme } from "../theme.js";
 import { SIZES, background, type Layout } from "./style.js";
 import { VisualView } from "./visuals.js";
@@ -31,21 +39,37 @@ export function durationFor(input: RenderInput, format: Format): number {
   return timelineFrames(timelineOf(input, format));
 }
 
-function Subtitle({ text, layout, color }: { text: string; layout: Layout; color: string }) {
+function Subtitle({
+  text,
+  layout,
+  color,
+  area,
+}: {
+  text: string;
+  layout: Layout;
+  color: string;
+  area: Rect;
+}) {
   const frame = useCurrentFrame();
   const opacity = interpolate(frame, [0, 5], [0, 1], { extrapolateRight: "clamp" });
   const s = SIZES[layout];
+  const rows = subtitleRows(text, layout);
   return (
     <div
       style={{
         position: "absolute",
-        left: s.pad,
-        right: s.pad,
-        bottom: s.subtitleBottom,
+        left: area.x,
+        width: area.width,
+        // 区間でいちばん長いセリフの行数ぶんの領域の下端にそろえる (字幕は、領域の外に出ない)
+        top: area.y,
+        height: area.height,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-end",
         textAlign: "center",
         fontSize: s.subtitle,
         fontWeight: 700,
-        lineHeight: 1.45,
+        lineHeight: SUBTITLE_LINE_HEIGHT,
         color,
         opacity,
         // 背景が明るくても読めるよう、縁を付ける
@@ -53,7 +77,7 @@ function Subtitle({ text, layout, color }: { text: string; layout: Layout; color
         whiteSpace: "nowrap",
       }}
     >
-      {wrapSubtitle(text, s.subtitleWidth).map((row, i) => (
+      {rows.map((row, i) => (
         <div key={i}>{row}</div>
       ))}
     </div>
@@ -78,7 +102,15 @@ function Progress({ total, color }: { total: number; color: string }) {
  * 本編 (横) と Shorts (縦) の共通の本体。Shorts は、台本が選んだ節を
  * 縦の構図 (見出しを上、部品を中、字幕を下) で組み直したもの。
  */
-export function VideoComposition({ input, format }: { input: RenderInput; format: Format }) {
+export function VideoComposition({
+  input: rawInput,
+  format,
+}: {
+  input: RenderInput;
+  format: Format;
+}) {
+  // 画面に出す文字から、文字参照やタグなどのマークアップを取り除く
+  const input = sanitizeRenderInput(rawInput);
   const layout: Layout = format === "landscape" ? "landscape" : "portrait";
   const timeline = timelineOf(input, format);
   const theme = pickTheme(input.theme, input.topic.title);
@@ -88,24 +120,45 @@ export function VideoComposition({ input, format }: { input: RenderInput; format
       {input.bgm ? <Background bgm={input.bgm} /> : null}
       {timeline.segments.map((segment) => {
         const span = segmentSpan(segment);
+        const subtitleLines = Math.max(
+          1,
+          ...segment.lines.map((line) => subtitleRows(line.text, layout).length),
+        );
+        const place = segmentLayout({
+          layout,
+          kind: panelKind(segment.visual),
+          heading: segment.heading,
+          subtitleLines,
+        });
         return (
           <Sequence key={segment.id} from={span.from} durationInFrames={span.durationInFrames}>
-            <AbsoluteFill style={{ padding: s.pad, paddingBottom: s.subtitleBottom + 180 }}>
-              {segment.heading === undefined ? null : (
+            <AbsoluteFill>
+              {place.heading === null ? null : (
                 <div
                   style={{
+                    position: "absolute",
+                    left: place.heading.x,
+                    top: place.heading.y,
+                    width: place.heading.width,
                     fontSize: s.heading,
+                    lineHeight: HEADING_LINE_HEIGHT,
                     fontWeight: 800,
                     color: theme.accent,
-                    marginBottom: 40,
+                    whiteSpace: "nowrap",
                   }}
                 >
-                  {segment.heading}
+                  {place.headingRows.map((row, i) => (
+                    <div key={i}>{row}</div>
+                  ))}
                 </div>
               )}
               <div
                 style={{
-                  flex: 1,
+                  position: "absolute",
+                  left: place.panel.x,
+                  top: place.panel.y,
+                  width: place.panel.width,
+                  height: place.panel.height,
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "center",
@@ -116,6 +169,7 @@ export function VideoComposition({ input, format }: { input: RenderInput; format
                   topic={input.topic}
                   theme={theme}
                   layout={layout}
+                  area={place.panel}
                 />
               </div>
             </AbsoluteFill>
@@ -128,7 +182,12 @@ export function VideoComposition({ input, format }: { input: RenderInput; format
                   durationInFrames={lineSpan.durationInFrames}
                 >
                   <Html5Audio src={staticFile(`audio/${line.id}.wav`)} />
-                  <Subtitle text={line.text} layout={layout} color={theme.text} />
+                  <Subtitle
+                    text={line.text}
+                    layout={layout}
+                    color={theme.text}
+                    area={place.subtitle}
+                  />
                 </Sequence>
               );
             })}

@@ -1,6 +1,7 @@
 import { continueRender, delayRender } from "remotion";
+import monoUrl from "./fonts/JetBrainsMono-VF.ttf";
 import fontUrl from "./fonts/NotoSansJP-VF.ttf";
-import { FONT_NAME } from "./style.js";
+import { FONT_NAME, MONO_NAME } from "./style.js";
 
 /** ブラウザの FontFace のうち、使う部分だけ (tsconfig に DOM の型を入れないため) */
 interface BrowserFontFace {
@@ -12,21 +13,26 @@ interface BrowserGlobals {
 }
 
 /**
- * 同梱のフォントを読み込む。描画の前に読み終わるよう、終わるまでフレームを待たせる。
- * 可変フォントなので、字幕・題・サムネイルの太さ (700〜900) をそのまま指定できる。
+ * 同梱のフォント (本文の Noto Sans JP と、コードの JetBrains Mono) を読み込む。描画の前に読み終わるよう、
+ * 終わるまでフレームを待たせる。どちらも可変フォントなので、太さ (100〜900) をそのまま指定できる。
  */
 export function loadFont(): void {
   const browser = globalThis as unknown as BrowserGlobals;
-  const handle = delayRender(`${FONT_NAME} を読み込みます`);
-  const face = new browser.FontFace(FONT_NAME, `url(${fontUrl})`, { weight: "100 900" });
-  face
-    .load()
-    .then(() => {
-      browser.document.fonts.add(face);
-      continueRender(handle);
-    })
-    .catch((error: unknown) => {
-      // 読み込めないまま描くと、環境のフォントで描かれてしまう。失敗として止める
-      throw error instanceof Error ? error : new Error(String(error));
-    });
+  for (const [name, url] of [
+    [FONT_NAME, fontUrl],
+    [MONO_NAME, monoUrl],
+  ] as const) {
+    const handle = delayRender(`${name} を読み込みます`);
+    const face = new browser.FontFace(name, `url(${url})`, { weight: "100 900" });
+    face
+      .load()
+      .then(() => {
+        browser.document.fonts.add(face);
+        continueRender(handle);
+      })
+      .catch((error: unknown) => {
+        // 読み込めないまま描くと、環境のフォントで描かれてしまう。失敗として止める
+        throw error instanceof Error ? error : new Error(String(error));
+      });
+  }
 }

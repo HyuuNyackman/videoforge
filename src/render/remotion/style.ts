@@ -1,7 +1,10 @@
 import type { CSSProperties } from "react";
 import type { Theme } from "../theme.js";
 
-export type Layout = "landscape" | "portrait";
+import type { Layout } from "../layout.js";
+
+export { SIZES } from "../layout.js";
+export type { Layout };
 
 /**
  * 描画のすべての文字 (字幕・題・サムネイル・コード) に使うフォント。
@@ -10,30 +13,12 @@ export type Layout = "landscape" | "portrait";
  */
 export const FONT_NAME = "Noto Sans JP";
 export const FONT_FAMILY = `"${FONT_NAME}", sans-serif`;
-/** コードも同じフォントで描く (等幅のフォントは同梱しない) */
-export const MONO_FAMILY = FONT_FAMILY;
-
-/** 横と縦で変える寸法 */
-export const SIZES = {
-  landscape: {
-    pad: 100,
-    heading: 56,
-    body: 48,
-    small: 34,
-    subtitle: 54,
-    subtitleBottom: 90,
-    subtitleWidth: 30,
-  },
-  portrait: {
-    pad: 70,
-    heading: 60,
-    body: 46,
-    small: 34,
-    subtitle: 58,
-    subtitleBottom: 300,
-    subtitleWidth: 15,
-  },
-} as const;
+/**
+ * コードは、同梱した JetBrains Mono (SIL OFL) で描く。日本語の文字 (コメントなど) は、
+ * 続く Noto Sans JP で描かれる。
+ */
+export const MONO_NAME = "JetBrains Mono";
+export const MONO_FAMILY = `"${MONO_NAME}", "${FONT_NAME}", monospace`;
 
 export function background(theme: Theme): CSSProperties {
   return {
