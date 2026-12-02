@@ -1,6 +1,7 @@
 import { AbsoluteFill } from "remotion";
 import { THUMBNAIL } from "../frames.js";
 import type { RenderInput } from "../schema.js";
+import { sanitizeRenderInput } from "../text.js";
 import { fitTitle } from "../title-fit.js";
 import { pickTheme } from "../theme.js";
 import { background } from "./style.js";
@@ -17,7 +18,8 @@ const TITLE_FONT_SIZES = [100, 88, 76, 64] as const;
 const TITLE_MAX_LINES = 3;
 
 /** サムネイル。テーマの色と題材の文字だけで作る (スクリーンショット・ロゴ・外の画像は使わない)。 */
-export function Thumbnail({ input }: { input: RenderInput }) {
+export function Thumbnail({ input: rawInput }: { input: RenderInput }) {
+  const input = sanitizeRenderInput(rawInput);
   const theme = pickTheme(input.theme, input.topic.title);
   const { fontSize, lines } = fitTitle(input.topic.title, {
     widthPx: THUMBNAIL.width - 140,

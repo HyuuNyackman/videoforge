@@ -34,10 +34,63 @@ function units(text: string): string[] {
   return out;
 }
 
+const HAN = /^\p{Script=Han}/u;
+const KATAKANA = /^[\p{Script=Katakana}]/u;
+const ENDS_HAN = /\p{Script=Han}$/u;
+/** 1 字の語を前の語につなげるのは、前の語がこの字数より短いときだけ (漢字だらけの長い文が 1 語にならないように) */
+const MAX_GLUED_CHARS = 8;
+const ENDS_KATAKANA = /\p{Script=Katakana}$/u;
+
+/**
+ * 語の区切りが細かすぎる所をつなげる。1 字だけの漢字・カタカナの語 (「低」「点」「ト」) は、
+ * 同じ文字種で終わる前の語、なければ漢字・カタカナで始まる次の語にくっつける (「低コスト」「注意点」)。
+ * 中黒 (・) は、前後の語とひと続きにする (「高速・低コスト」)。
+ */
+function glueCompounds(parts: string[]): string[] {
+  const out: string[] = [];
+  let single = "";
+  const push = (part: string) => {
+    const joined = single + part;
+    single = "";
+    out.push(joined);
+  };
+  for (const part of parts) {
+    const isSingle = [...part].length === 1 && (HAN.test(part) || KATAKANA.test(part));
+    const last = out[out.length - 1];
+    if (single !== "") {
+      if (HAN.test(part) || KATAKANA.test(part)) push(part);
+      else {
+        push("");
+        out.push(part);
+      }
+    } else if (
+      isSingle &&
+      last !== undefined &&
+      [...last].length < MAX_GLUED_CHARS &&
+      ((HAN.test(part) && ENDS_HAN.test(last)) || (KATAKANA.test(part) && ENDS_KATAKANA.test(last)))
+    ) {
+      out[out.length - 1] = last + part;
+    } else if (isSingle) {
+      single = part;
+    } else out.push(part);
+  }
+  if (single !== "") out.push(single);
+
+  const glued: string[] = [];
+  for (let i = 0; i < out.length; i++) {
+    const part = out[i] ?? "";
+    const last = glued[glued.length - 1];
+    if (last !== undefined && (part.startsWith("・") || last.endsWith("・"))) {
+      glued[glued.length - 1] = last + part;
+    } else glued.push(part);
+  }
+  return glued;
+}
+
 /** 文節の近似: ひらがなで始まる語 (助詞・活用語尾) は、前の語にくっつける */
 function phrases(parts: string[], maxWidth: number): string[] {
   const groups: string[][] = [];
-  for (const part of parts) {
+  for (const part of glueCompounds(parts)) {
     const last = groups[groups.length - 1];
     if (last && /^\p{Script=Hiragana}/u.test(part)) last.push(part);
     else groups.push([part]);

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FONT_FAMILY, FONT_NAME, MONO_FAMILY } from "./style.js";
+import { FONT_FAMILY, FONT_NAME, MONO_FAMILY, MONO_NAME } from "./style.js";
 
 const dir = new URL(".", import.meta.url).pathname;
 const sources = readdirSync(dir).filter((f) => f.endsWith(".tsx") || f === "style.ts");
@@ -11,11 +11,17 @@ describe("フォントの指定", () => {
     const fonts = new URL("./fonts/", import.meta.url).pathname;
     expect(existsSync(join(fonts, "NotoSansJP-VF.ttf"))).toBe(true);
     expect(readFileSync(join(fonts, "OFL.txt"), "utf8")).toContain("SIL OPEN FONT LICENSE");
+    expect(existsSync(join(fonts, "JetBrainsMono-VF.ttf"))).toBe(true);
+    expect(readFileSync(join(fonts, "OFL-JetBrainsMono.txt"), "utf8")).toContain(
+      "SIL Open Font License",
+    );
   });
 
   it("共通の定数は同梱のフォントを先頭に指す", () => {
     expect(FONT_FAMILY.startsWith(`"${FONT_NAME}"`)).toBe(true);
-    expect(MONO_FAMILY).toBe(FONT_FAMILY);
+    // コードは等幅のフォントを先頭にし、日本語は同梱の Noto Sans JP に落とす
+    expect(MONO_FAMILY.startsWith(`"${MONO_NAME}"`)).toBe(true);
+    expect(MONO_FAMILY).toContain(`"${FONT_NAME}"`);
   });
 
   it("部品の fontFamily は、共通の定数以外を使わない", () => {

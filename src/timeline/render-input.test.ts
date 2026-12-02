@@ -16,3 +16,10 @@ describe("topicCard の題", () => {
     expect(displayTitle(topic, script)).toBe(topic.title);
   });
 });
+
+describe("topicCard の説明", () => {
+  it("HTML の文字参照やタグを取り除いた表示用の文字にする", () => {
+    const withHtml = { ...topic, description: "<p>https:&#x2F;&#x2F;a.example&#x2F;x</p>" };
+    expect(topicCard(withHtml, fixtureScript(topic.key)).description).toBe("https://a.example/x");
+  });
+});

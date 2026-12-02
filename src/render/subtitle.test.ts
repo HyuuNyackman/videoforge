@@ -53,3 +53,32 @@ describe("wrapSubtitle", () => {
     expect(wrapSubtitle("", 10)).toEqual([]);
   });
 });
+
+describe("文節を割らない折り返し", () => {
+  const title = "Amazon Ergoとは？高速・低コストなオープンウェイトモデルの特徴と注意点を解説";
+
+  it("「高速・低コストな」は、どの幅でも途中で切れない", () => {
+    for (let max = 8; max <= 30; max++) {
+      for (const line of wrapSubtitle(title, max)) {
+        expect(line).not.toMatch(/低$/);
+        expect(line).not.toMatch(/^コスト/);
+        expect(line).not.toMatch(/・$/);
+        expect(line).not.toMatch(/^・/);
+      }
+      expect(wrapSubtitle(title, max).join("").replace(" ", "")).toBe(title.replace(" ", ""));
+    }
+  });
+
+  it("1 字の漢字・カタカナは、前後の語につなげる (注意点・ウェイト)", () => {
+    for (let max = 8; max <= 30; max++) {
+      for (const line of wrapSubtitle(title, max)) {
+        expect(line).not.toMatch(/^点/);
+        expect(line).not.toMatch(/^ト/);
+      }
+    }
+  });
+
+  it("サムネイルの幅 (1140px、字 100px) の折り返しで「低コスト」が割れない", () => {
+    expect(wrapSubtitle(title, 1140 / 100)).toContain("高速・低コストな");
+  });
+});
