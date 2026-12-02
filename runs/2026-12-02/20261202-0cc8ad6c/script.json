@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "https://www.aboutamazon.com/amazon-ergo",
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "AIナレーター"
+    }
+  ],
+  "sections": [
+    {
+      "id": "sec-hook",
+      "role": "hook",
+      "heading": "Amazonがオープンウェイトモデルを公開",
+      "visual": {
+        "component": "title",
+        "heading": "Amazon Ergo",
+        "sub": "高速・低コストなオープンウェイトモデル"
+      },
+      "lines": [
+        {
+          "id": "hook-1",
+          "speaker": "narrator",
+          "text": "Amazonから、新しいオープンウェイトモデル「Amazon Ergo」が公開されました。"
+        },
+        {
+          "id": "hook-2",
+          "speaker": "narrator",
+          "text": "高速で低コストに動かせるのが特徴で、開発者の間で注目を集めています。"
+        },
+        {
+          "id": "hook-3",
+          "speaker": "narrator",
+          "text": "今回は、このモデルの概要や使いどころ、注意点を分かりやすく解説します。"
+        }
+      ]
+    },
+    {
+      "id": "sec-overview",
+      "role": "overview",
+      "heading": "Amazon Ergoとは",
+      "visual": {
+        "component": "articleCard"
+      },
+      "lines": [
+        {
+          "id": "overview-1",
+          "speaker": "narrator",
+          "text": "Amazon Ergoは、Amazonが発表したオープンウェイトの言語モデルです。"
+        },
+        {
+          "id": "overview-2",
+          "speaker": "narrator",
+          "text": "重みデータが公開されているため、手元の環境や自社のサーバーで動かして利用できます。"
+        },
+        {
+          "id": "overview-3",
+          "speaker": "narrator",
+          "text": "Hugging Faceの公式ページでも公開されており、すぐに試せる環境が整っています。"
+        }
+      ]
+    },
+    {
+      "id": "sec-detail",
+      "role": "detail",
+      "heading": "注目される理由と特徴",
+      "visual": {
+        "component": "bullets",
+        "items": [
+          "高速な推論処理",
+          "運用コストを抑えやすい設計",
+          "Hugging Faceから入手可能"
+        ]
+      },
+      "lines": [
+        {
+          "id": "detail-1",
+          "speaker": "narrator",
+          "text": "今注目されている最大の理由は、処理の速さとコストの低さにあります。"
+        },
+        {
+          "id": "detail-2",
+          "speaker": "narrator",
+          "text": "大規模なモデルは高性能な反面、動かすための計算コストが高くなりがちです。"
+        },
+        {
+          "id": "detail-3",
+          "speaker": "narrator",
+          "text": "Ergoは実用的な速度とコストのバランスを意識して作られており、日常的な開発に組み込みやすいのが強みです。"
+        }
+      ]
+    },
+    {
+      "id": "sec-usecase",
+      "role": "usecase",
+      "heading": "想定される使いどころ",
+      "visual": {
+        "component": "bullets",
+        "items": [
+          "レスポンス速度が求められるアプリ",
+          "コストを抑えたい大量のリクエスト処理",
+          "自社環境でのカスタマイズ利用"
+        ]
+      },
+      "lines": [
+        {
+          "id": "usecase-1",
+          "speaker": "narrator",
+          "text": "具体的な使いどころとしては、まずレスポンスの速さが求められるチャットや検索補助などのアプリが挙げられます。"
+        },
+        {
+          "id": "usecase-2",
+          "speaker": "narrator",
+          "text": "また、大量のテキストを低コストで処理したいバッチ処理にも向いています。"
+        },
+        {
+          "id": "usecase-3",
+          "speaker": "narrator",
+          "text": "オープンウェイトであるため、自社のデータに合わせて微調整し、独自の環境で運用したい場合にも適しています。"
+        }
+      ]
+    },
+    {
+      "id": "sec-caveat",
+      "role": "caveat",
+      "heading": "導入時の注意点",
+      "visual": {
+        "component": "bullets",
+        "items": [
+          "ライセンス条件の確認が必要",
+          "複雑な推論では大型モデルに劣る場合がある",
+          "自前運用にはインフラ管理が必要"
+        ]
+      },
+      "lines": [
+        {
+          "id": "caveat-1",
+          "speaker": "narrator",
+          "text": "一方で、導入する際にはいくつか注意点もあります。"
+        },
+        {
+          "id": "caveat-2",
+          "speaker": "narrator",
+          "text": "商用利用や再配布を行う場合は、公開されているライセンス条件を事前にしっかり確認する必要があります。"
+        },
+        {
+          "id": "caveat-3",
+          "speaker": "narrator",
+          "text": "また、高速・低コストを重視した設計のため、非常に複雑な推論や高度な専門知識を要する場面では、より大型のモデルの方が適している場合があります。"
+        },
+        {
+          "id": "caveat-4",
+          "speaker": "narrator",
+          "text": "手元の環境で動かす場合は、GPUなどのインフラ管理も自分たちで行う必要がある点に留意してください。"
+        }
+      ]
+    },
+    {
+      "id": "sec-summary",
+      "role": "summary",
+      "heading": "まとめ",
+      "visual": {
+        "component": "title",
+        "heading": "Amazon Ergo",
+        "sub": "実用的なオープンモデルの新たな選択肢"
+      },
+      "lines": [
+        {
+          "id": "summary-1",
+          "speaker": "narrator",
+          "text": "Amazon Ergoは、速さとコストのバランスに優れたオープンウェイトモデルです。"
+        },
+        {
+          "id": "summary-2",
+          "speaker": "narrator",
+          "text": "Hugging Faceから手軽に入手できるため、まずは小さく試して自社の用途に合うか検証してみるのがおすすめです。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [
+    {
+      "surface": "Amazon",
+      "reading": "アマゾン"
+    },
+    {
+      "surface": "Ergo",
+      "reading": "エルゴ"
+    },
+    {
+      "surface": "Hugging Face",
+      "reading": "ハギングフェイス"
+    }
+  ],
+  "shorts": {
+    "sectionIds": [
+      "sec-overview",
+      "sec-detail"
+    ],
+    "hook": {
+      "id": "shorts-hook",
+      "speaker": "narrator",
+      "text": "Amazonが高速で低コストなオープンモデル「Ergo」を公開しました！"
+    },
+    "outro": {
+      "id": "shorts-outro",
+      "speaker": "narrator",
+      "text": "具体的な使いどころや注意点は、本編で詳しく解説しています。"
+    }
+  },
+  "metadata": {
+    "title": "Amazon Ergoとは？高速・低コストなオープンウェイトモデルの特徴と注意点を解説",
+    "shortsTitle": "Amazonが公開した高速オープンモデル「Ergo」とは？",
+    "summary": "Amazonが公開した高速・低コストなオープンウェイトモデル「Amazon Ergo」の概要、注目される理由、想定される使いどころ、導入時の注意点を解説します。",
+    "tags": [
+      "Amazon",
+      "Amazon Ergo",
+      "オープンウェイト",
+      "LLM",
+      "Hugging Face"
+    ]
+  }
+}

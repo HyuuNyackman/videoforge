@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261202-0cc8ad6c",
+  "archivedAt": "2026-12-02T08:12:57.452Z",
+  "code": {
+    "sha": "49d408aa6f9d73d5ad0664226dd28d93e15e8821"
+  },
+  "config": {
+    "sources": [
+      "github-search",
+      "rss",
+      "hn"
+    ],
+    "formats": [
+      "landscape",
+      "shorts"
+    ],
+    "runsDir": "runs",
+    "dedupe": {
+      "publishedDays": 90,
+      "selectedDays": 3
+    },
+    "youtube": {
+      "containsSyntheticMedia": false
+    },
+    "llm": {
+      "geminiModels": [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite"
+      ],
+      "models": {
+        "gemini-4-hydrogen": {
+          "thinkingLevel": "low",
+          "timeoutMs": 90000
+        }
+      },
+      "retry": {
+        "retryWaitMs": 15000,
+        "rounds": 2,
+        "roundGapMs": 60000
+      },
+      "maxCallsPerRun": 24,
+      "maxCallsPerModel": 8,
+      "maxTotalMs": 1500000
+    },
+    "speech": {
+      "engine": "voicevox",
+      "speed": 1,
+      "voices": {
+        "narrator": {
+          "styleId": 8,
+          "characterName": "春日部つむぎ"
+        }
+      }
+    },
+    "timeline": {
+      "lineGapMs": 250,
+      "sectionGapMs": 600,
+      "shortsLineGapMs": 150,
+      "shortsSectionGapMs": 400,
+      "shortsMaxMs": 58000
+    },
+    "theme": "auto",
+    "bgm": {
+      "enabled": false,
+      "files": []
+    }
+  },
+  "llm": {
+    "client": "gemini",
+    "model": "gemini-4-hydrogen",
+    "attempts": 1,
+    "promptVersion": "script-3"
+  },
+  "speech": {
+    "engine": "voicevox",
+    "engineVersion": "0.26.2",
+    "speed": 1,
+    "voices": {
+      "narrator": {
+        "styleId": 8,
+        "characterName": "春日部つむぎ"
+      }
+    }
+  },
+  "remotion": {
+    "version": "4.0.547"
+  },
+  "stages": {
+    "collect": {
+      "inputHash": "e8e62d29b8c16c52f94f714cc630a66fce258d244813ac06023bba0b4eafcae4",
+      "outputs": [
+        "candidates.json"
+      ],
+      "finishedAt": "2026-12-02T08:07:03.549Z",
+      "dryRun": false
+    },
+    "select": {
+      "inputHash": "39e54665a384aae0834796efbddba5acffa3f188c2d678e5012e5c891ef25269",
+      "outputs": [
+        "topic.json"
+      ],
+      "finishedAt": "2026-12-02T08:07:09.964Z",
+      "dryRun": false,
+      "llm": {
+        "model": "gemini-4-hydrogen",
+        "schemaForm": "schema",
+        "calls": 1,
+        "retries": 0
+      }
+    },
+    "script": {
+      "inputHash": "fb3dc8892e616b7204195f54a931521b56b5c012ffd028d5244e8c8ab89b631f",
+      "outputs": [
+        "script.json",
+        "script.check.json",
+        "pronunciation-report.json"
+      ],
+      "finishedAt": "2026-12-02T08:07:21.505Z",
+      "dryRun": false,
+      "llm": {
+        "model": "gemini-4-hydrogen",
+        "schemaForm": "schema",
+        "calls": 1,
+        "retries": 0
+      }
+    },
+    "synth": {
+      "inputHash": "fb81f679c56ce5d513e5740a7cc531c5124a71180cb03041f9f5f2f17a0b6533",
+      "outputs": [
+        "render-input",
+        "credits.json",
+        "shorts-status.json"
+      ],
+      "finishedAt": "2026-12-02T08:09:47.370Z",
+      "dryRun": false
+    },
+    "render": {
+      "inputHash": "653567e0ce4f6f7096ec58e39f54061aacc0d283d118cba346a827c643e0c5e4",
+      "outputs": [
+        "out/landscape.mp4",
+        "out/thumbnail.png"
+      ],
+      "finishedAt": "2026-12-02T08:12:56.968Z",
+      "dryRun": false
+    },
+    "plan": {
+      "inputHash": "07050f2aeaa3a490c9f6615889b68f9061cbad24d33f4816585f8580a4bff5c1",
+      "outputs": [
+        "publish.json"
+      ],
+      "finishedAt": "2026-12-02T08:12:56.981Z",
+      "dryRun": false
+    }
+  },
+  "files": [
+    {
+      "path": "topic.json",
+      "bytes": 1164
+    },
+    {
+      "path": "script.json",
+      "bytes": 7539
+    },
+    {
+      "path": "script.check.json",
+      "bytes": 193
+    },
+    {
+      "path": "pronunciation-report.json",
+      "bytes": 407
+    },
+    {
+      "path": "shorts-status.json",
+      "bytes": 45
+    },
+    {
+      "path": "credits.json",
+      "bytes": 36
+    },
+    {
+      "path": "render-input/render-input.json",
+      "bytes": 10554
+    },
+    {
+      "path": "publish.json",
+      "bytes": 862
+    }
+  ],
+  "totalBytes": 20800
+}

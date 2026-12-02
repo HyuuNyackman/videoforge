@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "problems": [],
+  "stats": {
+    "copyRatio": 0.013024602026049204
+  },
+  "client": "gemini",
+  "model": "gemini-4-hydrogen",
+  "attempts": 1,
+  "promptVersion": "script-3"
+}

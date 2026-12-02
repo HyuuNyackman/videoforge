@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "https://www.aboutamazon.com/amazon-ergo",
+  "titles": {
+    "landscape": "Amazon Ergoとは？高速・低コストなオープンウェイトモデルの特徴と注意点を解説",
+    "shorts": "Amazonが公開した高速オープンモデル「Ergo」とは？"
+  },
+  "summary": "Amazonが公開した高速・低コストなオープンウェイトモデル「Amazon Ergo」の概要、注目される理由、想定される使いどころ、導入時の注意点を解説します。",
+  "tags": [
+    "Amazon",
+    "Amazon Ergo",
+    "オープンウェイト",
+    "LLM",
+    "Hugging Face"
+  ],
+  "sources": [
+    {
+      "title": "Amazon Ergo: A fast, cost-effective open-weights model",
+      "url": "https://www.aboutamazon.com/amazon-ergo"
+    }
+  ],
+  "credits": [
+    "VOICEVOX:春日部つむぎ"
+  ]
+}

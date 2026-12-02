@@ -1,0 +1,12 @@
+{
+  "key": "https://www.aboutamazon.com/amazon-ergo",
+  "kind": "news",
+  "sourceId": "hn",
+  "title": "Amazon Ergo: A fast, cost-effective open-weights model",
+  "url": "https://www.aboutamazon.com/amazon-ergo",
+  "description": "https:&#x2F;&#x2F;techcrunch.com&#x2F;2026&#x2F;12&#x2F;01&#x2F;amazon-releases-its-first-... https:&#x2F;&#x2F;huggingface.co&#x2F;Amazon-FMR&#x2F;Ergo , https:&#x2F;&#x2F;huggingface.co&#x2F;collections&#x2F;Amazon-FMR&#x2F;amazon-ergo",
+  "publishedAt": "2026-12-01T17:52:30.000Z",
+  "excerpt": "https:&#x2F;&#x2F;techcrunch.com&#x2F;2026&#x2F;12&#x2F;01&#x2F;amazon-releases-its-first-... https:&#x2F;&#x2F;huggingface.co&#x2F;Amazon-FMR&#x2F;Ergo , https:&#x2F;&#x2F;huggingface.co&#x2F;collections&#x2F;Amazon-FMR&#x2F;amazon-ergo",
+  "reason": "Amazonが公開した高速・低コストなオープンウェイトモデルであり、話題性と実用性の両面で開発者の関心が非常に高いためです。他のオープンモデルとの位置づけの違いや、Hugging Face等を通じた実際の活用方法・注意点を解説する価値があります。",
+  "selectedAt": "2026-12-02T08:07:03.551Z"
+}

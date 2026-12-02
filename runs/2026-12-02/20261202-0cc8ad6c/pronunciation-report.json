@@ -1,0 +1,27 @@
+{
+  "proposals": [
+    {
+      "surface": "Amazon",
+      "reading": "アマゾン"
+    },
+    {
+      "surface": "Ergo",
+      "reading": "エルゴ"
+    },
+    {
+      "surface": "Hugging Face",
+      "reading": "ハギングフェイス"
+    }
+  ],
+  "unregistered": [
+    {
+      "surface": "Hugging",
+      "count": 2
+    },
+    {
+      "surface": "Face",
+      "count": 2
+    }
+  ],
+  "dropped": []
+}
