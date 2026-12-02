@@ -1,3 +1,4 @@
+import { shortsTargetChars } from "../core/config.js";
 import { Script, scriptJsonSchema } from "../core/script-schema.js";
 import type { Topic } from "../core/types.js";
 import {
@@ -30,6 +31,8 @@ export interface GenerateScriptOptions {
   dictionary: PronunciationDictionary;
   /** 台本の検査の設定 (侮辱の語)。省くと語の検査はしない */
   policy?: ScriptPolicy;
+  /** Shorts の目標の長さ (ミリ秒) と話す速さ (文字/秒)。省くと設定の既定 (30 秒・5 文字/秒) */
+  shorts?: { targetMs: number; charsPerSecond: number };
   log?: (message: string) => void;
 }
 
@@ -82,6 +85,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
   const log = options.log ?? (() => {});
   const jsonSchema = withVisualComponentEnum(toLlmJsonSchema(scriptJsonSchema()));
   const dictionarySurfaces = dictionary.entries.map((entry) => entry.surface);
+  const shorts = options.shorts ?? { targetMs: 30_000, charsPerSecond: 5 };
   const failures: string[] = [];
   /** 1 日の無料枠を使い切って、使えなかったモデル */
   const exhausted = new Set<string>();
@@ -99,6 +103,11 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
           prompt: buildPrompt({
             topic,
             dictionarySurfaces,
+            shortsTargetChars: shortsTargetChars({
+              shortsTargetMs: shorts.targetMs,
+              charsPerSecond: shorts.charsPerSecond,
+            }),
+            shortsTargetSeconds: Math.round(shorts.targetMs / 1000),
             ...(problems ? { problems } : {}),
           }),
           jsonSchema,

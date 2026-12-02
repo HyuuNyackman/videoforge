@@ -234,6 +234,16 @@ pnpm vf voices say "pnpm の CLI を試す" --engine voicevox --voice 3 --dict b
   - `index.html`: ブラウザで開くと、文ごとに声を並べ、辞書なし・ありを隣に置いた表で聞き比べられます
 - RTF は、合成の秒数 ÷ 音声の秒数 (小さいほど速い) です。声ごとの最初の 1 回は、モデルの読み込みを含む温めなので、測らずに捨てます。`--repeat` の回数だけ合成した中央値を使います (既定 1)。手元の PC の値で、Actions の速さではありません。
 
+## Shorts の長さ
+
+Shorts は、目標 30 秒・上限 35 秒です。`config/videoforge.json` の `timeline` で変えます。
+
+- `shortsTargetMs`: 目標の長さ (ミリ秒)。既定は 30000。
+- `shortsMaxMs`: 上限 (ミリ秒)。既定は 35000。`shortsTargetMs` 以下にはできません。
+- `charsPerSecond`: 声の話す速さ (文字/秒)。既定は 5 (春日部つむぎ、話速 1.0 のおよその値)。
+
+台本の生成では、目標の長さ × `charsPerSecond` (既定は 150 字) を、つかみ・締めを含む字数の目安としてモデルに伝え、その字数に収まる節を選ばせます。つかみは、冒頭の 2〜3 秒で題材が分かる一言です。音声を合成したあとの長さが上限を超えたときは、選んだ節の後ろのセリフから外して収めます。声や話速を変えたら、`charsPerSecond` を見直してください。
+
 ## 声の変え方
 
 声は `config/videoforge.json` の `speech.voices.narrator` の 1 か所で決まります。

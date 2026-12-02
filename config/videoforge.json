@@ -29,7 +29,9 @@
     "sectionGapMs": 600,
     "shortsLineGapMs": 150,
     "shortsSectionGapMs": 400,
-    "shortsMaxMs": 58000
+    "shortsTargetMs": 30000,
+    "shortsMaxMs": 35000,
+    "charsPerSecond": 5
   },
   "theme": "auto",
   "bgm": { "enabled": false, "files": [] }

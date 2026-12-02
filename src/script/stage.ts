@@ -77,7 +77,8 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
     name: "script",
     inputs: [TOPIC_FILE],
     outputs: [SCRIPT_FILE, SCRIPT_CHECK_FILE, PRONUNCIATION_REPORT_FILE],
-    hashExtra: (ctx) => `${PROMPT_VERSION}:${ctx.dryRun}`,
+    hashExtra: (ctx) =>
+      `${PROMPT_VERSION}:${ctx.dryRun}:${ctx.config.timeline.shortsTargetMs}:${ctx.config.timeline.charsPerSecond}`,
     run: async (ctx) => {
       const usageBefore = usage.snapshot();
       const topic = Topic.parse(JSON.parse(await readFile(join(ctx.runDir, TOPIC_FILE), "utf8")));
@@ -107,6 +108,10 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
           topic,
           dictionary,
           policy,
+          shorts: {
+            targetMs: ctx.config.timeline.shortsTargetMs,
+            charsPerSecond: ctx.config.timeline.charsPerSecond,
+          },
           log: ctx.log,
         });
       }

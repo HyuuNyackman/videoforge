@@ -73,6 +73,17 @@ describe("buildShorts", () => {
     expect(result.droppedLineIds).toEqual([]);
   });
 
+  it("35 秒を超えたら、後ろの節から外して収める", () => {
+    const wide: Script = structuredClone(script);
+    wide.sections[3]!.lines.push({ id: "s4-l2", speaker: "narrator", text: "後ろ" });
+    const ids = [...wide.sections.flatMap((s) => s.lines.map((l) => l.id)), "sh-hook", "sh-outro"];
+    const durations = new Map(ids.map((id) => [id, 8000]));
+    // hook + s3-l1 + s4-l1 + s4-l2 + outro = 40 秒 + 間 → 35 秒を超える
+    const result = buildShorts(wide, durations, shortsGaps, 35_000);
+    expect(result.droppedLineIds).toEqual(["s4-l2"]);
+    expect(result.timeline!.durationMs).toBeLessThanOrEqual(35_000);
+  });
+
   it("58 秒を超えたら、選んだ節の後ろのセリフから外す", () => {
     const wide: Script = structuredClone(script);
     wide.sections[2]!.lines.push({ id: "s3-l2", speaker: "narrator", text: "二つ目" });
