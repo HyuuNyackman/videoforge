@@ -91,6 +91,23 @@ describe("parseConfig", () => {
     ).toThrow();
   });
 
+  it("段ごとのモデルの設定は、既定では文を書く段の Gemini 4 Hydrogen だけ high・180 秒で、設定で上書きできる", () => {
+    expect(parseConfig({ sources: ["hn"] }).llm.stageModels).toEqual({
+      write: { "gemini-4-hydrogen": { thinkingLevel: "high", timeoutMs: 180_000 } },
+    });
+    const custom = parseConfig({
+      sources: ["hn"],
+      llm: { stageModels: { review: { "claude-haiku-5-5": { effort: "high" } } } },
+    }).llm;
+    expect(custom.stageModels).toEqual({ review: { "claude-haiku-5-5": { effort: "high" } } });
+    expect(() =>
+      parseConfig({
+        sources: ["hn"],
+        llm: { stageModels: { write: { "gemini-4-hydrogen": { thinking: "high" } } } },
+      }),
+    ).toThrow();
+  });
+
   it("LLM の回数の上限・モデルごとの設定の既定と上書き。やり直しの設定は受け付けない", () => {
     const { llm } = parseConfig({ sources: ["hn"] });
     expect(llm.maxTotalMs).toBe(25 * 60_000);

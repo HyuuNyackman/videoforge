@@ -18,7 +18,8 @@ import type { ModelSettings } from "./types.js";
 //   `gemini-3.1-flash-lite-preview` は停止済みなので使わない。
 // - thinking の水準 (公式の thinking のページ、確かめた日: 2026-12-01): Hydrogen は `low`・`medium`・
 //   `high`・`xhigh` (既定 `high`、`minimal` と無効化は不可)。3.8 Flash は `low`〜`high` (既定 `medium`)。
-//   台本は JSON スキーマの出力で深い推論は要らないので、Hydrogen は `low` にする。
+//   台本は JSON スキーマの出力で深い推論は要らないので、Hydrogen は `low` にする。ただし文を書く段だけは
+//   `high` にする (`DEFAULT_STAGE_MODEL_SETTINGS`)。
 // モデル名と無料枠は版ごとに変わるので、見直すときは公式の一覧を確かめてから書き換える。
 
 /** LLM を呼ぶ段。題材選び (select)・事実の整理 (facts)・構成 (outline)・文を書く (write)・見直し (review) */
@@ -119,6 +120,20 @@ export const DEFAULT_MODEL_SETTINGS: Readonly<Record<string, ModelSettings>> = {
   "gemini-4-hydrogen": { thinkingLevel: "low", timeoutMs: 90_000 },
   "claude-haiku-5-5": { effort: "medium" },
   "claude-sonnet-5-5": { effort: "medium" },
+};
+
+/**
+ * 段ごとに上書きする設定 (段 → モデル → 設定)。書いていない段とモデルは、`DEFAULT_MODEL_SETTINGS` を使う。
+ * 文を書く段の Gemini 4 Hydrogen は、語りの言い回しを考えるため thinking を `high` にする。
+ * 他の段は `low` のまま。thinking の水準は公式の thinking のページ
+ * (https://ai.google.dev/gemini-api/docs/thinking。確かめた日: 2026-12-03) で、Hydrogen は
+ * `low`・`medium`・`high`・`xhigh` を受け付け、既定は `high`。`high` は受け付けるので、`medium` にはしない。
+ * タイムアウトは 180 秒。thinking の分だけ 1 回の呼び出しが長くなるため。
+ */
+export const DEFAULT_STAGE_MODEL_SETTINGS: Readonly<
+  Partial<Record<LlmStage, Readonly<Record<string, ModelSettings>>>>
+> = {
+  write: { "gemini-4-hydrogen": { thinkingLevel: "high", timeoutMs: 180_000 } },
 };
 
 /**

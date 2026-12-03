@@ -3,6 +3,7 @@ import {
   MAX_ENUM_VALUES,
   createGeminiClient,
   llmClientsFromEnv,
+  llmStageClientsFromEnv,
   toLlmJsonSchema,
   LlmError,
 } from "./index.js";
@@ -283,6 +284,36 @@ describe("llmClientsFromEnv", () => {
     await clients[0]!.generateJson(request);
     await clients[1]!.generateJson(request);
     expect(spy.mock.calls.map(([ms]) => ms)).toEqual([12_345, 120_000]);
+    spy.mockRestore();
+  });
+});
+
+describe("段ごとのモデルの設定", () => {
+  it("文を書く段の Gemini 4 Hydrogen は thinking が high・180 秒、ほかの段は low・90 秒で送られる", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    const fetch = reply({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }],
+    });
+    const clients = llmStageClientsFromEnv(
+      { GEMINI_API_KEY: "g" },
+      {
+        fetch,
+        settings: {
+          modelOrder: ["gemini-4-hydrogen"],
+          stageModelOrder: { write: ["gemini-4-hydrogen"] },
+        },
+      },
+    );
+    await clients.stages.write![0]!.generateJson(request);
+    await clients.default[0]!.generateJson(request);
+    const [writeCall, defaultCall] = fetch.mock.calls as unknown as [string, RequestInit][];
+    expect(JSON.parse(writeCall![1].body as string).generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: "high",
+    });
+    expect(JSON.parse(defaultCall![1].body as string).generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: "low",
+    });
+    expect(spy.mock.calls.map(([ms]) => ms)).toEqual([180_000, 90_000]);
     spy.mockRestore();
   });
 });
