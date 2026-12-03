@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import {
   DEFAULT_MODEL_ORDER,
+  DEFAULT_WRITE_MODEL_ORDER,
+  LLM_STAGES,
   DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MODEL_SETTINGS,
@@ -16,6 +18,16 @@ export class ConfigError extends Error {
 
 /** `articleBody.maxChars` に書ける最大の値 (台本の材料に入れるときの上限も、これ) */
 export const ARTICLE_BODY_MAX_CHARS_LIMIT = 30_000;
+
+/** モデルの API 名を使う順に並べたもの。空・重複・提供元が分からない名前は受け付けない */
+const ModelOrder = z
+  .array(z.string().min(1))
+  .min(1)
+  .refine((models) => new Set(models).size === models.length, "同じモデルを 2 回書けません")
+  .refine(
+    (models) => models.every((model) => providerOf(model) !== undefined),
+    "モデル名は gemini- か claude- で始めてください",
+  );
 
 const SourceId = z.enum(["github-search", "rss", "hn"]);
 
@@ -52,15 +64,14 @@ export const Config = z.strictObject({
        * 各モデルは 1 回の呼び出しにつき 1 度だけ試し、失敗したら次へ回る (同じモデルでのやり直し・待ち・周回はしない)。
        * キーがない提供元のモデルは飛ばす。Gemini の無料枠の回数は、モデルごとに別。
        */
-      modelOrder: z
-        .array(z.string().min(1))
-        .min(1)
-        .refine((models) => new Set(models).size === models.length, "同じモデルを 2 回書けません")
-        .refine(
-          (models) => models.every((model) => providerOf(model) !== undefined),
-          "モデル名は gemini- か claude- で始めてください",
-        )
-        .default([...DEFAULT_MODEL_ORDER]),
+      modelOrder: ModelOrder.default([...DEFAULT_MODEL_ORDER]),
+      /**
+       * 段 (`select`・`facts`・`outline`・`write`・`review`) ごとのモデルの順。書いていない段は `modelOrder` を使う。
+       * 既定は、文を書く段 (`write`) だけ、頭の良い Claude Sonnet 5.5 を 2 番目に入れる。
+       */
+      stageModelOrder: z
+        .partialRecord(z.enum(LLM_STAGES), ModelOrder)
+        .default(() => ({ write: [...DEFAULT_WRITE_MODEL_ORDER] })),
       /** モデルごとの thinking (Gemini)・effort (Claude) とタイムアウト。書いていないモデルは、モデルの既定と全体の既定 */
       models: z
         .record(

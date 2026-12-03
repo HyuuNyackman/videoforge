@@ -7,6 +7,7 @@ import {
   LlmUsage,
   toClaudeJsonSchema,
 } from "./index.js";
+import { estimateClaudeCostUsd } from "./models.js";
 import { toLlmJsonSchema } from "./schema.js";
 
 const request = {
@@ -170,6 +171,32 @@ describe("createClaudeClient", () => {
     expect(body).not.toHaveProperty("output_config");
     const messages = body["messages"] as { content: string }[];
     expect(messages[0]!.content).toContain(JSON.stringify(request.jsonSchema));
+  });
+});
+
+describe("Claude Sonnet 5.5", () => {
+  it("effort は medium を明示し、thinking・サンプリングは送らない。既定の設定にも入っている", async () => {
+    const fetch = reply(message({ model: "claude-sonnet-5-5" }));
+    const [, sonnet] = llmClientsFromEnv(
+      { ANTHROPIC_API_KEY: "a" },
+      { claudeFetch: fetch, settings: { modelOrder: ["claude-haiku-5-5", "claude-sonnet-5-5"] } },
+    );
+    expect(sonnet!.model).toBe("claude-sonnet-5-5");
+    await sonnet!.generateJson(request);
+    const body = bodyOf(fetch);
+    expect(body["model"]).toBe("claude-sonnet-5-5");
+    expect(body["output_config"]).toMatchObject({ effort: "medium" });
+    for (const key of ["thinking", "temperature", "top_p", "top_k"]) {
+      expect(body).not.toHaveProperty(key);
+    }
+  });
+
+  it("概算の費用は、Sonnet が入力 $2・出力 $10、Haiku は 100K を超えると高い単価", () => {
+    expect(estimateClaudeCostUsd("claude-sonnet-5-5", 1_000_000, 1_000_000)).toBe(12);
+    expect(estimateClaudeCostUsd("claude-sonnet-5-5", 200_000, 0)).toBeCloseTo(0.4);
+    expect(estimateClaudeCostUsd("claude-haiku-5-5", 100_000, 10_000)).toBeCloseTo(0.015);
+    expect(estimateClaudeCostUsd("claude-haiku-5-5", 200_000, 10_000)).toBeCloseTo(0.125);
+    expect(estimateClaudeCostUsd("claude-unknown", 1, 1)).toBeUndefined();
   });
 });
 

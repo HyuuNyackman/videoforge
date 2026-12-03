@@ -21,6 +21,8 @@ export { QuotaExhaustedError, ScriptGenerationError };
 export interface GenerateScriptOptions {
   /** 使う順 (設定のモデルの順)。一時的な失敗のやり直しは、クライアントの側で済んでいる。前のものが失敗したら次へ回す */
   clients: readonly LlmClient[];
+  /** 段ごとの使う順。書いていない段は `clients` を使う (台本を段階に分けて作るときだけ見る) */
+  stageClients?: Partial<Record<"facts" | "outline" | "write" | "review", readonly LlmClient[]>>;
   topic: Topic;
   dictionary: PronunciationDictionary;
   /** 台本の検査の設定 (侮辱の語)。省くと語の検査はしない */

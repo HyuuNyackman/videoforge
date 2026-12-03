@@ -5,11 +5,15 @@
   "dedupe": { "publishedDays": 90, "selectedDays": 3 },
   "llm": {
     "modelOrder": ["gemini-4-hydrogen", "gemini-3.8-flash", "claude-haiku-5-5"],
+    "stageModelOrder": {
+      "write": ["gemini-4-hydrogen", "claude-sonnet-5-5", "gemini-3.8-flash", "claude-haiku-5-5"]
+    },
     "models": {
       "gemini-4-hydrogen": { "thinkingLevel": "low", "timeoutMs": 90000 },
-      "claude-haiku-5-5": { "effort": "medium" }
+      "claude-haiku-5-5": { "effort": "medium" },
+      "claude-sonnet-5-5": { "effort": "medium" }
     },
-    "maxCallsPerRun": 18,
+    "maxCallsPerRun": 20,
     "maxCallsPerModel": 8,
     "maxTotalMs": 1500000
   },

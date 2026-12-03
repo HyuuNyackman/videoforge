@@ -28,6 +28,18 @@
 
 Gemini の無料枠を先に使うので、Claude の呼び出しは、Gemini の 2 つが使えないときだけに限られる。
 
+## 追記 (2026-12-03): 文を書く段の順に Claude Sonnet 5.5 を足す
+
+持ち主の判断で、台本の文を書く段 (語り・Shorts の場面・テロップ) は、頭の良いモデルを優先する。見直しなど、ほかの段は上の順のままにする。
+
+- 段ごとの順を設定 (`llm.stageModelOrder`) に持てるようにする。書いていない段は `llm.modelOrder` を使う。
+- 既定の順は、文を書く段 (`write`) が `gemini-4-hydrogen` → `claude-sonnet-5-5` → `gemini-3.8-flash` → `claude-haiku-5-5`。題材選び・事実の整理・構成・見直しは `gemini-4-hydrogen` → `gemini-3.8-flash` → `claude-haiku-5-5`。各モデルは 1 回ずつで、待ちと周回はしない。
+- 前の段階で失敗したモデルは、後の段階では、その段の順の最後に回す。
+- Claude Sonnet 5.5 の API 名は `claude-sonnet-5-5` (日付の接尾辞はない)。単価は入力 $2・出力 $10 / 100 万トークン (一律)。公式のドキュメントで 2026-12-03 に確かめた。
+- Sonnet 5.5 は、thinking の既定が adaptive、effort の既定が `high`。`thinking: {"type": "disabled"}` と `thinking.budget_tokens` は 400 のエラーになる。thinking は指定せず、`output_config.effort` を `medium` と明示する。サンプリングの値は送らない。
+- `llm.maxCallsPerRun` を 18 回から 20 回にする。すべての呼び出しが全モデルを順に回る最悪で、文を書く段が 4 つ、ほかの 4 つが 3 つずつの 16 回。JSON モードへの送り直しの余裕を足す。
+- 文を書く段で Gemini 4 が使えないとき、有料の Sonnet が呼ばれる。Sonnet は、Haiku の 20 倍の単価なので、費用の目安はログの概算と `manifest.json` のトークン数で見る。
+
 ## Alternatives
 
 - **Claude を先にする**: 品質と可用性は高いが、毎回有料になる。無料枠があるうちは Gemini を先にするほうが安い。
@@ -40,5 +52,6 @@ Gemini の無料枠を先に使うので、Claude の呼び出しは、Gemini �
 
 - Claude の呼び出しは有料。Gemini が長く使えない日は、毎回の実行が Claude で動く。概算の費用はログに出す。上限の目安は、`llm.maxCallsPerRun` と `maxCallsPerModel` で抑える。
 - 同じモデルでやり直さないので、一瞬の失敗でも次のモデルへ回る。Gemini の無料枠は、失敗した呼び出しも数えるので、回数は減るが、品質の違うモデルで書く台本が混ざることがある。台本の段階は、成功したモデルから続ける。
+- Sonnet 5.5 は Haiku 5.5 より単価が高い。Gemini 4 が使えない日は、台本の文を書く段が毎回 Sonnet になる。
 - Haiku 5.5 のトークンは、以前の Haiku より約 30% 多く数えられる。単価と上限は、見直すときに公式の料金のページを確かめる。
 - Claude の構造化出力が、台本のスキーマ (`anyOf` を含む) を受け付けるかは、本物の API で確かめていない。テストはモックで、手元の確認は README の手順で行う。

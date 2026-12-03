@@ -21,6 +21,10 @@ import type { ModelSettings } from "./types.js";
 //   台本は JSON スキーマの出力で深い推論は要らないので、Hydrogen は `low` にする。
 // モデル名と無料枠は版ごとに変わるので、見直すときは公式の一覧を確かめてから書き換える。
 
+/** LLM を呼ぶ段。題材選び (select)・事実の整理 (facts)・構成 (outline)・文を書く (write)・見直し (review) */
+export const LLM_STAGES = ["select", "facts", "outline", "write", "review"] as const;
+export type LlmStage = (typeof LLM_STAGES)[number];
+
 /**
  * 使う順の既定。設定 (`config/videoforge.json` の `llm.modelOrder`) で上書きできる。
  * Gemini の無料枠を先に使い、どちらも使えないときだけ、有料の Claude Haiku に回る。
@@ -31,6 +35,21 @@ export const DEFAULT_MODEL_ORDER: readonly string[] = [
   "gemini-3.8-flash",
   "claude-haiku-5-5",
 ];
+
+/**
+ * 文を書く段 (語り・Shorts の場面・テロップ) の既定の順。頭の良いモデルを優先し、
+ * Gemini 4 Hydrogen の次に Claude Sonnet 5.5 を置く。設定 (`llm.stageModelOrder.write`) で上書きできる。
+ * 書いていない段は、`modelOrder` の順を使う。
+ */
+export const DEFAULT_WRITE_MODEL_ORDER: readonly string[] = [
+  "gemini-4-hydrogen",
+  "claude-sonnet-5-5",
+  "gemini-3.8-flash",
+  "claude-haiku-5-5",
+];
+export const DEFAULT_STAGE_MODEL_ORDER: Readonly<Partial<Record<LlmStage, readonly string[]>>> = {
+  write: DEFAULT_WRITE_MODEL_ORDER,
+};
 export const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 /** モデル名から、どの提供元の API で呼ぶかを決める。知らない名前は `undefined` */
@@ -43,32 +62,50 @@ export function providerOf(model: string): "gemini" | "anthropic" | undefined {
 /**
  * Claude の API のモデル名・単価・出力の上限。公式のドキュメント (モデルの一覧と料金のページ、
  * https://platform.claude.com/docs/en/about-claude/models/overview) で確かめた日: 2026-12-03。
- * - モデル名は `claude-haiku-5-5` (日付の接尾辞はない)。thinking は adaptive が既定で、深さは
- *   `output_config.effort` (既定 `medium`) で決める。`thinking.budget_tokens` (手動の予算) はこのモデルでは
- *   エラーになるので送らない。`temperature` などのサンプリングの値も送らない。
- * - 単価は、100 万トークンあたりの米ドル。入力が 100K トークンを超える呼び出しは、入出力とも高い単価になる。
+ * - モデル名は `claude-haiku-5-5`・`claude-sonnet-5-5` (日付の接尾辞はない)。thinking は adaptive が既定で、
+ *   深さは `output_config.effort` で決める。既定は Haiku が `medium`、Sonnet が `high` なので、
+ *   どちらも `medium` を明示する。
+ * - `thinking.budget_tokens` (手動の予算) と `thinking: {"type": "disabled"}` は、どちらのモデルでも
+ *   400 のエラーになるので送らない (thinking は指定しない)。`temperature` などのサンプリングの値も送らない。
+ * - 単価は、100 万トークンあたりの米ドル。Haiku は、入力が 100K トークンを超える呼び出しだけ、入出力とも
+ *   高い単価になる。Sonnet は一律。
  * - 非ストリーミングの呼び出しでは、`max_tokens` を大きくしすぎると SDK が断るので、台本に足りる 16000 にする。
  *   thinking の分も `max_tokens` に入る。
  */
 export const CLAUDE_HAIKU_MODEL = "claude-haiku-5-5";
-export const CLAUDE_PRICING_USD_PER_MTOK = {
-  input: 0.1,
-  output: 0.5,
-  longInput: 0.5,
-  longOutput: 2.5,
-  longInputThresholdTokens: 100_000,
-} as const;
+export const CLAUDE_SONNET_MODEL = "claude-sonnet-5-5";
+export interface ClaudePricing {
+  input: number;
+  output: number;
+  /** 入力が `longInputThresholdTokens` を超える呼び出しの単価。ないモデルは一律 */
+  longInput?: number;
+  longOutput?: number;
+  longInputThresholdTokens?: number;
+}
+export const CLAUDE_PRICING_USD_PER_MTOK: Readonly<Record<string, ClaudePricing>> = {
+  [CLAUDE_HAIKU_MODEL]: {
+    input: 0.1,
+    output: 0.5,
+    longInput: 0.5,
+    longOutput: 2.5,
+    longInputThresholdTokens: 100_000,
+  },
+  [CLAUDE_SONNET_MODEL]: { input: 2, output: 10 },
+};
 export const CLAUDE_MAX_TOKENS = 16_000;
 
-/** Claude の 1 回の呼び出しの概算の費用 (米ドル)。入力が 100K トークンを超えるなら高い単価で数える */
-export function estimateClaudeCostUsd(inputTokens: number, outputTokens: number): number {
-  const p = CLAUDE_PRICING_USD_PER_MTOK;
-  const long = inputTokens > p.longInputThresholdTokens;
-  return (
-    (inputTokens * (long ? p.longInput : p.input) +
-      outputTokens * (long ? p.longOutput : p.output)) /
-    1_000_000
-  );
+/** Claude の 1 回の呼び出しの概算の費用 (米ドル)。単価を知らないモデルは `undefined` */
+export function estimateClaudeCostUsd(
+  model: string,
+  inputTokens: number,
+  outputTokens: number,
+): number | undefined {
+  const p = CLAUDE_PRICING_USD_PER_MTOK[model];
+  if (!p) return undefined;
+  const long = p.longInputThresholdTokens !== undefined && inputTokens > p.longInputThresholdTokens;
+  const inputRate = long ? (p.longInput ?? p.input) : p.input;
+  const outputRate = long ? (p.longOutput ?? p.output) : p.output;
+  return (inputTokens * inputRate + outputTokens * outputRate) / 1_000_000;
 }
 
 /** 1 回の呼び出しを待つ既定の上限 (ミリ秒) */
@@ -81,19 +118,20 @@ export const LLM_TIMEOUT_MS = 120_000;
 export const DEFAULT_MODEL_SETTINGS: Readonly<Record<string, ModelSettings>> = {
   "gemini-4-hydrogen": { thinkingLevel: "low", timeoutMs: 90_000 },
   "claude-haiku-5-5": { effort: "medium" },
+  "claude-sonnet-5-5": { effort: "medium" },
 };
 
 /**
  * 1 回の実行で LLM を API に実際に送る回数の上限 (使い切りで飛ばしたモデルは数えない)。
- * 台本は 4 つの段階 (事実・構成・書く・見直し) に分け、選定の 1 回と合わせて 5 つの呼び出しがある。
- * 各モデルは呼び出しごとに 1 回だけ試すので、順調なら 5 回。出力の検査に落ちて、すべてのモデルへ回っても
- * 5 × 3 = 15 回。スキーマが断られた Gemini を JSON モードで送り直す分の余裕を見て、18 回。
+ * 呼び出しは 5 つの段 (題材選び・事実・構成・文を書く・見直し)。各モデルは呼び出しごとに 1 回だけ試すので、
+ * 順調なら 5 回。出力の検査に落ちて、すべてのモデルへ回っても、文を書く段が 4 つ、ほかの 4 つが 3 つずつで
+ * 4 + 4 × 3 = 16 回。スキーマが断られた Gemini を JSON モードで送り直す分の余裕を見て、20 回。
  */
-export const DEFAULT_MAX_CALLS_PER_RUN = 18;
+export const DEFAULT_MAX_CALLS_PER_RUN = 20;
 
 /**
  * 1 回の実行で、1 つのモデルを呼ぶ回数の上限。Gemini の 1 日の無料枠は、モデルごとに 20 回 (確かめた日: 2026-12-01)。
- * 台本の段階は成功したモデルから続けるので、順調なら 1 つのモデルに 5 回 (選定 1 + 台本 4) が集まる。
+ * 順調なら、段ごとの先頭のモデル (Gemini 4 Hydrogen) に 5 回 (選定 1 + 台本 4) が集まる。
  * 8 回にすると、1 つのモデルに集まっても 12 回は残り、その日のうちに手で 1 回やり直せる。
  */
 export const DEFAULT_MAX_CALLS_PER_MODEL = 8;

@@ -94,11 +94,6 @@ export async function runLlmStage<T>(options: LlmStageOptions<T>): Promise<LlmSt
   throw error;
 }
 
-/** 成功したクライアントを先頭にして並べ替える。次の段階は、そこから始める (落ちたモデルを呼び直さない) */
-export function startFrom(clients: readonly LlmClient[], index: number): LlmClient[] {
-  return [...clients.slice(index), ...clients.slice(0, index)];
-}
-
 /** JSON の文字列を読む。読めなければ検証の失敗として返す。 */
 export function parseJsonText(text: string): Validation<unknown> {
   try {
