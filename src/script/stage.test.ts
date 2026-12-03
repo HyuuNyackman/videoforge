@@ -1,13 +1,13 @@
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../core/config.js";
 import { readManifest } from "../core/manifest.js";
 import { runStages } from "../core/runner.js";
 import { PronunciationReport } from "../speech/dictionary/index.js";
 import { Script } from "../core/script-schema.js";
-import { createScriptStage } from "./stage.js";
+import { ARTICLE_BODY_FILE, createScriptStage } from "./stage.js";
 import {
   happyReplies,
   stagedClient,
@@ -136,5 +136,81 @@ describe("createScriptStage", () => {
         ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
       }),
     ).rejects.toThrow(/GEMINI_API_KEY/);
+  });
+
+  describe("記事の本文", () => {
+    const SECRET = "本文だけに出てくる、ふしぎな固有の言い回し";
+    const qiita = { ...topic, url: "https://qiita.com/u/items/0123abcd", sourceId: "rss" };
+
+    async function runWith(articleFetch: typeof fetch) {
+      const { runDir, dictionaryPath, config } = await setup();
+      await writeFile(join(runDir, "topic.json"), JSON.stringify(qiita));
+      const client = stagedClient("gemini", happyReplies(topic.key));
+      const logs: string[] = [];
+      const stage = createScriptStage({
+        env: {},
+        dictionaryPath,
+        clients: [client],
+        articleFetch,
+      });
+      await runStages({
+        stages: [stage],
+        to: "script",
+        ctx: { runId: "r", runDir, config, dryRun: false, log: (m) => logs.push(m) },
+      });
+      return { runDir, client, logs };
+    }
+
+    it("Qiita の題材では本文を取って台本の材料に入れ、本文のファイルは段階の終わりに消す", async () => {
+      const api = vi.fn(async () => new Response(JSON.stringify({ body: SECRET })));
+      const { runDir, client, logs } = await runWith(api as unknown as typeof fetch);
+      expect(api).toHaveBeenCalledTimes(1);
+      expect(client.seen[0]!.prompt).toContain(SECRET);
+      // 本文は topic.json にも、ログにも、台本の検査の記録にも入らない。長さと成否だけ
+      expect(await readFile(join(runDir, "topic.json"), "utf8")).not.toContain(SECRET);
+      expect(logs.join("\n")).not.toContain(SECRET);
+      expect(logs.join("\n")).toContain(`記事の本文を取りました (${[...SECRET].length} 文字)`);
+      const check = await readFile(join(runDir, "script.check.json"), "utf8");
+      expect(check).not.toContain(SECRET);
+      expect(JSON.parse(check).articleBody).toEqual({ fetched: true, chars: [...SECRET].length });
+      await expect(access(join(runDir, ARTICLE_BODY_FILE))).rejects.toThrow();
+    });
+
+    it("取れなかったときは警告を出し、要約のままで続ける", async () => {
+      const api = vi.fn(async () => new Response("", { status: 500 }));
+      const { runDir, client, logs } = await runWith(api as unknown as typeof fetch);
+      expect(
+        logs.some((m) => m.includes("警告: 記事の本文を取れなかった") && m.includes("HTTP 500")),
+      ).toBe(true);
+      expect(client.seen[0]!.prompt).not.toContain("[article]");
+      expect(
+        JSON.parse(await readFile(join(runDir, "script.check.json"), "utf8")).articleBody,
+      ).toEqual({
+        fetched: false,
+      });
+      expect(
+        Script.parse(JSON.parse(await readFile(join(runDir, "script.json"), "utf8"))),
+      ).toBeTruthy();
+    });
+
+    it("上限を超えた本文も、警告を出して要約で続ける", async () => {
+      const api = async () => new Response(JSON.stringify({ body: "あ".repeat(13_000) }));
+      const { client, logs } = await runWith(api as unknown as typeof fetch);
+      expect(logs.some((m) => m.includes("本文が長すぎます"))).toBe(true);
+      expect(client.seen[0]!.prompt).not.toContain("[article]");
+    });
+
+    it("dry-run では本文を取りに行かない", async () => {
+      const { runDir, dictionaryPath, config } = await setup();
+      await writeFile(join(runDir, "topic.json"), JSON.stringify(qiita));
+      const api = vi.fn();
+      const stage = createScriptStage({ env: {}, dictionaryPath, articleFetch: api as never });
+      await runStages({
+        stages: [stage],
+        to: "script",
+        ctx: { runId: "r", runDir, config, dryRun: true, log: () => {} },
+      });
+      expect(api).not.toHaveBeenCalled();
+    });
   });
 });

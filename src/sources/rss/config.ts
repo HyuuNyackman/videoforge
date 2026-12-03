@@ -8,6 +8,22 @@ export const FeedConfig = z.strictObject({
   url: z.url(),
   /** GitHub のリポジトリを指さない項目の種類 */
   kind: z.enum(["article", "news", "product"]).default("article"),
+  /**
+   * フィードに全文 (`content:encoded`) がある記事のとき、台本の材料にその本文を使う。
+   * `urlPattern` に合う URL の記事だけが対象 (正規表現)。
+   */
+  fullText: z
+    .strictObject({
+      urlPattern: z.string().refine((p) => {
+        try {
+          new RegExp(p);
+          return true;
+        } catch {
+          return false;
+        }
+      }, "正規表現として読めません"),
+    })
+    .optional(),
 });
 export type FeedConfig = z.infer<typeof FeedConfig>;
 

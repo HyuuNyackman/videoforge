@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { main } from "../cli/main.js";
 import { Config } from "../core/config.js";
+import { ARTICLE_BODY_FILE } from "../script/stage.js";
 import {
   ARCHIVE_ALLOWLIST,
   ArchiveManifest,
@@ -99,6 +100,16 @@ describe("許可の一覧", () => {
     ]);
     expect(names.filter(isHeavyFile)).toEqual([]);
     expect(files.map((f) => f.path).sort()).toEqual(names);
+  });
+});
+
+describe("記事の本文", () => {
+  it("許可の一覧になく、実行のディレクトリにあっても archive に入らない", async () => {
+    expect(ARCHIVE_ALLOWLIST).not.toContain(ARTICLE_BODY_FILE);
+    await put(ARTICLE_BODY_FILE, "記事の本文");
+    const out = join(root, "out-body");
+    await stageArchive({ runDir, outDir: out });
+    expect(await tree(out)).not.toContain(ARTICLE_BODY_FILE);
   });
 });
 

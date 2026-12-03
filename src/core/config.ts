@@ -14,6 +14,9 @@ export class ConfigError extends Error {
   override name = "ConfigError";
 }
 
+/** `articleBody.maxChars` に書ける最大の値 (台本の材料に入れるときの上限も、これ) */
+export const ARTICLE_BODY_MAX_CHARS_LIMIT = 30_000;
+
 const SourceId = z.enum(["github-search", "rss", "hn"]);
 
 // 未知のキーはエラーにする (綴りの間違いを黙って無視しない)
@@ -132,6 +135,15 @@ export const Config = z.strictObject({
     .refine((t) => t.shortsTargetMs <= t.shortsMaxMs, {
       message: "timeline.shortsTargetMs は shortsMaxMs 以下にしてください",
       path: ["shortsTargetMs"],
+    })
+    .prefault({}),
+  /** 記事の本文 (GitHub Blog の RSS の全文・Qiita の API) を台本の材料に使うときの設定 */
+  articleBody: z
+    .strictObject({
+      /** 本文の長さの上限 (文字数)。超えたら本文は使わず、要約で続ける */
+      maxChars: z.number().int().positive().max(ARTICLE_BODY_MAX_CHARS_LIMIT).default(12_000),
+      /** 本文を取る HTTP の呼び出し 1 回の待ちの上限 (ミリ秒) */
+      timeoutMs: z.number().int().positive().default(15_000),
     })
     .prefault({}),
   /** 描画のテーマの id (描画の側が持つテーマから選ぶ) */

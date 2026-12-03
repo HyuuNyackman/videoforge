@@ -17,7 +17,8 @@
       "id": "github-blog",
       "name": "GitHub Blog",
       "url": "https://github.blog/feed/",
-      "kind": "news"
+      "kind": "news",
+      "fullText": { "urlPattern": "^https://github\\.blog/(?!changelog/)" }
     },
     {
       "id": "github-changelog",

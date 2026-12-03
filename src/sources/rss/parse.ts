@@ -7,6 +7,8 @@ export interface FeedItem {
   /** 要約 (HTML のことがある) */
   summary?: string | undefined;
   published?: string | undefined;
+  /** 全文 (RSS の `content:encoded`、Atom の `content`。HTML) */
+  content?: string | undefined;
 }
 
 const parser = new XMLParser({
@@ -56,6 +58,7 @@ function toItem(raw: Node): FeedItem {
     title: text(node["title"]),
     link: linkOf(node["link"]),
     summary: text(node["description"]) ?? text(node["summary"]) ?? text(node["content"]),
+    content: text(node["encoded"]) ?? text(node["content"]),
     published:
       text(node["pubDate"]) ??
       text(node["published"]) ??
