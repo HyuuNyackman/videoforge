@@ -80,3 +80,20 @@ describe("checkInsults", () => {
     expect(checkScript(script, topic).ok).toBe(true);
   });
 });
+
+describe("記事の本文の写しの検査", () => {
+  const body =
+    "この記事では、新しい仕組みによって、ビルドの時間が半分になったことを、順を追って説明しています。";
+  const articleTopic = { ...topic, materials: { articleBody: body } };
+
+  it("台本が本文の表現をそのまま写していると見つける", () => {
+    const script = withLine(body);
+    const { problems } = checkScript(script, articleTopic);
+    expect(problems.some((p) => p.code === "copy-run" && p.lineId === "s2-l1")).toBe(true);
+  });
+
+  it("本文がなければ、同じセリフでも写しとは見ない", () => {
+    const { problems } = checkScript(withLine(body), topic);
+    expect(problems.filter((p) => p.code === "copy-run")).toEqual([]);
+  });
+});

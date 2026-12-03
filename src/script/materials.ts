@@ -1,3 +1,4 @@
+import { ARTICLE_BODY_MAX_CHARS_LIMIT } from "../core/config.js";
 import type { Topic } from "../core/types.js";
 
 /** 材料の種類。事実の一覧の `source` に使う (どの材料から来た事実か) */
@@ -23,13 +24,13 @@ export interface MaterialSection {
 /** 1 つの材料をプロンプトに入れる長さの上限 (文字数) */
 export const MATERIAL_MAX_CHARS = 6000;
 
-const clip = (text: string): string => [...text].slice(0, MATERIAL_MAX_CHARS).join("");
+const clip = (text: string, max = MATERIAL_MAX_CHARS): string => [...text].slice(0, max).join("");
 
 /** 題材 (`topic.json`) から、台本の材料を種類ごとに取り出す。ないものは出さない。 */
 export function materialSections(topic: Topic): MaterialSection[] {
   const sections: MaterialSection[] = [];
-  const add = (id: MaterialId, label: string, text: string | undefined) => {
-    if (text && text.trim()) sections.push({ id, label, text: clip(text.trim()) });
+  const add = (id: MaterialId, label: string, text: string | undefined, max?: number) => {
+    if (text && text.trim()) sections.push({ id, label, text: clip(text.trim(), max) });
   };
   const meta = [
     `題名: ${topic.title}`,
@@ -67,7 +68,8 @@ export function materialSections(topic: Topic): MaterialSection[] {
   if (entries && entries.length > 0)
     add("structure", "最上位のディレクトリ・ファイル", entries.join("\n"));
   add("license", "ライセンス", topic.license);
-  add("article", "記事の本文", topic.materials?.articleBody);
+  // 記事の本文の長さは、取るときに設定の上限で絞っている
+  add("article", "記事の本文", topic.materials?.articleBody, ARTICLE_BODY_MAX_CHARS_LIMIT);
   return sections;
 }
 

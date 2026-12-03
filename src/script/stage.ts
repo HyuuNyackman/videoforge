@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Config } from "../core/config.js";
 import type { StageDefinition } from "../core/runner.js";
 import { Topic } from "../core/types.js";
 import {
@@ -17,6 +18,7 @@ import {
   DEFAULT_DICTIONARY_PATH,
   loadPronunciationDictionary,
 } from "../speech/dictionary/index.js";
+import { fetchArticleBody, loadFeedsConfig, type FeedsConfig } from "../sources/index.js";
 import { checkScript, DEFAULT_SCRIPT_POLICY_PATH, loadScriptPolicy } from "./check.js";
 import { fixtureScript } from "./fixture.js";
 import { ScriptGenerationError, type GeneratedScript } from "./generate.js";
@@ -25,6 +27,13 @@ import { PROMPT_VERSION } from "./prompt.js";
 import { reviewPronunciations, toReport } from "./pronunciation.js";
 
 export const TOPIC_FILE = "topic.json";
+/**
+ * 記事の本文を、台本を作る間だけ置くファイル。段階の終わりに消すので、archive にも artifact にも残らない
+ * (archive の許可の一覧にも入れない)。
+ */
+export const ARTICLE_BODY_FILE = "article-body.txt";
+export const DEFAULT_FEEDS_PATH = "config/feeds.json";
+
 export const SCRIPT_FILE = "script.json";
 export const SCRIPT_CHECK_FILE = "script.check.json";
 export const PRONUNCIATION_REPORT_FILE = "pronunciation-report.json";
@@ -47,6 +56,11 @@ export interface ScriptStageDeps {
   usage?: LlmUsage;
   /** やり直しの待ち。テストで時間を進めるときに差し替える */
   sleep?: (ms: number) => Promise<void>;
+  /** 記事の本文を取る HTTP の呼び出し。省くと `fetch`。テストで差し替える */
+  articleFetch?: typeof fetch;
+  /** フィードの設定 (どの記事の全文を使うか)。省くと `config/feeds.json` */
+  feeds?: FeedsConfig;
+  feedsPath?: string;
   /** テストで LLM のクライアントを差し替える (指定すると env は見ない) */
   clients?: readonly LlmClient[];
 }
@@ -68,6 +82,40 @@ function clientsForRun(
     throw new ScriptGenerationError("GEMINI_API_KEY が要ります");
   }
   return clients;
+}
+
+type ArticleBodyOutcome =
+  { status: "skipped" } | { status: "failed" } | { status: "ok"; text: string };
+
+/**
+ * 題材が GitHub Blog か Qiita の記事なら、本文を取って実行のディレクトリに置く。
+ * 取れなくても止めず、警告を出して要約で続ける。ログには長さと成否だけを出す (本文は出さない)。
+ */
+async function tryFetchArticleBody(
+  topic: Topic,
+  deps: ScriptStageDeps,
+  ctx: { runDir: string; config: Config; log: (m: string) => void },
+): Promise<ArticleBodyOutcome> {
+  try {
+    const text = await fetchArticleBody(
+      topic.url,
+      async () => deps.feeds ?? (await loadFeedsConfig(deps.feedsPath ?? DEFAULT_FEEDS_PATH)),
+      {
+        fetch: deps.articleFetch ?? fetch,
+        maxChars: ctx.config.articleBody.maxChars,
+        timeoutMs: ctx.config.articleBody.timeoutMs,
+      },
+    );
+    if (text === undefined) return { status: "skipped" };
+    await mkdir(ctx.runDir, { recursive: true });
+    await writeFile(join(ctx.runDir, ARTICLE_BODY_FILE), text);
+    ctx.log(`script: 記事の本文を取りました (${[...text].length} 文字)`);
+    return { status: "ok", text };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    ctx.log(`警告: 記事の本文を取れなかったので、要約で続けます: ${reason}`);
+    return { status: "failed" };
+  }
 }
 
 /** `script` の段階。dry-run では API を呼ばず、決まった台本 (fixture) を返す。 */
@@ -95,42 +143,62 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
       `${PROMPT_VERSION}:${ctx.dryRun}:${ctx.config.timeline.shortsTargetMs}:${ctx.config.timeline.charsPerSecond}`,
     run: async (ctx) => {
       const usageBefore = usage.snapshot();
-      const topic = Topic.parse(JSON.parse(await readFile(join(ctx.runDir, TOPIC_FILE), "utf8")));
+      const stored = Topic.parse(JSON.parse(await readFile(join(ctx.runDir, TOPIC_FILE), "utf8")));
       const dictionary = await loadPronunciationDictionary(
         deps.dictionaryPath ?? DEFAULT_DICTIONARY_PATH,
       );
 
       const policy = await loadScriptPolicy(deps.policyPath ?? DEFAULT_SCRIPT_POLICY_PATH);
 
+      // 記事の本文は、dry-run では取らない。台本を作る間だけ手元に置き、終わったら消す
+      let topic = stored;
+      let articleBody: { fetched: boolean; chars?: number } | undefined;
+      if (!ctx.dryRun) {
+        const body = await tryFetchArticleBody(stored, deps, ctx);
+        if (body.status !== "skipped") {
+          articleBody =
+            body.status === "ok"
+              ? { fetched: true, chars: [...body.text].length }
+              : { fetched: false };
+          if (body.status === "ok") {
+            topic = { ...stored, materials: { ...stored.materials, articleBody: body.text } };
+          }
+        }
+      }
+
       let result: GeneratedScript;
       let staged: StagedScript | undefined;
-      if (ctx.dryRun) {
-        const fixture = fixtureScript(topic.key);
-        const review = reviewPronunciations(fixture, dictionary);
-        result = {
-          script: { ...fixture, pronunciations: review.proposals },
-          check: checkScript(fixture, topic, policy),
-          report: toReport(review),
-          client: "fixture",
-          model: "fixture",
-          clientIndex: 0,
-          attempts: 0,
-          promptVersion: PROMPT_VERSION,
-          warnings: [],
-        };
-      } else {
-        staged = await generateStagedScript({
-          clients: clientsForRun(deps, usage, ctx.log),
-          topic,
-          dictionary,
-          policy,
-          shorts: {
-            targetMs: ctx.config.timeline.shortsTargetMs,
-            charsPerSecond: ctx.config.timeline.charsPerSecond,
-          },
-          log: ctx.log,
-        });
-        result = staged;
+      try {
+        if (ctx.dryRun) {
+          const fixture = fixtureScript(topic.key);
+          const review = reviewPronunciations(fixture, dictionary);
+          result = {
+            script: { ...fixture, pronunciations: review.proposals },
+            check: checkScript(fixture, topic, policy),
+            report: toReport(review),
+            client: "fixture",
+            model: "fixture",
+            clientIndex: 0,
+            attempts: 0,
+            promptVersion: PROMPT_VERSION,
+            warnings: [],
+          };
+        } else {
+          staged = await generateStagedScript({
+            clients: clientsForRun(deps, usage, ctx.log),
+            topic,
+            dictionary,
+            policy,
+            shorts: {
+              targetMs: ctx.config.timeline.shortsTargetMs,
+              charsPerSecond: ctx.config.timeline.charsPerSecond,
+            },
+            log: ctx.log,
+          });
+          result = staged;
+        }
+      } finally {
+        await rm(join(ctx.runDir, ARTICLE_BODY_FILE), { force: true });
       }
 
       await mkdir(ctx.runDir, { recursive: true });
@@ -151,6 +219,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
               ungroundedNumbers: staged.ungroundedNumbers,
             }
           : {}),
+        ...(articleBody ? { articleBody } : {}),
         ...(result.warnings.length > 0 ? { warnings: result.warnings } : {}),
       });
       await write(PRONUNCIATION_REPORT_FILE, result.report);

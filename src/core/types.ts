@@ -44,7 +44,7 @@ export const Materials = z.object({
   languages: z.array(z.object({ name: z.string(), percent: z.number() })).optional(),
   /** リポジトリの最上位の項目の名前 (ディレクトリは末尾に `/`) */
   topLevelEntries: z.array(z.string()).optional(),
-  /** 記事の本文。記事のソースが取れるようになったら入れる (今は使わない) */
+  /** 記事の本文 (GitHub Blog・Qiita)。台本の段階が取って材料に入れるだけで、`topic.json` には書かない */
   articleBody: z.string().optional(),
 });
 export type Materials = z.infer<typeof Materials>;

@@ -1,4 +1,6 @@
+import { USER_AGENT } from "../../version.js";
 import { Candidate, type TopicDetail } from "../../core/index.js";
+import { fetchQiitaRawBody, QIITA_ITEM } from "../article.js";
 import { keyForUrl } from "../keys.js";
 import { plainText, toIsoDate } from "../text.js";
 import type { Source, SourceContext } from "../types.js";
@@ -34,8 +36,7 @@ export function itemToCandidate(item: FeedItem, feed: FeedConfig): Candidate | u
   return parsed.success ? parsed.data : undefined;
 }
 
-// Qiita の記事 (`https://qiita.com/<user>/items/<id>`) だけは公式の API で本文を取れる
-const QIITA_ITEM = /^https:\/\/qiita\.com\/[^/]+\/items\/([0-9a-f]+)\/?$/;
+// Qiita の記事は公式の API で本文を取れる (`../article.ts`)
 const QIITA_EXCERPT_CHARS = 2000;
 
 export interface RssSourceOptions {
@@ -45,7 +46,10 @@ export interface RssSourceOptions {
 export function createRssSource({ config }: RssSourceOptions): Source {
   async function fetchFeed(feed: FeedConfig, ctx: SourceContext): Promise<Candidate[]> {
     const response = await ctx.fetch(feed.url, {
-      headers: { accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
+      headers: {
+        accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
+        "user-agent": USER_AGENT,
+      },
       signal: withTimeout(ctx),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -88,15 +92,15 @@ export function createRssSource({ config }: RssSourceOptions): Source {
     async fetchDetail(candidate, ctx): Promise<TopicDetail> {
       const qiitaId = QIITA_ITEM.exec(candidate.url)?.[1];
       if (qiitaId) {
-        const response = await ctx.fetch(`https://qiita.com/api/v2/items/${qiitaId}`, {
-          headers: { accept: "application/json" },
-          signal: withTimeout(ctx),
-        });
-        if (response.ok) {
-          const body = (await response.json()) as { body?: unknown };
-          if (typeof body.body === "string") {
-            return { excerpt: [...body.body].slice(0, QIITA_EXCERPT_CHARS).join("") };
-          }
+        try {
+          const body = await fetchQiitaRawBody(qiitaId, {
+            fetch: ctx.fetch,
+            timeoutMs: REQUEST_TIMEOUT_MS,
+            signal: ctx.signal,
+          });
+          return { excerpt: [...body].slice(0, QIITA_EXCERPT_CHARS).join("") };
+        } catch {
+          // API が使えないときは、フィードの説明で続ける
         }
       }
       return { excerpt: candidate.description ?? candidate.title };

@@ -4,3 +4,4 @@ export * from "./types.js";
 export * from "./rss/index.js";
 export * from "./hn/index.js";
 export * from "./github/index.js";
+export * from "./article.js";
