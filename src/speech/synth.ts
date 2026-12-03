@@ -30,6 +30,8 @@ export interface SynthesizeLinesOptions {
   /** 台本の `speaker` から、エンジンのスタイルの ID */
   styleIdFor: (speaker: string) => number;
   speed?: number | undefined;
+  /** 抑揚 (AudioQuery の intonationScale)。省くとエンジンの既定 */
+  intonation?: number | undefined;
   log?: (message: string) => void;
 }
 
@@ -62,18 +64,28 @@ export async function synthesizeLines(
   const { client, lines } = options;
   const log = options.log ?? (() => {});
   const entries = mergeEntries(options.dictionary, options.proposals);
-  return withUserDictionary(options.userDict, entries, async () => {
-    const spoken = new Map<string, SpokenLine>();
-    for (const line of lines) {
-      const text = applyReplacements(line.text, options.dictionary);
-      const wav = await client.synthesize({
-        text,
-        styleId: options.styleIdFor(line.speaker),
-        ...(options.speed === undefined ? {} : { speedScale: options.speed }),
-      });
-      spoken.set(line.id, { wav, durationMs: wavDurationMs(wav) });
-    }
-    log(`${spoken.size} 行を合成しました`);
-    return spoken;
-  });
+  return withUserDictionary(
+    options.userDict,
+    entries,
+    async () => {
+      const spoken = new Map<string, SpokenLine>();
+      for (const line of lines) {
+        const text = applyReplacements(line.text, options.dictionary);
+        const wav = await client.synthesize({
+          text,
+          styleId: options.styleIdFor(line.speaker),
+          ...(options.speed === undefined ? {} : { speedScale: options.speed }),
+          ...(options.intonation === undefined ? {} : { intonationScale: options.intonation }),
+        });
+        spoken.set(line.id, { wav, durationMs: wavDurationMs(wav) });
+      }
+      log(`${spoken.size} 行を合成しました`);
+      return spoken;
+    },
+    {
+      // 辞書の登録に失敗しても、読みが崩れるだけで合成はできるので、警告にして続ける
+      onSetupError: (error) =>
+        log(`警告: ユーザー辞書への登録に失敗しました。辞書なしで合成します: ${String(error)}`),
+    },
+  );
 }

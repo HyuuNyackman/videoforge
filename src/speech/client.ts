@@ -3,6 +3,8 @@
  * 本番の音声の段階と、声の試聴の道具が共有する。
  * 確かめた日: 2026-11-30 (両エンジンの README と公開ソースの API。
  * `GET /version`・`GET /speakers`・`POST /audio_query`・`POST /synthesis`)。
+ * AudioQuery の `speedScale`・`intonationScale` (既定は 1.0) は、VOICEVOX ENGINE 0.26.2 の
+ * `/openapi.json` で確かめた (2026-12-03)。
  */
 
 export type EngineId = "voicevox" | "aivisspeech";
@@ -63,6 +65,8 @@ export interface SynthesizeRequest {
   styleId: number;
   /** 話速 (既定 1.0)。1.0 のときはエンジンの既定のまま */
   speedScale?: number;
+  /** 抑揚 (既定 1.0)。1.0 のときはエンジンの既定のまま */
+  intonationScale?: number;
 }
 
 export interface SpeechEngineClient {
@@ -126,12 +130,15 @@ export function createSpeechEngineClient(options: {
       );
     },
 
-    async synthesize({ text, styleId, speedScale }) {
+    async synthesize({ text, styleId, speedScale, intonationScale }) {
       const speaker = String(styleId);
       const query = (await (
         await request("POST", `/audio_query?${new URLSearchParams({ text, speaker })}`)
       ).json()) as Record<string, unknown>;
       if (speedScale !== undefined && speedScale !== 1) query.speedScale = speedScale;
+      if (intonationScale !== undefined && intonationScale !== 1) {
+        query.intonationScale = intonationScale;
+      }
       const synth = await request("POST", `/synthesis?${new URLSearchParams({ speaker })}`, {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(query),

@@ -267,6 +267,11 @@
       "accentType": 0
     },
     {
+      "surface": "PC",
+      "reading": "ピーシー",
+      "accentType": 0
+    },
+    {
       "surface": "pnpm",
       "reading": "ピーエヌピーエム",
       "accentType": 0
@@ -430,6 +435,31 @@
       "surface": "Zod",
       "reading": "ゾッド",
       "accentType": 1
+    },
+    {
+      "surface": "クラウドジーピーティー",
+      "reading": "クラウドジーピーティー",
+      "accentType": 0
+    },
+    {
+      "surface": "ジーピーユー",
+      "reading": "ジーピーユー",
+      "accentType": 0
+    },
+    {
+      "surface": "データセンター",
+      "reading": "データセンター",
+      "accentType": 4
+    },
+    {
+      "surface": "パラメータ",
+      "reading": "パラメータ",
+      "accentType": 3
+    },
+    {
+      "surface": "ピーシー",
+      "reading": "ピーシー",
+      "accentType": 0
     }
   ]
 }

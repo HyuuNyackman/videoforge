@@ -185,6 +185,9 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
               charsPerSecond: shorts.charsPerSecond,
             }),
             shortsTargetSeconds: Math.round(shorts.targetMs / 1000),
+            ...(options.sentenceChars === undefined
+              ? {}
+              : { sentenceChars: options.sentenceChars }),
             ...(problems ? { problems } : {}),
           }),
           jsonSchema,

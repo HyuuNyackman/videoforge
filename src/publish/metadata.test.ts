@@ -41,6 +41,20 @@ describe("buildInsertBody", () => {
     expect(snippet.categoryId).toBe("28");
   });
 
+  it("クレジットと出典は、本編・Shorts のどちらの概要欄にも入る (動画の中には出さない)", () => {
+    for (const format of ["landscape", "shorts"] as const) {
+      const { snippet } = buildInsertBody({
+        plan: samplePlan({ credits: ["VOICEVOX:青山龍星"] }),
+        format,
+        containsSyntheticMedia: false,
+        landscapeVideoId: "VID123",
+      });
+      expect(snippet.description).toContain("VOICEVOX:青山龍星");
+      expect(snippet.description).toContain("出典:");
+      expect(snippet.description).toContain("https://github.com/owner/repo");
+    }
+  });
+
   it("Shorts の概要欄に本編の URL が入り、タイトルは Shorts 用", () => {
     const { snippet } = buildInsertBody({
       plan: samplePlan(),

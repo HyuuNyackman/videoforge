@@ -49,6 +49,17 @@ describe("createSpeechEngineClient", () => {
     await expect(client.health()).rejects.toBeInstanceOf(EngineUnavailableError);
   });
 
+  it("抑揚と話速を AudioQuery に入れて合成する。1 のときは入れない", async () => {
+    const engine = mockEngine();
+    const client = createSpeechEngineClient({ baseUrl: "http://x", fetch: engine.fetch });
+    const body = () =>
+      JSON.parse(engine.calls.filter((c) => c.url.pathname === "/synthesis").at(-1)!.body!);
+    await client.synthesize({ text: "a", styleId: 13, intonationScale: 1.2, speedScale: 1.1 });
+    expect(body()).toMatchObject({ intonationScale: 1.2, speedScale: 1.1 });
+    await client.synthesize({ text: "a", styleId: 13, intonationScale: 1 });
+    expect(body().intonationScale).toBeUndefined();
+  });
+
   it("応答が失敗のときは、API とステータスを含むエラー", async () => {
     const engine = mockEngine({ failOn: { call: "POST /synthesis" } });
     const client = createSpeechEngineClient({ baseUrl: "http://x", fetch: engine.fetch });
