@@ -69,12 +69,19 @@ export const SUBTITLE_CLEARANCE: Record<PanelKind, number> = {
   stat: 24,
   hook: 40,
   network: 40,
+  mechanism: 40,
   counter: 40,
   outro: 40,
 };
 
 /** 場面の部品の種類。ネオンの見た目で、図を領域いっぱいに描く */
-export const SCENE_KINDS: readonly PanelKind[] = ["hook", "network", "counter", "outro"];
+export const SCENE_KINDS: readonly PanelKind[] = [
+  "hook",
+  "network",
+  "mechanism",
+  "counter",
+  "outro",
+];
 export const isSceneKind = (kind: PanelKind): boolean => SCENE_KINDS.includes(kind);
 /** 場面の図の上に取る、画面の上端の表示 (場面の名前と時刻) の高さ (px) */
 export const SCENE_HUD_HEIGHT = 0;

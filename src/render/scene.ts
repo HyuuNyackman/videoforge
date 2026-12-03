@@ -22,6 +22,32 @@ export const COUNTER_CHIPS_MAX = 3;
 export const POINTS_MIN = 2;
 export const POINTS_MAX = 5;
 
+/** 仕組みの場面: 登場するものと手順の上限、ラベルの字数の上限 */
+export const MECH_ACTORS_MIN = 2;
+export const MECH_ACTORS_MAX = 6;
+export const MECH_STEPS_MAX = 6;
+export const ACTOR_LABEL_MAX = 8;
+export const ITEM_LABEL_MAX = 6;
+
+/** 仕組みの手順の動き (語彙)。LLM はこの中から選んで並べ、描画が部品で動かす */
+export const MECH_VERBS = [
+  "send",
+  "broadcast",
+  "gather",
+  "process",
+  "transform",
+  "split",
+  "merge",
+  "compare",
+  "reject",
+  "store",
+  "repeat",
+  "highlight",
+  "appear",
+  "vanish",
+] as const;
+export type MechVerb = (typeof MECH_VERBS)[number];
+
 /** 流れの色の種類。データ・モデル (重み)・結果・注意 */
 export const FLOW_KINDS = ["data", "model", "result", "alert"] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number];
@@ -76,6 +102,60 @@ export const NetworkScene = z.object({
   merge: z.boolean().optional(),
 });
 
+const ActorId = z.string().regex(/^[A-Za-z0-9_-]{1,12}$/, "英数字・`_`・`-` だけ (12 字まで)");
+
+/** 仕組みの登場するもの。`group` が同じものは同じ色で、上下の層の配置では同じ層になる */
+export const MechanismActor = z.object({
+  id: ActorId,
+  icon: Icon,
+  label: z.string().min(1).max(ACTOR_LABEL_MAX),
+  group: z.number().int().min(0).max(NETWORK_GROUP_MAX).optional(),
+});
+export type MechanismActor = z.infer<typeof MechanismActor>;
+
+/**
+ * 仕組みの手順。使う項目は動きで決まる (`mechanism.ts`)。
+ * `lineId` は、その手順を語る文 (手順は、その文の時刻の中で動く)。
+ */
+export const MechanismStep = z.object({
+  verb: z.enum(MECH_VERBS),
+  from: ActorId.optional(),
+  to: ActorId.optional(),
+  targets: z
+    .array(ActorId)
+    .min(1)
+    .max(MECH_ACTORS_MAX - 1)
+    .optional(),
+  /** 運ぶものの名前 */
+  item: z.string().min(1).max(ITEM_LABEL_MAX).optional(),
+  lineId: z.string().min(1).max(40),
+});
+export type MechanismStep = z.infer<typeof MechanismStep>;
+
+/**
+ * 仕組み: 登場するものと、動きの手順。台本の中では、`actors` を持つ場面が図を始め、
+ * 続く文の `mechanism` の場面 (`actors` が空) は、前の図を残して手順だけを足す。
+ */
+export const MechanismScene = z.object({
+  component: z.literal("mechanism"),
+  actors: z.array(MechanismActor).max(MECH_ACTORS_MAX),
+  steps: z.array(MechanismStep).max(MECH_STEPS_MAX),
+});
+
+/** 描画の入力の、仕組みの図。台本の続きの文をまとめて、1 つの図 (`actors`・`steps` の全部) にしたもの */
+export const MechanismVisual = z.object({
+  component: z.literal("mechanism"),
+  actors: z.array(MechanismActor).min(MECH_ACTORS_MIN).max(MECH_ACTORS_MAX),
+  steps: z.array(MechanismStep).min(1).max(MECH_STEPS_MAX),
+  /** この区間 (語りの 1 文) の `lineId`。この文の手順だけが動き、前の文の手順は終わった状態で出る */
+  lineId: z.string().min(1).max(40),
+  /** 前の文の図の続きか (続きなら、ものは最初から出ていて、描き直さない) */
+  continued: z.boolean().optional(),
+  /** `steps` の先頭から、前の文までに語り終えた手順の数 (終わった状態で出る) */
+  before: z.number().int().min(0).max(MECH_STEPS_MAX).optional(),
+});
+export type MechanismVisual = z.infer<typeof MechanismVisual>;
+
 /** 数字: 数え上がり、下に文字のチップ */
 export const CounterScene = z.object({
   component: z.literal("counter"),
@@ -97,9 +177,15 @@ export const PointsScene = z.object({
 });
 
 /** 描画の入力に入る、場面の部品。要点は、今の箇条書き (`bullets`) で描く */
-export const RenderSceneVisuals = [HookScene, NetworkScene, CounterScene, OutroScene] as const;
+export const RenderSceneVisuals = [
+  HookScene,
+  NetworkScene,
+  CounterScene,
+  OutroScene,
+  MechanismVisual,
+] as const;
 
-export const SCENE_TYPES = ["hook", "network", "counter", "outro", "points"] as const;
+export const SCENE_TYPES = ["hook", "network", "mechanism", "counter", "outro", "points"] as const;
 export type SceneType = (typeof SCENE_TYPES)[number];
 
 /** テロップの文字数の上限 (改行・空白を含む)。字数の上限 (設定) より十分に大きい、形だけの上限 */
@@ -119,6 +205,7 @@ const OfLine = {
 export const Scene = z.discriminatedUnion("component", [
   HookScene.extend(OfLine),
   NetworkScene.extend(OfLine),
+  MechanismScene.extend(OfLine),
   CounterScene.extend(OfLine),
   OutroScene.extend(OfLine),
   PointsScene.extend(OfLine),
@@ -126,9 +213,18 @@ export const Scene = z.discriminatedUnion("component", [
 export type Scene = z.infer<typeof Scene>;
 
 /** 場面の部品の `component` の値 (描画の入力の側) */
-export const SCENE_COMPONENTS: readonly string[] = ["hook", "network", "counter", "outro"];
+export const SCENE_COMPONENTS: readonly string[] = [
+  "hook",
+  "network",
+  "mechanism",
+  "counter",
+  "outro",
+];
 
-/** 場面を、描画の入力の部品にする。要点は、今の箇条書き (`bullets`) */
+/**
+ * 場面を、描画の入力の部品にする。要点は、今の箇条書き (`bullets`)。
+ * 仕組みの場面は、続きの文とまとめて決める (`resolveMechanisms`) ので、ここでは扱わない (`undefined`)。
+ */
 export function sceneToVisual(
   scene: Scene,
 ):
@@ -136,8 +232,11 @@ export function sceneToVisual(
   | z.infer<typeof NetworkScene>
   | z.infer<typeof CounterScene>
   | z.infer<typeof OutroScene>
-  | { component: "bullets"; items: string[] } {
+  | { component: "bullets"; items: string[] }
+  | undefined {
   switch (scene.component) {
+    case "mechanism":
+      return undefined;
     case "hook":
       return {
         component: "hook",

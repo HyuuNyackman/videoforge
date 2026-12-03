@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "storyboard/oauth-flow",
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "sections": [
+    {
+      "id": "aa",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "aa-l1",
+          "speaker": "narrator",
+          "text": "これは動作確認のための文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "仕組み",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "利用者がログインを押すと、アプリは認証サーバーへ案内します。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "許可すると一時的なコードが届き、アプリがトークンに交換します。"
+        },
+        {
+          "id": "s2-l3",
+          "speaker": "narrator",
+          "text": "アプリはそのトークンで、API から情報を受け取ります。"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "role": "overview",
+      "heading": "規模",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s3-l1",
+          "speaker": "narrator",
+          "text": "モデルのパラメータの数は、6 億 5800 万にのぼります。"
+        }
+      ]
+    },
+    {
+      "id": "ad",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ad-l1",
+          "speaker": "narrator",
+          "text": "動作確認のための文を、もう 1 つ置いています。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "パスワードを渡さずに、別のアプリへログインできます。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたのアプリも、試してみませんか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "key",
+            "label": "パスワード"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "user",
+            "label": "ログイン"
+          },
+          {
+            "icon": "shield",
+            "label": "安全"
+          }
+        ],
+        "title": "OAuth",
+        "caption": "パスワードを渡さず\nログインできる",
+        "highlights": ["渡さず"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "mechanism",
+        "actors": [
+          {
+            "id": "user",
+            "icon": "user",
+            "label": "利用者",
+            "group": 0
+          },
+          {
+            "id": "app",
+            "icon": "monitor",
+            "label": "アプリ",
+            "group": 1
+          },
+          {
+            "id": "auth",
+            "icon": "key",
+            "label": "認証サーバー",
+            "group": 2
+          },
+          {
+            "id": "api",
+            "icon": "server",
+            "label": "API",
+            "group": 2
+          }
+        ],
+        "steps": [
+          {
+            "verb": "send",
+            "from": "user",
+            "to": "app",
+            "item": "ログイン",
+            "lineId": "s2-l1"
+          },
+          {
+            "verb": "send",
+            "from": "app",
+            "to": "auth",
+            "item": "案内",
+            "lineId": "s2-l1"
+          },
+          {
+            "verb": "send",
+            "from": "auth",
+            "to": "app",
+            "item": "コード",
+            "lineId": "s2-l2"
+          },
+          {
+            "verb": "transform",
+            "from": "app",
+            "to": "auth",
+            "item": "トークン",
+            "lineId": "s2-l2"
+          },
+          {
+            "verb": "send",
+            "from": "app",
+            "to": "api",
+            "item": "トークン",
+            "lineId": "s2-l3"
+          },
+          {
+            "verb": "send",
+            "from": "api",
+            "to": "app",
+            "item": "情報",
+            "lineId": "s2-l3"
+          }
+        ],
+        "caption": "ログインを押すと\n認証サーバーへ案内",
+        "highlights": ["認証サーバー"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "mechanism",
+        "actors": [],
+        "steps": [],
+        "caption": "一時コードを\nトークンに交換",
+        "highlights": ["トークン"]
+      },
+      {
+        "lineId": "s2-l3",
+        "component": "mechanism",
+        "actors": [],
+        "steps": [],
+        "caption": "トークンで\nAPI から情報を得る",
+        "highlights": ["API"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたのアプリは、安全ですか?",
+        "caption": "あなたのアプリも\n試してみませんか",
+        "highlights": ["試して"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "パスワードを渡さずにログインする仕組み",
+    "shortsTitle": "パスワードを渡さずにログインする仕組み (Shorts)",
+    "summary": "仕組みの場面の確認用の、手書きのストーリーボードです。",
+    "tags": ["サンプル"]
+  }
+}

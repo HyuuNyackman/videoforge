@@ -1,4 +1,6 @@
 import { FPS, segmentSpan, spanFrames } from "./frames.js";
+import { IMPACT_AT, mechanismTiming } from "./mechanism-timing.js";
+import type { MechVerb } from "./scene.js";
 import type { RenderVisual, Timeline } from "./schema.js";
 
 // 場面の動きの時刻 (フレーム)。区間 (語りの 1 文) の先頭からの相対で、文の長さ `n` (フレーム) から決まる。
@@ -9,8 +11,11 @@ const clamp = (value: number, min: number, max: number): number =>
 
 export type SceneVisual = Extract<
   RenderVisual,
-  { component: "hook" | "network" | "counter" | "outro" }
+  { component: "hook" | "network" | "mechanism" | "counter" | "outro" }
 >;
+
+/** 仕組みの手順の動きのイベントの種類。動き (`MechVerb`) ごとに 1 つ (`stepSend` など) */
+export type StepEventKind = `step${Capitalize<MechVerb>}`;
 
 export type SceneEventKind =
   /** 場面の切り替え (区間の先頭) */
@@ -34,7 +39,9 @@ export type SceneEventKind =
   /** 数の下の文字のチップが出る */
   | "chip"
   /** 締めの問いが出る */
-  | "question";
+  | "question"
+  /** 仕組みの手順の動き (手順ごとに 1 つ) */
+  | StepEventKind;
 
 export interface SceneEvent {
   /** 区間の先頭からのフレーム (`timelineSceneEvents` では動画の先頭から) */
@@ -209,6 +216,23 @@ export function sceneEvents(visual: RenderVisual | undefined, n: number): SceneE
       if (t.merge !== undefined) events.push({ frame: t.merge, kind: "merge" });
       break;
     }
+    case "mechanism": {
+      const t = mechanismTiming(visual, n);
+      // 前の文の続きの図は、場面の切り替えを鳴らさず、ものも出し直さない
+      if (visual.continued === true) events.shift();
+      else t.actors.forEach((frame, index) => events.push({ frame, kind: "nodeLit", index }));
+      for (const step of t.steps) {
+        if (step.phase !== "now") continue;
+        const kind =
+          `step${step.verb.charAt(0).toUpperCase()}${step.verb.slice(1)}` as StepEventKind;
+        events.push({
+          frame: Math.round(step.start + (step.end - step.start) * IMPACT_AT[step.verb]),
+          kind,
+          index: step.index,
+        });
+      }
+      break;
+    }
     case "counter": {
       const t = counterTiming(visual, n);
       events.push({ frame: t.countStart, kind: "countStart" });
@@ -259,6 +283,6 @@ export function sceneFrames(timeline: Timeline, index: number, fps = FPS): numbe
 /** 場面の区間かどうか (場面の部品を持つ区間が 1 つでもあれば、Shorts はネオンの見た目になる) */
 export function hasScenes(timeline: Timeline): boolean {
   return timeline.segments.some((segment) =>
-    ["hook", "network", "counter", "outro"].includes(segment.visual?.component ?? ""),
+    ["hook", "network", "mechanism", "counter", "outro"].includes(segment.visual?.component ?? ""),
   );
 }

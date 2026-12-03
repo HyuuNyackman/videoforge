@@ -7,12 +7,17 @@ import {
 } from "../render/caption.js";
 import { ICON_NAMES, resolveIconName } from "../render/icon-names.js";
 import {
+  ACTOR_LABEL_MAX,
   COUNTER_CHIPS_MAX,
   FLOW_KINDS,
   FLOW_LABEL_MAX,
   HOOK_LIT_MAX,
   HOOK_REMOVED_MAX,
+  ITEM_LABEL_MAX,
   LABEL_MAX,
+  MECH_ACTORS_MAX,
+  MECH_STEPS_MAX,
+  MECH_VERBS,
   NETWORK_FLOWS_MAX,
   NETWORK_GROUP_MAX,
   NETWORK_NODES_MAX,
@@ -24,7 +29,10 @@ import {
   SCENE_TYPES,
   Scene,
   pointsFromText,
+  type MechanismActor,
+  type MechanismStep,
 } from "../render/scene.js";
+import { resolveMechanisms, stepActors } from "../render/mechanism.js";
 import { counterProblem } from "./counter-check.js";
 
 /** LLM に見せる、場面の型の説明 (プロンプトに入れる)。`captionChars` はテロップの字数の上限 */
@@ -32,13 +40,20 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
   return [
     "## Shorts の場面",
     "- `shorts.scenes` に、Shorts で読むセリフ (`hook`・`sectionIds` の節のセリフ・`outro`) の 1 文につき 1 つ、場面を入れる。`lineId` はそのセリフの `id`。",
-    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`network` (つながりと通信)、`counter` (数字)、`outro` (締め)、`points` (要点。ほかに合う型がないとき)。",
+    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め)、`points` (要点。ほかに合う型がないとき)。",
+    "- 記事の仕組みや流れを語る文には、`network` より `mechanism` を使う。記事ごとに、登場するものと手順を考え、同じ動きの繰り返しにしない。",
     "- 最初のセリフ (`hook`) は `hook` の型、最後のセリフ (`outro`) は `outro` の型にする。",
     `- アイコンは、次の名前だけで指定する。ここにない名前は使わない: ${ICON_NAMES.join("、")}`,
     `- ラベルは短く (${LABEL_MAX} 字まで)。語りにない固有名詞や数字は入れない。`,
     "- 型ごとのデータ (使う項目だけ入れる):",
     `  - \`hook\`: \`removed\` (消えるもの。${HOOK_REMOVED_MAX} 個まで)、\`lit\` (次々に灯るもの。${HOOK_LIT_MAX} 個まで)。どちらも { icon, label }。例: {"component":"hook","lineId":"h1","removed":[{"icon":"server","label":"専用の設備"}],"lit":[{"icon":"laptop","label":"手元のPC"},{"icon":"smartphone","label":"スマホ"}]}`,
     `  - \`network\`: \`nodes\` (${NETWORK_NODES_MIN}〜${NETWORK_NODES_MAX} 個。先頭が中央、あとは周り。{ icon, label, group: 0〜${NETWORK_GROUP_MAX} の組 })、\`flows\` (${NETWORK_FLOWS_MAX} 本まで。{ from, to, label, kind }。from・to は nodes の番号、label は運ぶもの (${FLOW_LABEL_MAX} 字まで)、kind は ${FLOW_KINDS.join("・")})、\`reject\` (外れたものを弾く場面なら true)、\`merge\` (結果を 1 つに合わせる場面なら true)。例: {"component":"network","lineId":"a1","nodes":[{"icon":"server","label":"中央"},{"icon":"laptop","label":"PC1","group":0},{"icon":"laptop","label":"PC2","group":0}],"flows":[{"from":0,"to":1,"label":"データ","kind":"data"},{"from":2,"to":0,"label":"結果","kind":"result"}],"merge":true}`,
+    `  - \`mechanism\` (仕組み): 登場するもの \`actors\` (2〜${MECH_ACTORS_MAX} 個。{ id, icon, label (${ACTOR_LABEL_MAX} 字まで), group (0〜${NETWORK_GROUP_MAX} の組。任意) }。id は英数字 12 字まで) と、動きの手順 \`steps\` (全体で ${MECH_STEPS_MAX} 個まで。{ verb, from, to, targets, item, lineId })。記事の仕組みを 3〜${MECH_STEPS_MAX} 手順に分け、語りの順に並べる。`,
+    `    - \`lineId\` は、その手順を語るセリフの id。\`from\`・\`to\`・\`targets\` は actors の id (\`targets\` は「,」で区切った複数の id)。\`item\` は運ぶものの名前 (${ITEM_LABEL_MAX} 字まで)。`,
+    '    - 続くセリフが同じ仕組みの続きなら、そのセリフの場面は `component: "mechanism"` で `actors` を空にする。前の図を残して、手順だけが足される。手順は、図を始める場面にまとめて書いても、続きの場面に分けて書いてもよい (全体で上限まで)。',
+    `    - \`verb\` は次のどれか: \`send\` (from から to へ運ぶ)、\`broadcast\` (from から targets へ配る)、\`gather\` (targets から to へ集める)、\`process\` (from か targets が処理する。進捗の輪が回る)、\`transform\` (from から to へ運びながら、運ぶものの形・色・名前 (item) が変わる)、\`split\` (from の運ぶものを targets へ分ける)、\`merge\` (targets のものを to で 1 つに合わせる)、\`compare\` (targets を並べて比べ、印を付ける)、\`reject\` (from だけなら、from が赤くなって外へ飛ぶ。from と to なら、to が運ばれたものを弾く)、\`store\` (to が運ばれたものを箱に積む。from だけなら from が積む)、\`repeat\` (前の手順を速く繰り返す)、\`highlight\` (from か targets の枠が光る)、\`appear\` / \`vanish\` (from か targets が現れる / 消える)。`,
+    '    - 例 A (分散学習。語り a1「サーバーが仕事を配り、各パソコンが手元のデータで学習します。」、a2「戻った差分を比べて、外れたものを捨て、残りを 1 つにまとめます。」): {"component":"mechanism","lineId":"a1","actors":[{"id":"srv","icon":"server","label":"サーバー","group":0},{"id":"pc1","icon":"laptop","label":"PC1","group":1},{"id":"pc2","icon":"laptop","label":"PC2","group":1},{"id":"pc3","icon":"laptop","label":"PC3","group":1}],"steps":[{"verb":"broadcast","from":"srv","targets":"pc1,pc2,pc3","item":"モデル","lineId":"a1"},{"verb":"process","targets":"pc1,pc2,pc3","lineId":"a1"},{"verb":"gather","targets":"pc1,pc2,pc3","to":"srv","item":"差分","lineId":"a2"},{"verb":"compare","targets":"pc1,pc2,pc3","lineId":"a2"},{"verb":"reject","from":"pc3","lineId":"a2"},{"verb":"merge","targets":"pc1,pc2","to":"srv","lineId":"a2"}]} に続けて、a2 の場面は {"component":"mechanism","lineId":"a2","actors":[],"steps":[]}',
+    '    - 例 B (認証の流れ。語り b1「利用者がログインを押すと、アプリは認証サーバーへ案内します。」、b2「許可すると一時コードが届き、トークンに交換されます。」、b3「アプリはそのトークンで、API から情報を受け取ります。」): {"component":"mechanism","lineId":"b1","actors":[{"id":"user","icon":"user","label":"利用者","group":0},{"id":"app","icon":"monitor","label":"アプリ","group":1},{"id":"auth","icon":"key","label":"認証サーバー","group":2},{"id":"api","icon":"server","label":"API","group":2}],"steps":[{"verb":"send","from":"user","to":"app","item":"ログイン","lineId":"b1"},{"verb":"send","from":"app","to":"auth","item":"案内","lineId":"b1"},{"verb":"send","from":"auth","to":"app","item":"コード","lineId":"b2"},{"verb":"transform","from":"app","to":"auth","item":"トークン","lineId":"b2"},{"verb":"send","from":"app","to":"api","item":"トークン","lineId":"b3"},{"verb":"send","from":"api","to":"app","item":"情報","lineId":"b3"}]} に続けて、b2・b3 の場面は actors と steps を空にした mechanism',
     `  - \`counter\`: \`value\` (数。語りに出てくる量 (人数、件数、倍率、パラメータの数など) だけ。日付・年・版は使わない。語りの数と同じ値にする。例: 「約 6 億 5,800 万」なら 658000000)、\`unit\` (単位。空にしない)、\`chips\` (関連する語。${COUNTER_CHIPS_MAX} 個まで)。例: {"component":"counter","lineId":"c1","value":12,"unit":"倍速い","chips":["Rust 製","単体バイナリ"]}`,
     `  - \`outro\`: \`question\` (視聴者への問いの一文。${QUESTION_MAX} 字まで)。例: {"component":"outro","lineId":"o1","question":"あなたのPCも、参加できますか?"}`,
     `  - \`points\`: \`items\` (要点の語。${POINTS_MAX} 個まで、各 ${POINT_MAX} 字まで)`,
@@ -102,6 +117,35 @@ const SCENE_JSON_SCHEMA = {
     },
     reject: { type: "boolean" },
     merge: { type: "boolean" },
+    actors: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          icon: { type: "string" },
+          label: { type: "string" },
+          group: { type: "integer" },
+        },
+        required: ["id", "icon", "label"],
+      },
+    },
+    // `targets` は、「,」で区切った id の 1 つの文字列 (配列の入れ子を深くしない)。`verb` の語彙は、プロンプトで伝える
+    steps: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          verb: { type: "string" },
+          from: { type: "string" },
+          to: { type: "string" },
+          targets: { type: "string" },
+          item: { type: "string" },
+          lineId: { type: "string" },
+        },
+        required: ["verb", "lineId"],
+      },
+    },
     value: { type: "number" },
     title: { type: "string" },
     unit: { type: "string" },
@@ -187,6 +231,44 @@ function repairScene(raw: Json, lineId: string): unknown {
         ...(raw["merge"] === true ? { merge: true } : {}),
       };
     }
+    case "mechanism": {
+      const actors = items(raw["actors"], MECH_ACTORS_MAX * 2).map((actor) => {
+        const group = intIn(actor["group"], NETWORK_GROUP_MAX);
+        return {
+          id: str(actor["id"]).trim(),
+          icon: resolveIconName(str(actor["icon"])),
+          label: clip(str(actor["label"]), ACTOR_LABEL_MAX),
+          ...(group === undefined ? {} : { group }),
+        };
+      });
+      const steps = items(raw["steps"], MECH_STEPS_MAX * 2).map((step) => {
+        const id = (key: string): string | undefined => {
+          const value = str(step[key]).trim();
+          return value === "" ? undefined : value;
+        };
+        const targets = (
+          Array.isArray(step["targets"])
+            ? step["targets"].map(str)
+            : str(step["targets"]).split(/[,、\s]+/)
+        )
+          .map((t) => t.trim())
+          .filter((t) => t !== "");
+        const item = clip(str(step["item"]), ITEM_LABEL_MAX);
+        const verb = MECH_VERBS.find((v) => v === step["verb"]);
+        const from = id("from");
+        const to = id("to");
+        return {
+          // 語彙にない動きは、そのまま渡して、検証で断る
+          verb: verb ?? str(step["verb"]),
+          ...(from === undefined ? {} : { from }),
+          ...(to === undefined ? {} : { to }),
+          ...(targets.length === 0 ? {} : { targets }),
+          ...(item === "" ? {} : { item }),
+          lineId: id("lineId") ?? lineId,
+        };
+      });
+      return { component, lineId, actors, steps };
+    }
     case "counter": {
       const chips = (Array.isArray(raw["chips"]) ? raw["chips"] : [])
         .filter((chip): chip is string => typeof chip === "string")
@@ -214,6 +296,61 @@ function repairScene(raw: Json, lineId: string): unknown {
     default:
       return undefined;
   }
+}
+
+/**
+ * 仕組みの図が使えないときの、予備のつながり (`network`)。登場するものを節点に、手順の運びを流れにする。
+ * 節点が 2 個に満たない・流れが作れないときは無し (呼ぶ側が要点にする)。
+ */
+function networkFromMechanism(
+  actors: readonly MechanismActor[],
+  steps: readonly MechanismStep[],
+): { component: "network"; nodes: unknown[]; flows: unknown[]; merge?: true } | undefined {
+  const unique = new Map<string, MechanismActor>();
+  for (const actor of actors) if (!unique.has(actor.id)) unique.set(actor.id, actor);
+  const list = [...unique.values()].slice(0, NETWORK_NODES_MAX);
+  if (list.length < NETWORK_NODES_MIN) return undefined;
+  // 手順にいちばん出るものを中央にする
+  const uses = (id: string): number => steps.filter((step) => stepActors(step).includes(id)).length;
+  const center = list.reduce((best, actor) => (uses(actor.id) > uses(best.id) ? actor : best));
+  const nodes = [center, ...list.filter((actor) => actor !== center)];
+  const index = new Map(nodes.map((actor, i) => [actor.id, i]));
+  const flows: { from: number; to: number; label?: string; kind: string }[] = [];
+  const add = (from: string | undefined, to: string | undefined, step: MechanismStep): void => {
+    const a = from === undefined ? undefined : index.get(from);
+    const b = to === undefined ? undefined : index.get(to);
+    if (a === undefined || b === undefined || a === b) return;
+    if (flows.some((flow) => flow.from === a && flow.to === b)) return;
+    const kind =
+      step.verb === "transform"
+        ? "model"
+        : step.verb === "reject"
+          ? "alert"
+          : step.verb === "gather" || step.verb === "merge"
+            ? "result"
+            : "data";
+    flows.push({ from: a, to: b, ...(step.item === undefined ? {} : { label: step.item }), kind });
+  };
+  for (const step of steps) {
+    if (step.verb === "gather" || step.verb === "merge") {
+      for (const target of step.targets ?? []) add(target, step.to, step);
+    } else if (step.verb === "broadcast" || step.verb === "split") {
+      for (const target of step.targets ?? []) add(step.from, target, step);
+    } else {
+      add(step.from, step.to, step);
+    }
+  }
+  if (flows.length === 0) return undefined;
+  return {
+    component: "network",
+    nodes: nodes.map((actor) => ({
+      icon: actor.icon,
+      label: clip(actor.label, LABEL_MAX),
+      ...(actor.group === undefined ? {} : { group: actor.group }),
+    })),
+    flows: flows.slice(0, NETWORK_FLOWS_MAX),
+    ...(steps.some((step) => step.verb === "merge") ? { merge: true as const } : {}),
+  };
 }
 
 export interface NormalizedScenes {
@@ -329,5 +466,56 @@ export function normalizeScenes(
       ...extra,
     });
   });
+
+  // 仕組みの図: 続く文をまとめて確かめ、図にできないまとまりは、つながり (なければ要点) に替える
+  const order = shortsLineOrder(raw, shorts);
+  const parsed = new Map<string, Scene>();
+  for (const scene of scenes) {
+    const result = Scene.safeParse(scene);
+    if (result.success) parsed.set(result.data.lineId, result.data);
+  }
+  for (const run of resolveMechanisms(order, parsed).failed) {
+    const fallback = run.lineIds.map((id, i) => {
+      const at = scenes.findIndex((scene) => isObject(scene) && scene["lineId"] === id);
+      const original = scenes[at] as Json;
+      const line = texts.get(id);
+      const extra = {
+        ...(typeof original["caption"] === "string" ? { caption: original["caption"] } : {}),
+        ...(Array.isArray(original["highlights"]) ? { highlights: original["highlights"] } : {}),
+      };
+      const network = i === 0 ? networkFromMechanism(run.actors, run.steps) : undefined;
+      const candidate = network === undefined ? undefined : { ...network, lineId: id, ...extra };
+      const replaced =
+        candidate !== undefined && Scene.safeParse(candidate).success
+          ? candidate
+          : {
+              component: "points",
+              lineId: id,
+              items: pointsFromText(line?.text ?? "", line?.heading),
+              ...extra,
+            };
+      scenes[at] = replaced;
+      return replaced.component;
+    });
+    warnings.push(
+      `shorts.scenes (${run.lineIds.join("・")}): 仕組みの図の決まりを満たさない (${run.problem}) ので、${fallback[0] === "network" ? "つながり" : "要点"}に替えました`,
+    );
+  }
   return { value: { ...raw, shorts: { ...shorts, scenes } }, warnings };
+}
+
+/** Shorts で読むセリフの id を、語りの順に並べる (始めの一言、選んだ節のセリフ、終わりの一言) */
+function shortsLineOrder(raw: Json, shorts: Json): string[] {
+  const ids: string[] = [];
+  const push = (line: unknown): void => {
+    if (isObject(line) && typeof line["id"] === "string") ids.push(line["id"]);
+  };
+  push(shorts["hook"]);
+  const chosen = new Set(Array.isArray(shorts["sectionIds"]) ? shorts["sectionIds"] : []);
+  for (const section of Array.isArray(raw["sections"]) ? raw["sections"] : []) {
+    if (!isObject(section) || !chosen.has(section["id"])) continue;
+    for (const line of Array.isArray(section["lines"]) ? section["lines"] : []) push(line);
+  }
+  push(shorts["outro"]);
+  return ids;
 }

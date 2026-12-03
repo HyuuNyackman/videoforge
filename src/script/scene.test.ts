@@ -163,6 +163,7 @@ describe("構造化出力のスキーマ", () => {
     expect(item.properties["component"]!.enum).toEqual([
       "hook",
       "network",
+      "mechanism",
       "counter",
       "outro",
       "points",
@@ -196,5 +197,170 @@ describe("プロンプトの場面の説明", () => {
     expect(guide).toContain("合計で 24 字まで");
     expect(guide).toContain("外れ値は捨てる");
     expect(guide.match(/例 \d: 語り/g)).toHaveLength(3);
+  });
+});
+
+describe("normalizeScenes: 仕組み (mechanism)", () => {
+  const actors = [
+    { id: "srv", icon: "server", label: "サーバー", group: 0 },
+    { id: "pc1", icon: "laptop", label: "PC1", group: 1 },
+    { id: "pc2", icon: "rocket", label: "とても長いラベルの名前", group: 1 },
+  ];
+  const steps = [
+    {
+      verb: "broadcast",
+      from: "srv",
+      targets: "pc1, pc2",
+      item: "モデルのかたまり",
+      lineId: "s3-l1",
+    },
+    { verb: "gather", targets: ["pc1", "pc2"], to: "srv", item: "差分", lineId: "s4-l1" },
+  ];
+  const caption = { caption: "動作確認の台本" };
+
+  it("決まりを満たす図は通り、台本の検証も通る。続きの文は actors を空にできる", () => {
+    const raw = withScenesRaw([
+      { component: "mechanism", lineId: "s3-l1", actors, steps, ...caption },
+      { component: "mechanism", lineId: "s4-l1", actors: [], steps: [], ...caption },
+    ]);
+    const { value, warnings } = normalizeScenes(raw);
+    expect(warnings.filter((w) => w.includes("仕組み"))).toEqual([]);
+    expect(Script.safeParse(value).success).toBe(true);
+    const [head, rest] = scenesOf(value) as [Record<string, unknown>, Record<string, unknown>];
+    const fixed = head["actors"] as { icon: string; label: string }[];
+    // 一覧にないアイコンは予備に、長いラベルは 8 字に収める
+    expect(fixed[2]).toMatchObject({ icon: "box", label: "とても長いラベル" });
+    expect(head["steps"]).toEqual([
+      expect.objectContaining({ targets: ["pc1", "pc2"], item: "モデルのかたま".slice(0, 6) }),
+      expect.objectContaining({ targets: ["pc1", "pc2"], to: "srv" }),
+    ]);
+    expect(rest).toMatchObject({ component: "mechanism", actors: [], steps: [] });
+  });
+
+  it("手順の lineId が無ければ、その場面の文になる", () => {
+    const raw = withScenesRaw([
+      {
+        component: "mechanism",
+        lineId: "s3-l1",
+        actors,
+        steps: [{ verb: "send", from: "srv", to: "pc1" }],
+        ...caption,
+      },
+    ]);
+    const head = scenesOf(normalizeScenes(raw).value)[0]!;
+    expect((head["steps"] as { lineId: string }[])[0]!.lineId).toBe("s3-l1");
+  });
+
+  it("actors にない id・空の手順・上限超えは、つながり (作れなければ要点) に落とし、台本全体は通る", () => {
+    const unknownId = withScenesRaw([
+      {
+        component: "mechanism",
+        lineId: "s3-l1",
+        actors,
+        steps: [
+          { verb: "send", from: "srv", to: "pc1", item: "データ", lineId: "s3-l1" },
+          { verb: "send", from: "srv", to: "ghost", lineId: "s3-l1" },
+        ],
+        ...caption,
+      },
+    ]);
+    const a = normalizeScenes(unknownId);
+    expect(scenesOf(a.value)[0]).toMatchObject({ component: "network" });
+    expect(typeof scenesOf(a.value)[0]!["caption"]).toBe("string");
+    expect(scenesOf(a.value)[0]!["flows"]).toEqual([
+      { from: 0, to: 1, label: "データ", kind: "data" },
+    ]);
+    expect(a.warnings.some((w) => w.includes("ghost") && w.includes("つながり"))).toBe(true);
+    expect(Script.safeParse(a.value).success).toBe(true);
+
+    const empty = normalizeScenes(
+      withScenesRaw([{ component: "mechanism", lineId: "s3-l1", actors, steps: [], ...caption }]),
+    );
+    expect(scenesOf(empty.value)[0]).toMatchObject({ component: "points" });
+    expect(Script.safeParse(empty.value).success).toBe(true);
+
+    const seven = Array.from({ length: 7 }, (_, i) => ({ id: `a${i}`, icon: "box", label: "x" }));
+    const over = normalizeScenes(
+      withScenesRaw([
+        {
+          component: "mechanism",
+          lineId: "s3-l1",
+          actors: seven,
+          steps: [{ verb: "send", from: "a0", to: "a1", lineId: "s3-l1" }],
+          ...caption,
+        },
+      ]),
+    );
+    expect(scenesOf(over.value)[0]).toMatchObject({ component: "points" });
+    expect(Script.safeParse(over.value).success).toBe(true);
+  });
+
+  it("語彙にない動きや、図を始める場面にものがないときは要点に落とす。続きの場面も要点になる", () => {
+    const badVerb = normalizeScenes(
+      withScenesRaw([
+        {
+          component: "mechanism",
+          lineId: "s3-l1",
+          actors,
+          steps: [{ verb: "teleport", from: "srv", to: "pc1", lineId: "s3-l1" }],
+          ...caption,
+        },
+        { component: "mechanism", lineId: "s4-l1", actors: [], steps: [], ...caption },
+      ]),
+    );
+    expect(scenesOf(badVerb.value).map((s) => s["component"])).toEqual(["points", "points"]);
+    expect(Script.safeParse(badVerb.value).success).toBe(true);
+
+    const noActors = normalizeScenes(
+      withScenesRaw([
+        { component: "mechanism", lineId: "s3-l1", actors: [], steps: [], ...caption },
+      ]),
+    );
+    expect(scenesOf(noActors.value)[0]).toMatchObject({ component: "points" });
+  });
+
+  it("プロンプトに、型の説明と、分散学習と認証の流れの 2 つの例がある。例はそのまま決まりを満たす", () => {
+    const guide = sceneGuide();
+    expect(guide).toContain("mechanism");
+    expect(guide).toContain("3〜6 手順");
+    expect(guide).toContain("語りの順");
+    expect(guide).toContain("分散学習");
+    expect(guide).toContain("認証の流れ");
+    for (const verb of [
+      "send",
+      "broadcast",
+      "gather",
+      "process",
+      "transform",
+      "split",
+      "merge",
+      "compare",
+      "reject",
+      "store",
+      "repeat",
+      "highlight",
+      "appear",
+      "vanish",
+    ]) {
+      expect(guide).toContain(`\`${verb}\``);
+    }
+    const examples = [...guide.matchAll(/例 [AB] \([^)]*\): (\{.*?\}\]\}) /g)];
+    expect(examples).toHaveLength(2);
+  });
+
+  it("構造化出力のスキーマは、入れ子が浅く、長い enum を使わない", () => {
+    const schema = withScenes(toLlmJsonSchema(scriptJsonSchema())) as {
+      properties: {
+        shorts: { properties: { scenes: { items: { properties: Record<string, unknown> } } } };
+      };
+    };
+    const props = schema.properties.shorts.properties.scenes.items.properties;
+    expect(props["actors"]).toBeDefined();
+    const steps = props["steps"] as {
+      items: { properties: Record<string, { type: string; enum?: string[] }> };
+    };
+    expect(steps.items.properties["targets"]!.type).toBe("string");
+    expect(steps.items.properties["verb"]!.enum).toBeUndefined();
+    expect(ICON_NAMES.length).toBeGreaterThan(8);
   });
 });

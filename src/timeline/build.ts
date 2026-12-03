@@ -1,5 +1,6 @@
 import type { Script } from "../core/script-schema.js";
 import { CAPTION_CHARS_DEFAULT, fallbackCaption } from "../render/caption.js";
+import { resolveMechanisms } from "../render/mechanism.js";
 import { pointsFromText, sceneToVisual } from "../render/scene.js";
 import type { RenderVisual, Timeline } from "../render/schema.js";
 
@@ -127,6 +128,8 @@ export function buildShorts(
   const sceneMode = scenes.size > 0;
   const captionChars = options.captionChars ?? CAPTION_CHARS_DEFAULT;
 
+  // 仕組みの図は、続く文の場面をまとめて決める (文を外したときは、その文の手順も外す)
+  let mechanisms = resolveMechanisms([], scenes);
   const scenePart = (
     line: { id: string; text: string },
     fallbackVisual: (text: string) => RenderVisual | undefined,
@@ -134,7 +137,12 @@ export function buildShorts(
     const scene = scenes.get(line.id);
     const caption = scene?.caption ?? fallbackCaption(line.text, captionChars);
     const highlights = scene?.caption === undefined ? [] : (scene.highlights ?? []);
-    const visual = scene === undefined ? fallbackVisual(line.text) : sceneToVisual(scene);
+    const visual =
+      scene === undefined
+        ? fallbackVisual(line.text)
+        : scene.component === "mechanism"
+          ? (mechanisms.visuals.get(line.id) ?? fallbackVisual(line.text))
+          : sceneToVisual(scene);
     return {
       id: line.id,
       ...(visual === undefined ? {} : { visual }),
@@ -146,8 +154,12 @@ export function buildShorts(
     items: pointsFromText(text),
   });
 
-  const assemble = (): Part[] =>
-    sceneMode
+  const assemble = (): Part[] => {
+    if (sceneMode) {
+      const order = [hook, ...sections.flatMap((section) => section.lines), outro].map((l) => l.id);
+      mechanisms = resolveMechanisms(order, scenes, { dropMissing: true });
+    }
+    return sceneMode
       ? [
           scenePart(hook, () => undefined),
           ...sections.flatMap((section) =>
@@ -160,6 +172,7 @@ export function buildShorts(
           ...sections.filter((section) => section.lines.length > 0),
           { id: "shorts-outro", lines: [{ id: outro.id, text: outro.text }] },
         ];
+  };
   // 場面のときは、区間の間も文の間と同じ間にする
   const partGaps = sceneMode ? { lineMs: gaps.lineMs, sectionMs: gaps.lineMs } : gaps;
 

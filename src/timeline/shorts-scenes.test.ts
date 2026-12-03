@@ -91,6 +91,81 @@ describe("buildShorts (場面)", () => {
   });
 });
 
+describe("buildShorts (仕組み)", () => {
+  const base = fixtureScript("sample");
+  const caption = "要点の短いテロップ";
+  const mechanism = {
+    component: "mechanism" as const,
+    lineId: "s3-l1",
+    caption,
+    actors: [
+      { id: "a", icon: "server", label: "サーバー" },
+      { id: "b", icon: "laptop", label: "PC" },
+    ],
+    steps: [
+      { verb: "send" as const, from: "a", to: "b", item: "仕事", lineId: "s3-l1" },
+      { verb: "send" as const, from: "b", to: "a", item: "結果", lineId: "s4-l1" },
+    ],
+  };
+  const withScenes = (scenes: Script["shorts"]["scenes"]): Script => ({
+    ...base,
+    shorts: { ...base.shorts, scenes },
+  });
+
+  it("続く文は 1 つの図の続きになり、前の文の手順は終わった状態で出る", () => {
+    const script = withScenes([
+      mechanism,
+      { component: "mechanism", lineId: "s4-l1", caption, actors: [], steps: [] },
+    ]);
+    const { timeline } = buildShorts(script, durations(script), gaps, 60_000);
+    const [, first, second] = timeline!.segments;
+    expect(first!.visual).toMatchObject({ component: "mechanism", lineId: "s3-l1" });
+    expect(second!.visual).toMatchObject({
+      component: "mechanism",
+      lineId: "s4-l1",
+      continued: true,
+      before: 1,
+    });
+    expect((second!.visual as { actors: unknown }).actors).toEqual(
+      (first!.visual as { actors: unknown }).actors,
+    );
+    expect(
+      RenderInput.safeParse({
+        schemaVersion: 1,
+        theme: "auto",
+        topic: { kind: "news", title: "t", facts: [] },
+        landscape: timeline,
+        shorts: timeline,
+      }).success,
+    ).toBe(true);
+    // 手順ごとに効果音のイベントが出る
+    const kinds = timelineSceneEvents(timeline!).map((e) => e.kind);
+    expect(kinds.filter((k) => k === "stepSend")).toHaveLength(2);
+  });
+
+  it("長さの上限で続きの文を外すと、その文の手順も図から外れる", () => {
+    const script = withScenes([
+      mechanism,
+      { component: "mechanism", lineId: "s4-l1", caption, actors: [], steps: [] },
+    ]);
+    const result = buildShorts(script, durations(script, 5000), gaps, 16_000);
+    expect(result.droppedLineIds).toEqual(["s4-l1"]);
+    const visual = result.timeline!.segments[1]!.visual as { steps: unknown[] };
+    expect(visual.steps).toHaveLength(1);
+  });
+
+  it("手順の文を外して手順が空になるときは、要点の予備になる", () => {
+    const script = withScenes([
+      {
+        ...mechanism,
+        steps: [{ verb: "send", from: "a", to: "b", lineId: "s4-l1" }],
+      },
+    ]);
+    const result = buildShorts(script, durations(script, 5000), gaps, 16_000);
+    expect(result.timeline!.segments[1]!.visual?.component).toBe("bullets");
+  });
+});
+
 describe("手書きの台本 (fixtures/shorts-scenes) から Shorts を組む", () => {
   const dir = join(process.cwd(), "fixtures", "shorts-scenes");
   const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
