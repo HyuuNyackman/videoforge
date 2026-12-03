@@ -4,7 +4,10 @@ import { BEAT_LABEL, BEAT_ROLE, REQUIRED_BEATS, type FactList, type Outline } fr
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-5";
+export const PROMPT_VERSION = "script-6";
+
+/** 1 文の長さの目安 (字数) の既定。設定 `script.sentenceChars` で変える */
+export const DEFAULT_SENTENCE_CHARS = 40;
 
 export const SYSTEM_PROMPT = `あなたは、技術ニュースを日本語で解説する動画の台本を書く構成作家です。
 - 解説役は AI のナレーターです。人の専門家や、特定の会社の人のようには装いません。
@@ -19,6 +22,8 @@ export interface PromptInput {
   shortsTargetChars: number;
   /** Shorts の目標の長さ (秒) */
   shortsTargetSeconds: number;
+  /** 1 文の長さの目安 (字数)。省くと既定 */
+  sentenceChars?: number;
   /** 前の出力の問題 (作り直しのとき) */
   problems?: readonly string[];
   /** 材料から抜き出した事実。あれば、台本に使えるのはこの事実だけ */
@@ -109,6 +114,7 @@ function writingRules(input: {
   dictionarySurfaces: readonly string[];
   shortsTargetChars: number;
   shortsTargetSeconds: number;
+  sentenceChars?: number | undefined;
 }): string[] {
   return [
     "## 書き方",
@@ -123,6 +129,7 @@ function writingRules(input: {
     "- 根拠のない比較や噂を書かない。比べるときは、題材の情報にある事実だけを使う。",
     "- 政治 (選挙・政党・政策の主張)、宗教、特定の思想や団体への賛成・反対は書かない。",
     `- ${VISUAL_COMPONENT_NOTE}`,
+    `- 1 文は ${input.sentenceChars ?? DEFAULT_SENTENCE_CHARS} 字ほどまでにする。長くなるときは、文を 2 つに割る。読み上げたとき、長い文は聞き取りにくい。`,
     "- セリフは 1 文ずつ短く。`id` は英数字と `-`・`_` だけで、台本の中で重ならないようにする。",
     "- 出典の URL は書かない (プログラムが概要欄に入れる)。",
     "",
@@ -180,6 +187,7 @@ export function buildReviewPrompt(input: {
   suspectNumbers: readonly string[];
   shortsTargetChars: number;
   shortsTargetSeconds: number;
+  sentenceChars?: number;
   dictionarySurfaces: readonly string[];
   problems?: readonly string[];
 }): string {

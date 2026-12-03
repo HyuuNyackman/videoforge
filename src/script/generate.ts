@@ -26,6 +26,8 @@ export interface GenerateScriptOptions {
   policy?: ScriptPolicy;
   /** Shorts の目標の長さ (ミリ秒) と話す速さ (文字/秒)。省くと設定の既定 (30 秒・5 文字/秒) */
   shorts?: { targetMs: number; charsPerSecond: number };
+  /** 1 文の長さの目安 (字数)。省くとプロンプトの既定 */
+  sentenceChars?: number;
   /** 事実の一覧と構成。あれば、その節の並びで書かせ、並びが合うかも検査する */
   facts?: FactList;
   outline?: Outline;
@@ -103,6 +105,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
           charsPerSecond: shorts.charsPerSecond,
         }),
         shortsTargetSeconds: Math.round(shorts.targetMs / 1000),
+        ...(options.sentenceChars === undefined ? {} : { sentenceChars: options.sentenceChars }),
         ...(problems ? { problems } : {}),
         ...(options.facts ? { facts: options.facts } : {}),
         ...(options.outline ? { outline: options.outline } : {}),

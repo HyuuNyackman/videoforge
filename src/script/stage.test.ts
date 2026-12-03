@@ -84,7 +84,7 @@ describe("createScriptStage", () => {
     expect(await read("script.check.json")).toMatchObject({
       stageAttempts: { facts: 1, outline: 1, write: 1, review: 1 },
       attempts: 4,
-      promptVersion: "script-5",
+      promptVersion: "script-6",
     });
   });
 

@@ -12,22 +12,24 @@ import {
 } from "./config.js";
 
 describe("同梱の設定の声", () => {
-  it("春日部つむぎ (ノーマル) で、概要欄のクレジットが VOICEVOX:春日部つむぎ になる", async () => {
+  it("青山龍星 (ノーマル) で、概要欄のクレジットが VOICEVOX:青山龍星 になる", async () => {
     const config = await loadConfig("config/videoforge.json");
     expect(config.speech.engine).toBe("voicevox");
     expect(config.speech.voices.narrator).toMatchObject({
-      styleId: 8,
-      characterName: "春日部つむぎ",
+      styleId: 13,
+      characterName: "青山龍星",
     });
+    expect(config.speech.intonation).toBe(1.2);
+    expect(config.script.sentenceChars).toBe(40);
     const names = Object.values(config.speech.voices).map((v) => v.characterName);
-    expect(speechCredits(config.speech.engine, names)).toEqual(["VOICEVOX:春日部つむぎ"]);
+    expect(speechCredits(config.speech.engine, names)).toEqual(["VOICEVOX:青山龍星"]);
   });
 
   it("設定に声がなくても、既定の声は同梱の設定と同じ", () => {
     expect(parseConfig({ sources: ["hn"] }).speech.voices).toEqual(
       parseConfig({
         sources: ["hn"],
-        speech: { voices: { narrator: { styleId: 8, characterName: "春日部つむぎ" } } },
+        speech: { voices: { narrator: { styleId: 13, characterName: "青山龍星" } } },
       }).speech.voices,
     );
   });

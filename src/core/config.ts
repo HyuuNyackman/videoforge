@@ -95,9 +95,11 @@ export const Config = z.strictObject({
       baseUrl: z.url().optional(),
       /** 話速。1 のときはエンジンの既定のまま */
       speed: z.number().positive().default(1),
+      /** 抑揚 (AudioQuery の intonationScale)。1 のときはエンジンの既定のまま。聞き比べて 1.2 にした */
+      intonation: z.number().positive().default(1.2),
       /**
        * 台本の `speaker` の id から声への対応。LLM には声を選ばせない。
-       * 持ち主が声を決めるまでは、VOICEVOX の仮の話者を使う。
+       * 既定は VOICEVOX の青山龍星 (ノーマル、styleId 13)。2026-12-03 に確かめた。
        */
       voices: z
         .record(
@@ -112,7 +114,7 @@ export const Config = z.strictObject({
           }),
         )
         .refine((voices) => Object.keys(voices).length > 0, "声を 1 つ以上書いてください")
-        .default({ narrator: { styleId: 8, characterName: "春日部つむぎ" } }),
+        .default({ narrator: { styleId: 13, characterName: "青山龍星" } }),
     })
     .prefault({}),
   /** タイムラインの間 (ミリ秒) と、Shorts の長さの目標・上限 */
@@ -128,7 +130,8 @@ export const Config = z.strictObject({
       shortsMaxMs: z.number().int().positive().default(35_000),
       /**
        * 声の話す速さ (文字/秒)。春日部つむぎ (話速 1.0) の実測のおよその値。
-       * 2026-12 に確認。声や話速を変えたら見直す。
+       * 青山龍星 (抑揚 1.2) も、同じ文で春日部つむぎとほぼ同じ速さだった (2026-12-03 に確認)。
+       * 声や話速を変えたら見直す。
        */
       charsPerSecond: z.number().positive().default(5),
     })
@@ -144,6 +147,13 @@ export const Config = z.strictObject({
       maxChars: z.number().int().positive().max(ARTICLE_BODY_MAX_CHARS_LIMIT).default(12_000),
       /** 本文を取る HTTP の呼び出し 1 回の待ちの上限 (ミリ秒) */
       timeoutMs: z.number().int().positive().default(15_000),
+    })
+    .prefault({}),
+  /** 台本の書き方の目安 */
+  script: z
+    .strictObject({
+      /** 1 文の長さの目安 (字数)。長い文は聞き取りにくいので、これを超えるときは 2 文に割るようプロンプトで伝える */
+      sentenceChars: z.number().int().positive().default(40),
     })
     .prefault({}),
   /** 手元のメモ (待ち行列) から題材の候補にするときの設定 */

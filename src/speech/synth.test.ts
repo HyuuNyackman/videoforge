@@ -41,6 +41,58 @@ const lines = [
 ];
 
 describe("synthesizeLines", () => {
+  it("抑揚をクライアントへ渡す", async () => {
+    const { engine, client, userDict } = setup();
+    await synthesizeLines({
+      client,
+      userDict,
+      dictionary,
+      proposals: [],
+      lines,
+      styleIdFor: () => 13,
+      intonation: 1.2,
+    });
+    const bodies = engine.calls.filter((c) => c.url.pathname === "/synthesis");
+    expect(bodies).toHaveLength(2);
+    for (const call of bodies) expect(JSON.parse(call.body!).intonationScale).toBe(1.2);
+  });
+
+  it("辞書の登録に失敗しても、警告を出して合成を続ける", async () => {
+    const { engine, client, userDict } = setup({
+      failOn: { call: "POST /user_dict_word", at: 1 },
+    });
+    const logs: string[] = [];
+    const spoken = await synthesizeLines({
+      client,
+      userDict,
+      dictionary,
+      proposals: [],
+      lines,
+      styleIdFor: () => 3,
+      log: (m) => logs.push(m),
+    });
+    expect(spoken.size).toBe(2);
+    expect(logs.join("\n")).toContain("警告: ユーザー辞書への登録に失敗しました");
+    // 途中まで入った語は戻り、元の辞書に戻る
+    expect(engine.surfaces()).toEqual(["既存"]);
+  });
+
+  it("辞書を読めなくても、警告を出して合成を続ける", async () => {
+    const { client, userDict } = setup({ failOn: { call: "GET /user_dict", at: 1 } });
+    const logs: string[] = [];
+    const spoken = await synthesizeLines({
+      client,
+      userDict,
+      dictionary,
+      proposals: [],
+      lines,
+      styleIdFor: () => 3,
+      log: (m) => logs.push(m),
+    });
+    expect(spoken.size).toBe(2);
+    expect(logs.join("\n")).toContain("警告");
+  });
+
   it("辞書と読みの案をユーザー辞書に入れて合成し、終わったら元に戻す", async () => {
     const { engine, client, userDict } = setup();
     let during: string[] = [];

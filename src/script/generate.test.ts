@@ -122,6 +122,28 @@ describe("generateScript", () => {
     expect(prompts[1]).toContain("30 字以上同じ文字列");
   });
 
+  it("1 文の長さの目安をプロンプトに入れる (指定しなければ既定の 40 字)", async () => {
+    const prompts: string[] = [];
+    const run = async (sentenceChars?: number) => {
+      const gemini = mockClient("gemini", [good]);
+      const original = gemini.generateJson.bind(gemini);
+      gemini.generateJson = async (request) => {
+        prompts.push(request.prompt);
+        return original(request);
+      };
+      await generateScript({
+        clients: [gemini],
+        topic,
+        dictionary: emptyDictionary,
+        ...(sentenceChars === undefined ? {} : { sentenceChars }),
+      });
+    };
+    await run();
+    await run(30);
+    expect(prompts[0]).toContain("1 文は 40 字ほどまでにする。長くなるときは、文を 2 つに割る");
+    expect(prompts[1]).toContain("1 文は 30 字ほどまでにする");
+  });
+
   it("侮辱の語がある台本は作り直しになり、問題がプロンプトに入る", async () => {
     const insulting = fixtureScript(topic.key);
     insulting.sections[1]!.lines[0]!.text = "作者は無能なので、これは使うべきではありません。";

@@ -129,6 +129,7 @@ async function runSynth(ctx: StageContext, deps: SynthStageDeps, dictionaryPath:
       lines,
       styleIdFor: (speakerId) => voiceFor(speakerId).styleId,
       speed: speech.speed,
+      intonation: speech.intonation,
       log: ctx.log,
     });
   }
