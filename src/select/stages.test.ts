@@ -170,4 +170,66 @@ describe("select", () => {
     ).run(t.ctx);
     expect(JSON.parse(await readFile(join(t.runDir, "topic.json"), "utf8")).key).toBe("github:o/b");
   });
+
+  describe("手元のメモ", () => {
+    const memoCandidate: Candidate = {
+      key: "https://memo.example/post",
+      kind: "article",
+      sourceId: "rss",
+      title: "公開の題",
+      url: "https://memo.example/post",
+      publishedAt: "2026-06-29T00:00:00Z",
+    };
+
+    it("メモの候補は candidates.json に書かず、選ばれたら使った印を付ける", async () => {
+      const t = await setup();
+      await collected(t, [cand("a", 5)]);
+      const markUsed = vi.fn(async () => {});
+      const chooser = {
+        id: "m",
+        choose: async () => ({ key: memoCandidate.key, reason: "面白い" }),
+      };
+      const stage = createSelectStage(
+        deps([source("rss", [])], {
+          update: async () => {},
+          chooser,
+          inbox: async () => ({ candidates: [memoCandidate], markUsed }),
+        }),
+      );
+      await stage.run(t.ctx);
+      expect(await readFile(join(t.runDir, "candidates.json"), "utf8")).not.toContain(
+        "memo.example",
+      );
+      const topic = JSON.parse(await readFile(join(t.runDir, "topic.json"), "utf8"));
+      expect(topic.url).toBe("https://memo.example/post");
+      expect(markUsed).toHaveBeenCalledWith("https://memo.example/post", "2026-06-30");
+    });
+
+    it("dry-run では使った印を付けない", async () => {
+      const t = await setup(true);
+      await collected(t, [cand("a", 5)]);
+      const markUsed = vi.fn(async () => {});
+      await createSelectStage(
+        deps([source("rss", [])], { inbox: async () => ({ candidates: [], markUsed }) }),
+      ).run(t.ctx);
+      expect(markUsed).not.toHaveBeenCalled();
+    });
+
+    it("メモの候補を読めなくても、ニュースだけで続ける (警告にメモの内容は出ない)", async () => {
+      const t = await setup();
+      await collected(t, [cand("a", 5)]);
+      await createSelectStage(
+        deps([source("rss", [])], {
+          update: async () => {},
+          inbox: async () => {
+            throw new Error("待ち行列を復号できません");
+          },
+        }),
+      ).run(t.ctx);
+      expect(t.lines.join("\n")).toContain("ニュースだけで続けます");
+      expect(JSON.parse(await readFile(join(t.runDir, "topic.json"), "utf8")).key).toBe(
+        "github:o/a",
+      );
+    });
+  });
 });

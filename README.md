@@ -99,6 +99,35 @@ LLM の選定の指示にも、同じ題材を選ばないことを入れてい�
 
 リポジトリ単位で外すときは、`config/exclude.json` の `keys` に `github:<owner>/<repo>` を足します。
 
+### 手元のメモを題材の候補に加える
+
+手元の Obsidian の vault の `Inbox` にある「調べたいこと」のメモを、題材の候補に加えられます。メモの題と URL だけを、暗号化して `state` ブランチの待ち行列に置きます。メモの本文 (題と URL 以外) は、読み取りも、保存も、ログへの出力もしません。
+
+- 送るのは、`<vault>/Inbox` の `.md` (サブディレクトリは見ない) の、最初の `# 見出し` (なければファイル名) と、本文中の URL です。URL のないメモ、認証情報つきの URL、http(s) でない URL は飛ばします。同じファイル名のメモは、足し直しません。
+- 待ち行列は、AES-256-GCM で暗号化した 1 つのファイル (`inbox/queue.enc.json`) です。書くたびに nonce を作り直します。リポジトリは公開なので、平文の題・URL は、リポジトリにもログにも出しません。選ばれた題材の URL だけは、動画の出典として出ます。
+- 選ぶ段では、待ち行列の使っていないメモの URL (足した順に `inbox.maxCandidates` 件、既定 10) の公開の情報 (GitHub は API の説明・星・言語、ほかはページの `<title>` と説明) を取り、ニュースの候補と一緒に選びます。メモの題は使いません。メモの候補は `candidates.json` に書きません。LLM に渡す候補には、点数が低くてもメモの候補の枠 (2 件) を空けますが、メモを無条件には優先しません。
+- 選ばれたメモは「使った」になり、二度は選びません。dry-run では、待ち行列を読まず、使った印も付けません。
+- 鍵 (`VF_INBOX_KEY`) がないとき (fork や鍵の未登録) は、メモの候補を飛ばして、ニュースだけで続けます。失敗にはしません。
+
+#### 鍵を作って登録する
+
+```bash
+openssl rand -base64 32
+```
+
+出力 (base64 の 32 バイト) を、手元の `.env` の `VF_INBOX_KEY=` と、GitHub の Secrets (`VF_INBOX_KEY`) に登録します。鍵は、コード・ログ・PR・Issue に出しません。失くすと待ち行列を復号できなくなるので、パスワードマネージャーにも控えてください (作り直したときは、`state` ブランチの `inbox/queue.enc.json` を消して、`push` し直します)。生成の workflow が選ぶ段で鍵を読めるように、workflow の env にも `VF_INBOX_KEY: ${{ secrets.VF_INBOX_KEY }}` を渡す必要があります。
+
+#### メモを待ち行列に足す
+
+```bash
+# state の置き場 (STATE_REMOTE など) と VF_INBOX_KEY を .env に書いてから (pnpm vf は .env を読まないので、環境変数に渡す)
+node --env-file=.env --import tsx src/cli/index.ts inbox push --vault <vault のパス> [--inbox <Inbox のディレクトリ名>] [--dry-run]
+```
+
+- `pnpm vf inbox push ...` でも動きますが、`.env` を読むのは上の `node --env-file` の形だけです (`pnpm vf` に使うときは、環境変数を先に export します)。
+- `--inbox` の既定は `Inbox` です。`--dry-run` は、読んで数だけを出し、足しません。
+- 出力は、読んだ件数・URL のあるメモの件数・足した件数だけです。題・ファイル名・URL は出しません。
+
 ## 毎日の生成と投稿
 
 毎日、朝に動画を作り (生成)、19:00 ごろに YouTube へ非公開で上げます (投稿)。2 つを別のコマンドに分けています。

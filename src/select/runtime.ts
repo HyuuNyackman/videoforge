@@ -10,7 +10,8 @@ import {
   loadFeedsConfig,
   loadGithubConfig,
 } from "../sources/index.js";
-import { StateStore, type StateData } from "../state/index.js";
+import { GitBranch, StateStore, STATE_BRANCH, type StateData } from "../state/index.js";
+import { InboxStore, loadInboxCandidates, parseInboxKey } from "../inbox/index.js";
 import { loadExcludeConfig } from "./exclude.js";
 import { loadVetConfig } from "./vet.js";
 import { createCollectStage, createSelectStage, type SelectDeps } from "./stages.js";
@@ -24,12 +25,29 @@ type Env = Record<string, string | undefined>;
  * `GITHUB_REPOSITORY` と `GITHUB_TOKEN` から作る。どちらもなければ undefined。
  */
 export function stateStoreFromEnv(env: Env): StateStore | undefined {
-  const remote =
+  const remote = stateRemoteFromEnv(env);
+  return remote ? new StateStore({ remote }) : undefined;
+}
+
+/** state の置き場のリモート。`stateStoreFromEnv` と同じ決め方。 */
+export function stateRemoteFromEnv(env: Env): string | undefined {
+  return (
     env.STATE_REMOTE ??
     (env.GITHUB_REPOSITORY && env.GITHUB_TOKEN
       ? `https://x-access-token:${env.GITHUB_TOKEN}@github.com/${env.GITHUB_REPOSITORY}.git`
-      : undefined);
-  return remote ? new StateStore({ remote }) : undefined;
+      : undefined)
+  );
+}
+
+/**
+ * 暗号化した待ち行列の置き場 (`state` ブランチ)。鍵 (`VF_INBOX_KEY`) か置き場がなければ undefined。
+ * 鍵の形が違うときは例外 (メッセージに鍵は入らない)。
+ */
+export function inboxStoreFromEnv(env: Env): InboxStore | undefined {
+  const remote = stateRemoteFromEnv(env);
+  const keyText = env.VF_INBOX_KEY;
+  if (!remote || !keyText?.trim()) return undefined;
+  return new InboxStore(new GitBranch({ remote, branch: STATE_BRANCH }), parseInboxKey(keyText));
 }
 
 export interface SelectRuntimeOptions {
@@ -44,6 +62,8 @@ export interface SelectRuntimeOptions {
   store?: Pick<StateStore, "read" | "update"> | undefined;
   /** 題材から実行の ID を決める関数 (`SelectDeps.runIdFor`) */
   runIdFor?: ((topicKey: string) => string) | undefined;
+  /** 手元のメモの待ち行列。省くと環境変数 (`VF_INBOX_KEY` と state の置き場) から作る (テスト用) */
+  inboxStore?: Pick<InboxStore, "read" | "update"> | undefined;
 }
 
 /** 実行の設定から、collect と select の段階を作る。ファイルは段階の実行時に読む。 */
@@ -100,6 +120,28 @@ export function createSelectStages(options: SelectRuntimeOptions): {
     loadVet: () => loadVetConfig(join(configDir, "vet.json")),
     factsLoader: (ctx) =>
       createGithubFactsLoader({ token: options.env.GITHUB_TOKEN, ctx, readmeCache }),
+    inbox: async (ctx) => {
+      if (ctx.dryRun) return undefined;
+      let inboxStore = options.inboxStore;
+      if (!inboxStore) {
+        if (!options.env.VF_INBOX_KEY?.trim()) {
+          ctx.log("select: VF_INBOX_KEY がないので、メモの候補を飛ばしてニュースだけで続けます");
+          return undefined;
+        }
+        inboxStore = inboxStoreFromEnv(options.env);
+        if (!inboxStore) {
+          ctx.log("select: state の置き場がないので、メモの候補を飛ばします");
+          return undefined;
+        }
+      }
+      return loadInboxCandidates({
+        store: inboxStore,
+        fetch: options.fetch ?? globalThis.fetch,
+        githubToken: options.env.GITHUB_TOKEN,
+        maxCandidates: ctx.config.inbox.maxCandidates,
+        warn: (message) => ctx.log(`警告: ${message}`),
+      });
+    },
     chooser: options.chooser,
     usage: options.usage,
     ...(options.fetch ? { fetch: options.fetch } : {}),

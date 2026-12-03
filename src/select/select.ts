@@ -29,7 +29,15 @@ export interface SelectInput {
    */
   retryDate?: string | undefined;
   log?: (message: string) => void;
+  /**
+   * 手元のメモから作った候補のキー。キーは URL なので、選ばれなかったものをログに出さない。
+   * 足切りの後でも、LLM に渡す候補に、点数の高い順に `INBOX_SLOTS` 件までは入れる。
+   */
+  reserved?: ReadonlySet<string> | undefined;
 }
+
+/** LLM に渡す候補のうち、手元のメモの候補に空ける枠の数 */
+export const INBOX_SLOTS = 2;
 
 export interface SelectResult {
   candidate: Candidate;
@@ -84,7 +92,15 @@ export function filterCandidates(input: SelectInput): Candidate[] {
 
 /** 候補から今日の題材を 1 つ選ぶ。LLM が失敗・不正な答えのときは点数の 1 位。 */
 export async function selectTopic(input: SelectInput): Promise<SelectResult> {
-  const log = input.log ?? (() => {});
+  const reserved = input.reserved ?? new Set<string>();
+  const rawLog = input.log ?? (() => {});
+  // 手元のメモの候補のキー (URL) を含む行は、中身を伏せて出す
+  const log = (message: string) =>
+    rawLog(
+      [...reserved].some((key) => message.includes(key))
+        ? "メモの候補について、詳細を伏せた記録があります"
+        : message,
+    );
   const kept = filterCandidates(input);
   if (kept.length === 0) throw new NoCandidateError("選べる題材がありません");
 
@@ -98,7 +114,7 @@ export async function selectTopic(input: SelectInput): Promise<SelectResult> {
       )
     : ranked.map((s) => s.candidate);
   if (passed.length === 0) throw new NoCandidateError("足切りを通った題材がありません");
-  const top = passed.slice(0, CHOOSER_CANDIDATES);
+  const top = withReserved(passed, reserved);
   const first = top[0]!;
   const byScore: SelectResult = {
     candidate: first,
@@ -126,4 +142,23 @@ export async function selectTopic(input: SelectInput): Promise<SelectResult> {
     );
     return byScore;
   }
+}
+
+/** 上位の候補に、手元のメモの候補 (高い順に `INBOX_SLOTS` 件まで) が入るようにする。 */
+function withReserved(passed: readonly Candidate[], reserved: ReadonlySet<string>): Candidate[] {
+  const base = passed.slice(0, CHOOSER_CANDIDATES);
+  const wanted = passed.filter((c) => reserved.has(c.key)).slice(0, INBOX_SLOTS);
+  const missing = wanted.filter((c) => !base.includes(c));
+  if (missing.length === 0) return base;
+  // 枠が足りないので、手元のメモでない候補を後ろから外す (missing があるとき base は満杯)
+  const keep = [...base];
+  let drop = missing.length;
+  for (let i = keep.length - 1; i >= 0 && drop > 0; i--) {
+    if (!reserved.has(keep[i]!.key)) {
+      keep.splice(i, 1);
+      drop -= 1;
+    }
+  }
+  const chosen = new Set([...keep, ...missing]);
+  return passed.filter((c) => chosen.has(c));
 }
