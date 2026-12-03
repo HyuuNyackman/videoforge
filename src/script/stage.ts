@@ -7,7 +7,8 @@ import {
   DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MAX_TOTAL_MS,
-  llmClientsFromEnv,
+  llmStageClientsFromEnv,
+  clientsForStage,
   llmSince,
   LlmUsage,
   type FetchFn,
@@ -29,7 +30,11 @@ import {
 } from "../sources/index.js";
 import { checkScript, DEFAULT_SCRIPT_POLICY_PATH, loadScriptPolicy } from "./check.js";
 import { fixtureScript } from "./fixture.js";
-import { ScriptGenerationError, type GeneratedScript } from "./generate.js";
+import {
+  ScriptGenerationError,
+  type GeneratedScript,
+  type GenerateScriptOptions,
+} from "./generate.js";
 import { generateStagedScript, type StagedScript } from "./pipeline.js";
 import { PROMPT_VERSION } from "./prompt.js";
 import { reviewPronunciations, toReport } from "./pronunciation.js";
@@ -83,19 +88,25 @@ function clientsForRun(
   deps: ScriptStageDeps,
   usage: LlmUsage,
   log: (m: string) => void,
-): LlmClient[] {
-  if (deps.clients) return [...deps.clients];
-  const clients = llmClientsFromEnv(deps.env, {
+): Pick<GenerateScriptOptions, "clients" | "stageClients"> {
+  if (deps.clients) return { clients: [...deps.clients] };
+  const all = llmStageClientsFromEnv(deps.env, {
     log,
     ...(deps.llm ? { settings: deps.llm } : {}),
     usage,
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
     ...(deps.claudeFetch ? { claudeFetch: deps.claudeFetch } : {}),
   });
-  if (clients.length === 0) {
+  const stages = {
+    facts: clientsForStage(all, "facts"),
+    outline: clientsForStage(all, "outline"),
+    write: clientsForStage(all, "write"),
+    review: clientsForStage(all, "review"),
+  };
+  if (Object.values(stages).every((list) => list.length === 0)) {
     throw new ScriptGenerationError("GEMINI_API_KEY か ANTHROPIC_API_KEY が要ります");
   }
-  return clients;
+  return { clients: all.default, stageClients: stages };
 }
 
 type ArticleBodyOutcome =
@@ -230,7 +241,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
           };
         } else {
           staged = await generateStagedScript({
-            clients: clientsForRun(deps, usage, ctx.log),
+            ...clientsForRun(deps, usage, ctx.log),
             topic,
             dictionary,
             policy,

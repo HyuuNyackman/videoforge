@@ -1,3 +1,5 @@
+import type { LlmStage } from "./models.js";
+
 /** LLM の呼び出しの入力。構造化出力 (JSON スキーマで縛った JSON) だけを扱う。 */
 export interface LlmRequest {
   system: string;
@@ -73,6 +75,8 @@ export interface ModelSettings {
 export interface LlmSettings {
   /** 使うモデルの API 名を、使う順に並べる。名前の頭 (`gemini-`・`claude-`) で提供元を決める */
   modelOrder: readonly string[];
+  /** 段ごとのモデルの順。書いていない段は `modelOrder` を使う */
+  stageModelOrder: Readonly<Partial<Record<LlmStage, readonly string[]>>>;
   models: Readonly<Record<string, ModelSettings>>;
   /** 1 回の実行で LLM を呼ぶ回数の上限 (API を実際に呼んだ回数) */
   maxCallsPerRun: number;

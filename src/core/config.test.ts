@@ -74,13 +74,31 @@ describe("parseConfig", () => {
     expect(config.llm.modelOrder).toEqual(["gemini-3.1-flash-lite", "gemini-3.8-flash"]);
   });
 
+  it("段ごとのモデルの順は、既定では文を書く段だけが Claude Sonnet 5.5 を含み、設定で変えられる", () => {
+    expect(parseConfig({ sources: ["hn"] }).llm.stageModelOrder).toEqual({
+      write: ["gemini-4-hydrogen", "claude-sonnet-5-5", "gemini-3.8-flash", "claude-haiku-5-5"],
+    });
+    const custom = parseConfig({
+      sources: ["hn"],
+      llm: { stageModelOrder: { review: ["claude-haiku-5-5"] } },
+    }).llm;
+    expect(custom.stageModelOrder).toEqual({ review: ["claude-haiku-5-5"] });
+    expect(() =>
+      parseConfig({ sources: ["hn"], llm: { stageModelOrder: { write: ["gpt-x"] } } }),
+    ).toThrow(/stageModelOrder/);
+    expect(() =>
+      parseConfig({ sources: ["hn"], llm: { stageModelOrder: { draw: ["gemini-a"] } } }),
+    ).toThrow();
+  });
+
   it("LLM の回数の上限・モデルごとの設定の既定と上書き。やり直しの設定は受け付けない", () => {
     const { llm } = parseConfig({ sources: ["hn"] });
     expect(llm.maxTotalMs).toBe(25 * 60_000);
-    expect(llm.maxCallsPerRun).toBe(18);
+    expect(llm.maxCallsPerRun).toBe(20);
     expect(llm.maxCallsPerModel).toBe(8);
     expect(llm.models["gemini-4-hydrogen"]).toEqual({ thinkingLevel: "low", timeoutMs: 90_000 });
     expect(llm.models["claude-haiku-5-5"]).toEqual({ effort: "medium" });
+    expect(llm.models["claude-sonnet-5-5"]).toEqual({ effort: "medium" });
     const custom = parseConfig({
       sources: ["hn"],
       llm: {

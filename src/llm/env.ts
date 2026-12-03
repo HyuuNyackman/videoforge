@@ -7,6 +7,9 @@ import {
   DEFAULT_MAX_TOTAL_MS,
   DEFAULT_MODEL_ORDER,
   DEFAULT_MODEL_SETTINGS,
+  DEFAULT_STAGE_MODEL_ORDER,
+  LLM_STAGES,
+  type LlmStage,
   estimateClaudeCostUsd,
   providerOf,
 } from "./models.js";
@@ -25,16 +28,31 @@ export interface LlmClientOptions {
   log?: (message: string) => void;
 }
 
+/** 段ごとのクライアントの並び */
+export interface LlmStageClients {
+  /** `modelOrder` の順 (段の指定がない段が使う) */
+  default: LlmClient[];
+  /** `stageModelOrder` に書いた段の順 */
+  stages: Partial<Record<LlmStage, LlmClient[]>>;
+}
+
+/** その段で使うクライアントの並び */
+export function clientsForStage(clients: LlmStageClients, stage: LlmStage): LlmClient[] {
+  return clients.stages[stage] ?? clients.default;
+}
+
 /**
  * 環境変数のキーから、使えるクライアントを使う順に作る。
  * `modelOrder` (既定は Gemini 4 Hydrogen → Gemini 3.8 Flash → Claude Haiku 5.5) の順に、1 モデル 1 クライアント。
+ * `stageModelOrder` に書いた段 (既定は、文を書く段だけ Gemini 4 Hydrogen → Claude Sonnet 5.5 → Gemini 3.8 Flash →
+ * Claude Haiku 5.5) は、その順を使う。同じモデルのクライアントは、段をまたいで共有する。
  * 各クライアントは 1 回の呼び出しにつき 1 度だけ試す。失敗したら、呼ぶ側が次のクライアントへ回す。
- * キーがない提供元のモデルは飛ばして、警告を出す。1 つも作れないときは空の配列。
+ * キーがない提供元のモデルは飛ばして、警告を出す。
  */
-export function llmClientsFromEnv(
+export function llmStageClientsFromEnv(
   env: Record<string, string | undefined>,
   options: LlmClientOptions = {},
-): LlmClient[] {
+): LlmStageClients {
   const settings = options.settings ?? {};
   const usage =
     options.usage ??
@@ -55,52 +73,77 @@ export function llmClientsFromEnv(
     warned.add(message);
     options.log?.(message);
   };
-  const clients: LlmClient[] = [];
-  for (const model of settings.modelOrder ?? DEFAULT_MODEL_ORDER) {
+  /** モデルごとに 1 つだけ作る。作れなければ `undefined` (警告は 1 回だけ) */
+  const built = new Map<string, LlmClient | undefined>();
+  const build = (model: string): LlmClient | undefined => {
+    if (built.has(model)) return built.get(model);
+    const client = create(model);
+    built.set(model, client);
+    return client;
+  };
+  const create = (model: string): LlmClient | undefined => {
     const provider = providerOf(model);
     if (provider === "gemini") {
       if (!env.GEMINI_API_KEY) {
         warnOnce("警告: GEMINI_API_KEY がないので Gemini は使いません");
-        continue;
+        return undefined;
       }
-      clients.push(
-        withLimits(
-          createGeminiClient({
-            apiKey: env.GEMINI_API_KEY,
-            model,
-            thinkingLevel: modelSettings[model]?.thinkingLevel,
-            timeoutMs: modelSettings[model]?.timeoutMs,
-            ...(options.fetch ? { fetch: options.fetch } : {}),
-          }),
-          limitOptions,
-        ),
+      return withLimits(
+        createGeminiClient({
+          apiKey: env.GEMINI_API_KEY,
+          model,
+          thinkingLevel: modelSettings[model]?.thinkingLevel,
+          timeoutMs: modelSettings[model]?.timeoutMs,
+          ...(options.fetch ? { fetch: options.fetch } : {}),
+        }),
+        limitOptions,
       );
-    } else if (provider === "anthropic") {
+    }
+    if (provider === "anthropic") {
       if (!env.ANTHROPIC_API_KEY) {
         warnOnce("警告: ANTHROPIC_API_KEY がないので Claude は使いません");
-        continue;
+        return undefined;
       }
-      clients.push(
-        withLimits(
-          createClaudeClient({
-            apiKey: env.ANTHROPIC_API_KEY,
-            model,
-            effort: modelSettings[model]?.effort,
-            timeoutMs: modelSettings[model]?.timeoutMs,
-            onUsage: ({ inputTokens, outputTokens }) => {
-              usage.addTokens(inputTokens, outputTokens);
-              options.log?.(
-                `llm: claude:${model} の使用量 入力 ${inputTokens} / 出力 ${outputTokens} トークン (概算 $${estimateClaudeCostUsd(inputTokens, outputTokens).toFixed(4)})`,
-              );
-            },
-            ...(options.claudeFetch ? { fetch: options.claudeFetch } : {}),
-          }),
-          limitOptions,
-        ),
+      return withLimits(
+        createClaudeClient({
+          apiKey: env.ANTHROPIC_API_KEY,
+          model,
+          effort: modelSettings[model]?.effort,
+          timeoutMs: modelSettings[model]?.timeoutMs,
+          onUsage: ({ inputTokens, outputTokens }) => {
+            usage.addTokens(inputTokens, outputTokens);
+            const cost = estimateClaudeCostUsd(model, inputTokens, outputTokens);
+            options.log?.(
+              `llm: claude:${model} の使用量 入力 ${inputTokens} / 出力 ${outputTokens} トークン${cost === undefined ? "" : ` (概算 $${cost.toFixed(4)})`}`,
+            );
+          },
+          ...(options.claudeFetch ? { fetch: options.claudeFetch } : {}),
+        }),
+        limitOptions,
       );
-    } else {
-      warnOnce(`警告: 提供元が分からないモデルは使いません: ${model}`);
     }
+    warnOnce(`警告: 提供元が分からないモデルは使いません: ${model}`);
+    return undefined;
+  };
+  const clientsFor = (order: readonly string[]): LlmClient[] =>
+    order.map(build).filter((client): client is LlmClient => client !== undefined);
+
+  const result: LlmStageClients = {
+    default: clientsFor(settings.modelOrder ?? DEFAULT_MODEL_ORDER),
+    stages: {},
+  };
+  const stageOrder = settings.stageModelOrder ?? DEFAULT_STAGE_MODEL_ORDER;
+  for (const stage of LLM_STAGES) {
+    const order = stageOrder[stage];
+    if (order) result.stages[stage] = clientsFor(order);
   }
-  return clients;
+  return result;
+}
+
+/** `modelOrder` の順のクライアント (段の指定は見ない) */
+export function llmClientsFromEnv(
+  env: Record<string, string | undefined>,
+  options: LlmClientOptions = {},
+): LlmClient[] {
+  return llmStageClientsFromEnv(env, options).default;
 }

@@ -27,7 +27,7 @@ import {
   historyLoader,
   writePublicUploadRecord,
 } from "../publish/index.js";
-import { LlmUsage, llmClientsFromEnv } from "../llm/index.js";
+import { LlmUsage, clientsForStage, llmStageClientsFromEnv } from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
 import { createLlmTopicChooser, createSelectStages, stateStoreFromEnv } from "../select/index.js";
 import type { StateStore } from "../state/index.js";
@@ -264,7 +264,10 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     );
     const llmClients = dryRun
       ? []
-      : llmClientsFromEnv(env, { settings: config.llm, usage: llmUsage, log });
+      : clientsForStage(
+          llmStageClientsFromEnv(env, { settings: config.llm, usage: llmUsage, log }),
+          "select",
+        );
     const chooser = llmClients.length > 0 ? createLlmTopicChooser(llmClients) : undefined;
     const selectStages = createSelectStages({
       env,

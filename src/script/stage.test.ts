@@ -126,11 +126,12 @@ describe("createScriptStage", () => {
       to: "script",
       ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
     });
-    // Gemini の 2 つは 1 回ずつ。事実が通った Claude で、構成・台本・見直しも続ける
+    // 事実: Gemini の 2 つが 1 回ずつ落ちて Haiku。構成・見直しは、落ちた Gemini を後ろに回した順で Haiku。
+    // 台本を書く段は、頭の良い Sonnet が先に呼ばれる
     const record = (await readManifest(runDir))?.stages.script;
     expect(record?.llm).toEqual({
       model: "claude-haiku-5-5",
-      models: ["claude-haiku-5-5"],
+      models: ["claude-haiku-5-5", "claude-sonnet-5-5"],
       tokens: { input: 4000, output: 800 },
       schemaForm: "schema",
       calls: 6,

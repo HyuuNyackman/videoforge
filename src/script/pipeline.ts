@@ -8,13 +8,7 @@ import {
   type GeneratedScript,
   type GenerateScriptOptions,
 } from "./generate.js";
-import {
-  ScriptGenerationError,
-  parseJsonText,
-  runLlmStage,
-  startFrom,
-  type Validation,
-} from "./llm-stage.js";
+import { ScriptGenerationError, parseJsonText, runLlmStage, type Validation } from "./llm-stage.js";
 import { presentMaterialIds, ungroundedNumbers } from "./materials.js";
 import {
   PROMPT_VERSION,
@@ -71,25 +65,33 @@ const ReviewOutput = z.object({ findings: z.array(Finding).max(30), script: z.un
 /**
  * 台本を段階に分けて作る: (1) 材料から事実を抜き出す (2) 構成を作る (3) 書く (4) 見直す。
  * 各段階の出力を返す。見直しが通らなかったら、検査を通った下書きを使う。
- * LLM の回数は、順調なら 4 回。各段階の作り直し・次のモデルへの切り替えは、共有の回数の上限の中で行う。
+ * LLM の回数は、順調なら 4 回。次のモデルへの切り替えは、共有の回数の上限の中で行う。段ごとのモデルの順は `stageClients` で決め、前の段階で失敗したモデルは、その段の順の最後に回す。
  */
 export async function generateStagedScript(options: GenerateScriptOptions): Promise<StagedScript> {
   const { topic, dictionary } = options;
   const log = options.log ?? (() => {});
   const shorts = options.shorts ?? { targetMs: 30_000, charsPerSecond: 5 };
   const dictionarySurfaces = dictionary.entries.map((entry) => entry.surface);
-  const all = [...options.clients];
-  /** 次の段階を始めるクライアントの位置 (全体の並びの中)。前の段階で成功したものから始める */
-  let offset = 0;
-  const order = (): LlmClient[] => startFrom(all, offset);
-  const advance = (clientIndex: number): void => {
-    offset = (offset + clientIndex) % Math.max(all.length, 1);
+  const label = (client: LlmClient) => `${client.id}:${client.model}`;
+  /** これまでの段階で失敗したモデル。後の段階では、順の最後に回す (呼び直しは、ほかが全部だめなときだけ) */
+  const failed = new Set<string>();
+  const order = (stage: "facts" | "outline" | "write" | "review"): LlmClient[] => {
+    const list = options.stageClients?.[stage] ?? options.clients;
+    return [
+      ...list.filter((client) => !failed.has(label(client))),
+      ...list.filter((client) => failed.has(label(client))),
+    ];
+  };
+  /** 成功したクライアントより前に試して失敗したものを、失敗として覚える */
+  const markFailed = (tried: readonly LlmClient[], clientIndex: number): void => {
+    for (const client of tried.slice(0, clientIndex)) failed.add(label(client));
   };
 
   // (1) 事実
   const present = presentMaterialIds(topic);
+  const factsOrder = order("facts");
   const factsStage = await runLlmStage<FactList>({
-    clients: order(),
+    clients: factsOrder,
     what: "事実の一覧",
     logName: "script:facts",
     log,
@@ -108,12 +110,13 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
       return problems.length > 0 ? { ok: false, problems } : { ok: true, value: parsed.data };
     },
   });
-  advance(factsStage.clientIndex);
+  markFailed(factsOrder, factsStage.clientIndex);
   const facts = factsStage.value;
 
   // (2) 構成。決まった節の型がそろわなければ作り直す
+  const outlineOrder = order("outline");
   const outlineStage = await runLlmStage<Outline>({
-    clients: order(),
+    clients: outlineOrder,
     what: "構成",
     logName: "script:outline",
     log,
@@ -132,12 +135,13 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
       return problems.length > 0 ? { ok: false, problems } : { ok: true, value: parsed.data };
     },
   });
-  advance(outlineStage.clientIndex);
+  markFailed(outlineOrder, outlineStage.clientIndex);
   const outline = outlineStage.value;
 
   // (3) 書く
-  const draft = await generateScript({ ...options, clients: order(), facts, outline });
-  advance(draft.clientIndex);
+  const writeOrder = order("write");
+  const draft = await generateScript({ ...options, clients: writeOrder, facts, outline });
+  markFailed(writeOrder, draft.clientIndex);
 
   // (4) 見直す。通らなければ、下書きを使う
   const review = await reviewDraft();
@@ -168,7 +172,7 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
       | undefined;
     try {
       const stage = await runLlmStage<NonNullable<typeof validated>>({
-        clients: order(),
+        clients: order("review"),
         what: "見直し",
         logName: "script:review",
         log,
