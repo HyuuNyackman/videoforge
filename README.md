@@ -86,8 +86,8 @@ LLM の選定の指示にも、同じ題材を選ばないことを入れてい�
 | Qiita       | 公式の API v2 (`GET /api/v2/items/<id>`) の `body` (Markdown) を使う。記事のページの HTML は取らない (公式ヘルプがスクレイピングを禁じている) |
 
 - 取った HTML・Markdown から、本文の文字だけを残します。コードの塊は残し、画像・スクリプト・装飾は除きます。
-- 長さの上限は `config/videoforge.json` の `articleBody.maxChars` (既定 12,000 文字、最大 30,000) です。待ちの上限は `articleBody.timeoutMs` です。
-- 取れなかったとき (HTTP のエラー・全文がない・上限を超えた) は、警告を出し、今までどおり要約 (`excerpt`) で台本を作ります。
+- 長さの上限は `config/videoforge.json` の `articleBody.maxChars` (既定 12,000 文字、最大 30,000) です。超えた本文は捨てずに、段落の境目に寄せて先頭から上限までで切って使います (コードの塊の途中で切れたら閉じます)。切ったことと元の文字数は、ログと `script.check.json` の `articleBody` (`truncated`・`originalChars`) に出します。写しの検査は、切ったあとの本文に当てます。応答を読むバイト数にも上限 (5 MiB) があり、超えたら本文は使いません。待ちの上限は `articleBody.timeoutMs` です。
+- 取れなかったとき (HTTP のエラー・全文がない・応答が大きすぎる) は、警告を出し、今までどおり要約 (`excerpt`) で台本を作ります。
 - 本文は `topic.json` には書きません。台本を作る間だけ実行のディレクトリに `article-body.txt` として置き、段階の終わりに消します。archive の許可の一覧には入れません。ログと `script.check.json` には、取れたかどうかと文字数だけを出します。
 - 写しの検査 (`checkCopy`) は、説明・抜粋・リリースの注記に加えて、この本文にも当てます。本文と 30 字以上同じ文字列が続くセリフは、作り直しの対象です。
 - 取るときの HTTP には、`videoforge/<版> (+https://github.com/HyuuNyackman/videoforge)` の User-Agent を付けます。

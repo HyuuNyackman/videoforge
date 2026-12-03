@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ArticleBodyError, fetchArticleBody } from "./article.js";
+import { ArticleBodyError, fetchArticleBody, truncateAtBoundary } from "./article.js";
 import { parseFeedsConfig } from "./rss/config.js";
 import { USER_AGENT } from "../version.js";
 
@@ -44,7 +44,7 @@ describe("fetchArticleBody: GitHub Blog (RSS の全文)", () => {
   it("content:encoded の全文から文字だけを取り出し、User-Agent を付ける", async () => {
     const { ctx, fetchMock } = ctxWith(() => new Response(BLOG_FEED));
     const text = await fetchArticleBody("https://github.blog/ai-and-ml/post/", getFeeds, ctx);
-    expect(text).toBe("全文の段落です。\n\n```\nnpm i && run\n```");
+    expect(text?.text).toBe("全文の段落です。\n\n```\nnpm i && run\n```");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const init = fetchMock.mock.calls[0]![1];
     expect((init?.headers as Record<string, string>)["user-agent"]).toBe(USER_AGENT);
@@ -89,7 +89,7 @@ describe("fetchArticleBody: Qiita (API v2 の body)", () => {
   it("公式の API の body から文字だけを取り出す (ページの HTML は取らない)", async () => {
     const { ctx, fetchMock } = ctxWith(() => new Response(apiBody));
     const text = await fetchArticleBody(url, getFeeds, ctx);
-    expect(text).toBe("見出し\n\n本文です。\n```\nlet a = 1;\n```");
+    expect(text?.text).toBe("見出し\n\n本文です。\n```\nlet a = 1;\n```");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]![0]).toBe("https://qiita.com/api/v2/items/0123abcd");
     const init = fetchMock.mock.calls[0]![1];
@@ -113,15 +113,49 @@ describe("fetchArticleBody: Qiita (API v2 の body)", () => {
 
 describe("長さの上限", () => {
   const url = "https://qiita.com/user/items/0123abcd";
-  const body = (n: number) => new Response(JSON.stringify({ body: "あ".repeat(n) }));
+  const api = (markdown: string) => () => new Response(JSON.stringify({ body: markdown }));
+  const paragraphs = Array.from({ length: 10 }, (_, i) => `${i}${"あ".repeat(18)}`).join("\n\n");
 
-  it("上限ちょうどは通り、超えたら例外 (本文は切って使わない)", async () => {
-    expect(await fetchArticleBody(url, getFeeds, ctxWith(() => body(100), 100).ctx)).toHaveLength(
-      100,
-    );
-    const error = await fetchArticleBody(url, getFeeds, ctxWith(() => body(101), 100).ctx).catch(
+  it("上限ちょうどはそのまま使う", async () => {
+    const result = await fetchArticleBody(url, getFeeds, ctxWith(api("あ".repeat(100)), 100).ctx);
+    expect(result).toMatchObject({ truncated: false, originalChars: 100 });
+    expect(result?.text).toHaveLength(100);
+  });
+
+  it("上限を超えたら捨てずに、段落の境目に寄せて上限までで切る", async () => {
+    const result = await fetchArticleBody(url, getFeeds, ctxWith(api(paragraphs), 100).ctx);
+    expect(result?.truncated).toBe(true);
+    expect(result?.originalChars).toBe([...paragraphs].length);
+    expect([...result!.text].length).toBeLessThanOrEqual(100);
+    // 19 字の段落が 4 つ + 空行 3 つ = 85 字で、段落の終わりで切れている
+    expect(result?.text).toBe(paragraphs.split("\n\n").slice(0, 4).join("\n\n"));
+  });
+
+  it("応答のバイト数が上限を超えたら、読むのをやめて例外にする", async () => {
+    const big = () => new Response(JSON.stringify({ body: "あ".repeat(1000) }));
+    const { ctx } = ctxWith(big);
+    const error = await fetchArticleBody(url, getFeeds, { ...ctx, maxBytes: 500 }).catch(
       (e: unknown) => e,
     );
-    expect((error as Error).message).toBe("本文が長すぎます (101 文字、上限 100 文字)");
+    expect(error).toBeInstanceOf(ArticleBodyError);
+    expect((error as Error).message).toContain("応答が大きすぎます");
+  });
+});
+
+describe("truncateAtBoundary", () => {
+  it("境目が上限の半分より手前にしかないときは、上限で切る", () => {
+    const text = `${"あ".repeat(5)}\n\n${"い".repeat(200)}`;
+    expect(truncateAtBoundary(text, 50)).toBe(`${"あ".repeat(5)}\n\n${"い".repeat(43)}`);
+  });
+
+  it("コードの塊の途中で切れたら、塊を閉じる", () => {
+    const text = `前置き\n\n\`\`\`\nconst a = 1;\n\nconst b = 2;\n\`\`\`\n\n${"あ".repeat(100)}`;
+    const out = truncateAtBoundary(text, 30);
+    expect(out.match(/^```/gm)).toHaveLength(2);
+    expect(out.endsWith("```")).toBe(true);
+  });
+
+  it("上限以下なら何も変えない", () => {
+    expect(truncateAtBoundary("短い", 10)).toBe("短い");
   });
 });

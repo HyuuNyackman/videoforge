@@ -85,7 +85,9 @@ function clientsForRun(
 }
 
 type ArticleBodyOutcome =
-  { status: "skipped" } | { status: "failed" } | { status: "ok"; text: string };
+  | { status: "skipped" }
+  | { status: "failed" }
+  | { status: "ok"; text: string; originalChars: number; truncated: boolean };
 
 /**
  * 題材が GitHub Blog か Qiita の記事なら、本文を取って実行のディレクトリに置く。
@@ -97,7 +99,7 @@ async function tryFetchArticleBody(
   ctx: { runDir: string; config: Config; log: (m: string) => void },
 ): Promise<ArticleBodyOutcome> {
   try {
-    const text = await fetchArticleBody(
+    const body = await fetchArticleBody(
       topic.url,
       async () => deps.feeds ?? (await loadFeedsConfig(deps.feedsPath ?? DEFAULT_FEEDS_PATH)),
       {
@@ -106,11 +108,16 @@ async function tryFetchArticleBody(
         timeoutMs: ctx.config.articleBody.timeoutMs,
       },
     );
-    if (text === undefined) return { status: "skipped" };
+    if (body === undefined) return { status: "skipped" };
     await mkdir(ctx.runDir, { recursive: true });
-    await writeFile(join(ctx.runDir, ARTICLE_BODY_FILE), text);
-    ctx.log(`script: 記事の本文を取りました (${[...text].length} 文字)`);
-    return { status: "ok", text };
+    await writeFile(join(ctx.runDir, ARTICLE_BODY_FILE), body.text);
+    const used = [...body.text].length;
+    ctx.log(
+      body.truncated
+        ? `script: 記事の本文が長いので、先頭の ${used} 文字に切って使います (元は ${body.originalChars} 文字)`
+        : `script: 記事の本文を取りました (${used} 文字)`,
+    );
+    return { status: "ok", ...body };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     ctx.log(`警告: 記事の本文を取れなかったので、要約で続けます: ${reason}`);
@@ -152,13 +159,19 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
 
       // 記事の本文は、dry-run では取らない。台本を作る間だけ手元に置き、終わったら消す
       let topic = stored;
-      let articleBody: { fetched: boolean; chars?: number } | undefined;
+      let articleBody:
+        | { fetched: boolean; chars?: number; truncated?: boolean; originalChars?: number }
+        | undefined;
       if (!ctx.dryRun) {
         const body = await tryFetchArticleBody(stored, deps, ctx);
         if (body.status !== "skipped") {
           articleBody =
             body.status === "ok"
-              ? { fetched: true, chars: [...body.text].length }
+              ? {
+                  fetched: true,
+                  chars: [...body.text].length,
+                  ...(body.truncated ? { truncated: true, originalChars: body.originalChars } : {}),
+                }
               : { fetched: false };
           if (body.status === "ok") {
             topic = { ...stored, materials: { ...stored.materials, articleBody: body.text } };
