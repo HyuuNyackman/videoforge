@@ -389,7 +389,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       ],
                       "type": "object",
                     },
-                    "maxItems": 6,
+                    "maxItems": 4,
                     "minItems": 1,
                     "type": "array",
                   },
@@ -414,7 +414,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       ],
                       "type": "object",
                     },
-                    "maxItems": 3,
+                    "maxItems": 2,
                     "type": "array",
                   },
                   "title": {
@@ -448,7 +448,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       "additionalProperties": false,
                       "properties": {
                         "from": {
-                          "maximum": 6,
+                          "maximum": 5,
                           "minimum": 0,
                           "type": "integer",
                         },
@@ -466,7 +466,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                           "type": "string",
                         },
                         "to": {
-                          "maximum": 6,
+                          "maximum": 5,
                           "minimum": 0,
                           "type": "integer",
                         },
@@ -477,7 +477,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       ],
                       "type": "object",
                     },
-                    "maxItems": 6,
+                    "maxItems": 4,
                     "type": "array",
                   },
                   "highlights": {
@@ -523,7 +523,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       ],
                       "type": "object",
                     },
-                    "maxItems": 7,
+                    "maxItems": 6,
                     "minItems": 2,
                     "type": "array",
                   },
@@ -553,7 +553,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 5,
+                    "maxItems": 3,
                     "type": "array",
                   },
                   "component": {

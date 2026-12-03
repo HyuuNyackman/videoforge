@@ -48,7 +48,7 @@ describe("normalizeScenes", () => {
     ]);
     const scene = scenesOf(normalizeScenes(raw).value)[0]!;
     const lit = scene["lit"] as { icon: string; label: string }[];
-    expect(lit).toHaveLength(6);
+    expect(lit).toHaveLength(4);
     expect(lit[0]).toEqual({ icon: "box", label: "あ".repeat(10) });
   });
 

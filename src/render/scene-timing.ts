@@ -161,7 +161,7 @@ export function counterTiming(
 // ---- 締め ----
 
 /** 締めで引きに出る小さな節点の数 */
-export const OUTRO_NODES = 12;
+export const OUTRO_NODES = 8;
 
 export interface OutroTiming {
   /** 小さな節点が灯るフレーム */

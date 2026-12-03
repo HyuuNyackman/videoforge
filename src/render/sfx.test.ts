@@ -53,7 +53,7 @@ describe("効果音を鳴らす時刻の一覧", () => {
   it("数え上がりは、始まりから終わりまでカチカチを並べ、終わりにジャンを鳴らす", () => {
     const cues = buildSfxCues([ev(10, "countStart"), ev(40, "countEnd")], [], on);
     const ticks = cues.filter((c) => c.sound === "tick");
-    expect(ticks.map((c) => c.frame)).toEqual([10, 14, 18, 22, 26, 30, 34, 38]);
+    expect(ticks.map((c) => c.frame)).toEqual([10, 18, 26, 34]);
     expect(cues.at(-1)).toMatchObject({ frame: 40, sound: "finale" });
   });
 
@@ -66,11 +66,11 @@ describe("効果音を鳴らす時刻の一覧", () => {
     expect(buildSfxCues([ev(0, "countStart")], [], on)).toEqual([]);
   });
 
-  it("届く音は、最短 0.25 秒あけて間引く。別の音は間引かない", () => {
+  it("届く音は、最短 0.6 秒あけて間引く。別の音は間引かない", () => {
     const arrivals = [0, 3, 7, 8, 14, 15, 30].map((f) => ev(f, "particleArrive"));
     const cues = buildSfxCues([...arrivals, ev(3, "reject")], [], on);
-    expect(cues.filter((c) => c.sound === "ping").map((c) => c.frame)).toEqual([0, 8, 30]);
-    expect(SFX_MIN_GAP_SEC.ping).toBe(0.25);
+    expect(cues.filter((c) => c.sound === "ping").map((c) => c.frame)).toEqual([0, 30]);
+    expect(SFX_MIN_GAP_SEC.ping).toBe(0.6);
     expect(cues.some((c) => c.sound === "thud" && c.frame === 3)).toBe(true);
   });
 
@@ -84,6 +84,16 @@ describe("効果音を鳴らす時刻の一覧", () => {
     expect(cues).toHaveLength(4);
     expect(cues.map((c) => c.sound).filter((s) => s !== "ping")).toEqual(["chime", "finale"]);
     expect(cues.map((c) => c.frame)).toEqual([...cues.map((c) => c.frame)].sort((a, b) => a - b));
+  });
+
+  it("灯る音は場面ごとに最初の 3 個まで、届く音は流れごとに 2 個まで", () => {
+    const lit = [0, 1, 2, 3, 4].map((i) => ({ ...ev(i * 20, "nodeLit"), index: i }));
+    const other = { ...ev(400, "nodeLit"), segmentId: "other" };
+    const arrive = [0, 1, 2, 3].map((p) => ({ ...ev(p * 40, "particleArrive"), index: 14 + p }));
+    const cues = buildSfxCues([...lit, other, ...arrive], [], on);
+    expect(cues.filter((c) => c.sound === "pop" && c.segmentId !== "other")).toHaveLength(3);
+    expect(cues.filter((c) => c.segmentId === "other")).toHaveLength(1);
+    expect(cues.filter((c) => c.sound === "ping")).toHaveLength(2);
   });
 
   it("設定が無効なら、何も鳴らさない", () => {

@@ -447,7 +447,10 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
         const w = Math.ceil(monoW(flow.label) * size + 36);
         const rejected = j === t.rejectFlow;
         const color = rejected ? C.red : FLOW_COLORS[flow.kind ?? "data"];
-        const k = prog(frame, t.flowStart[j] ?? 0, (t.flowStart[j] ?? 0) + 8);
+        // ラベルは、流れの最初の粒が通るあいだだけ出す
+        const at = t.flowStart[j] ?? 0;
+        const k =
+          prog(frame, at, at + 8) * (1 - prog(frame, at + t.travel + 6, at + t.travel + 18));
         return (
           <div
             key={`l${j}`}
