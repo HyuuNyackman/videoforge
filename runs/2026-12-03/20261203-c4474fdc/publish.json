@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "https://zenn.dev/reality_tech/articles/pnpm-renovate-202612",
+  "titles": {
+    "landscape": "pnpm + Renovate で役割を分けて、依存パッケージを守るモノレポ運用",
+    "shorts": "依存パッケージを守るモノレポ運用"
+  },
+  "summary": "pnpmとRenovateを組み合わせた堅牢な依存パッケージ管理手法について解説します。",
+  "tags": [
+    "pnpm",
+    "Renovate",
+    "Monorepo",
+    "Security"
+  ],
+  "sources": [
+    {
+      "title": "pnpm + Renovate で役割を分けて、依存パッケージを守るモノレポ運用",
+      "url": "https://zenn.dev/reality_tech/articles/pnpm-renovate-202612"
+    }
+  ],
+  "credits": [
+    "VOICEVOX:青山龍星"
+  ]
+}

@@ -1,0 +1,350 @@
+{
+  "findings": [],
+  "applied": false,
+  "skippedReason": "見直しを作れませんでした (4 個のモデルがすべて失敗しました)",
+  "script": {
+    "schemaVersion": 1,
+    "topicKey": "https://zenn.dev/reality_tech/articles/pnpm-renovate-202612",
+    "speakers": [
+      {
+        "id": "narrator",
+        "role": "解説ナレーター"
+      }
+    ],
+    "sections": [
+      {
+        "id": "sec-whats-new",
+        "role": "hook",
+        "heading": "pnpmとRenovateで役割を分担",
+        "visual": {
+          "component": "articleCard"
+        },
+        "lines": [
+          {
+            "id": "line-whats-1",
+            "speaker": "narrator",
+            "text": "新しい記事が公開されました。"
+          },
+          {
+            "id": "line-whats-2",
+            "speaker": "narrator",
+            "text": "モノレポ環境での依存関係管理の仕組みです。"
+          },
+          {
+            "id": "line-whats-3",
+            "speaker": "narrator",
+            "text": "以前は人の手で更新作業を行っていました。"
+          },
+          {
+            "id": "line-whats-4",
+            "speaker": "narrator",
+            "text": "作業が属人化していたのが課題でした。"
+          },
+          {
+            "id": "line-whats-5",
+            "speaker": "narrator",
+            "text": "ツールごとに役割を明確に分ける手法です。"
+          },
+          {
+            "id": "line-whats-6",
+            "speaker": "narrator",
+            "text": "安全性を高める仕組みを見ていきましょう。"
+          }
+        ]
+      },
+      {
+        "id": "sec-why-notable",
+        "role": "overview",
+        "heading": "相次ぐパッケージ乗っ取りの脅威",
+        "visual": {
+          "component": "stat",
+          "value": "約6.7分",
+          "label": "検出までの中央値"
+        },
+        "lines": [
+          {
+            "id": "line-why-1",
+            "speaker": "narrator",
+            "text": "なぜ今この管理方法が重要なのでしょうか。"
+          },
+          {
+            "id": "line-why-2",
+            "speaker": "narrator",
+            "text": "パッケージが乗っ取られる事件が相次ぎました。"
+          },
+          {
+            "id": "line-why-3",
+            "speaker": "narrator",
+            "text": "インストール時にスクリプトが実行されます。"
+          },
+          {
+            "id": "line-why-4",
+            "speaker": "narrator",
+            "text": "認証情報が盗まれる被害が発生しています。"
+          },
+          {
+            "id": "line-why-5",
+            "speaker": "narrator",
+            "text": "多くの影響が出た事例が報告されています。"
+          },
+          {
+            "id": "line-why-6",
+            "speaker": "narrator",
+            "text": "課題を三つに分けて対策を考えます。"
+          }
+        ]
+      },
+      {
+        "id": "sec-how",
+        "role": "detail",
+        "heading": "pnpmの各種設定による防御",
+        "visual": {
+          "component": "code",
+          "language": "yaml",
+          "code": "minimumReleaseAge: 4320\nstrictDepBuilds: true\ntrustLockfile: false"
+        },
+        "lines": [
+          {
+            "id": "line-how-1",
+            "speaker": "narrator",
+            "text": "具体的な設定内容を確認します。"
+          },
+          {
+            "id": "line-how-2",
+            "speaker": "narrator",
+            "text": "公開直後のバージョンを入れないようにします。"
+          },
+          {
+            "id": "line-how-3",
+            "speaker": "narrator",
+            "text": "設定値は四千三百二十分にしています。"
+          },
+          {
+            "id": "line-how-4",
+            "speaker": "narrator",
+            "text": "およそ三日間の猶予を持たせる形です。"
+          },
+          {
+            "id": "line-how-5",
+            "speaker": "narrator",
+            "text": "ビルドスクリプトの実行も厳しく制限します。"
+          },
+          {
+            "id": "line-how-6",
+            "speaker": "narrator",
+            "text": "毎回ファイルの状態を再検査します。"
+          }
+        ]
+      },
+      {
+        "id": "sec-example",
+        "role": "usecase",
+        "heading": "例外指定とバージョン運用",
+        "visual": {
+          "component": "repoCard"
+        },
+        "lines": [
+          {
+            "id": "line-ex-1",
+            "speaker": "narrator",
+            "text": "実際の使いどころを見てみましょう。"
+          },
+          {
+            "id": "line-ex-2",
+            "speaker": "narrator",
+            "text": "例外を設定する際の工夫があります。"
+          },
+          {
+            "id": "line-ex-3",
+            "speaker": "narrator",
+            "text": "パッケージ名だけでの除外はしません。"
+          },
+          {
+            "id": "line-ex-4",
+            "speaker": "narrator",
+            "text": "対象のバージョンまで細かく指定します。"
+          },
+          {
+            "id": "line-ex-5",
+            "speaker": "narrator",
+            "text": "ツール本体のバージョンにも配慮します。"
+          },
+          {
+            "id": "line-ex-6",
+            "speaker": "narrator",
+            "text": "環境の仕様変更も考慮した運用です。"
+          }
+        ]
+      },
+      {
+        "id": "sec-difference",
+        "role": "detail",
+        "heading": "他のツールや機能との比較",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "他のツールとの違いを整理します。",
+            "担当する範囲を明確に分けるためです。",
+            "直接の依存関係の更新は任せられます。",
+            "間接的な依存関係の扱いに課題があります。",
+            "複数の仕組みを併用するのは避けます。"
+          ]
+        },
+        "lines": [
+          {
+            "id": "line-diff-1",
+            "speaker": "narrator",
+            "text": "他のツールとの違いを整理します。"
+          },
+          {
+            "id": "line-diff-2",
+            "speaker": "narrator",
+            "text": "担当する範囲を明確に分けるためです。"
+          },
+          {
+            "id": "line-diff-3",
+            "speaker": "narrator",
+            "text": "直接の依存関係の更新は任せられます。"
+          },
+          {
+            "id": "line-diff-4",
+            "speaker": "narrator",
+            "text": "間接的な依存関係の扱いに課題があります。"
+          },
+          {
+            "id": "line-diff-5",
+            "speaker": "narrator",
+            "text": "複数の仕組みを併用するのは避けます。"
+          },
+          {
+            "id": "line-diff-6",
+            "speaker": "narrator",
+            "text": "確認先が分散するのを防ぐためです。"
+          }
+        ]
+      },
+      {
+        "id": "sec-caveat",
+        "role": "caveat",
+        "heading": "導入における注意点と見送り",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "自動修復機能の課題",
+            " trustPolicy の保留"
+          ]
+        },
+        "lines": [
+          {
+            "id": "line-cav-1",
+            "speaker": "narrator",
+            "text": "導入する際の注意点を確認します。"
+          },
+          {
+            "id": "line-cav-2",
+            "speaker": "narrator",
+            "text": "自動修正機能はそのまま使えません。"
+          },
+          {
+            "id": "line-cav-3",
+            "speaker": "narrator",
+            "text": "重複する記述が大量に作られるためです。"
+          },
+          {
+            "id": "line-cav-4",
+            "speaker": "narrator",
+            "text": "信頼度を検証する機能も保留しました。"
+          },
+          {
+            "id": "line-cav-5",
+            "speaker": "narrator",
+            "text": "調査の手間が見合わないためです。"
+          },
+          {
+            "id": "line-cav-6",
+            "speaker": "narrator",
+            "text": "それぞれの脅威ごとに役割を固定します。"
+          }
+        ]
+      }
+    ],
+    "pronunciations": [],
+    "shorts": {
+      "sectionIds": [
+        "sec-whats-new",
+        "sec-why-notable"
+      ],
+      "hook": {
+        "id": "short-hook",
+        "speaker": "narrator",
+        "text": "依存パッケージの安全性を高める仕組みとは。"
+      },
+      "outro": {
+        "id": "short-outro",
+        "speaker": "narrator",
+        "text": "詳しくは本編をご覧ください。"
+      },
+      "scenes": [
+        {
+          "component": "hook",
+          "removed": [],
+          "lit": [
+            {
+              "icon": "shield",
+              "label": "セキュリティ"
+            },
+            {
+              "icon": "package",
+              "label": "パッケージ"
+            }
+          ],
+          "lineId": "short-hook",
+          "caption": "安全性を高める仕組み",
+          "highlights": [
+            "安全性"
+          ]
+        },
+        {
+          "component": "points",
+          "items": [
+            "pnpmとRenovateで役割を分担",
+            "新しい記事が公開されました。"
+          ],
+          "lineId": "line-whats-1",
+          "caption": "新しい記事が公開",
+          "highlights": [
+            "新しい記事"
+          ]
+        },
+        {
+          "component": "counter",
+          "value": 20260508,
+          "unit": "",
+          "chips": [],
+          "lineId": "line-why-2",
+          "caption": "相次ぐ乗っ取り事件",
+          "highlights": [
+            "乗っ取り事件"
+          ]
+        },
+        {
+          "component": "outro",
+          "question": "役割の分担方法を知りたいですか？",
+          "lineId": "short-outro",
+          "caption": "詳しくは本編を\nご覧ください"
+        }
+      ]
+    },
+    "metadata": {
+      "title": "pnpm + Renovate で役割を分けて、依存パッケージを守るモノレポ運用",
+      "shortsTitle": "依存パッケージを守るモノレポ運用",
+      "summary": "pnpmとRenovateを組み合わせた堅牢な依存パッケージ管理手法について解説します。",
+      "tags": [
+        "pnpm",
+        "Renovate",
+        "Monorepo",
+        "Security"
+      ]
+    }
+  }
+}

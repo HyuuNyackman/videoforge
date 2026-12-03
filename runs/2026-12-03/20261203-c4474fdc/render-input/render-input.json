@@ -1,0 +1,581 @@
+{
+  "schemaVersion": 1,
+  "theme": "auto",
+  "topic": {
+    "kind": "article",
+    "title": "pnpm + Renovate で役割を分けて、依存パッケージを守るモノレポ運用",
+    "description": "2026年は、npm パッケージが乗っ取られる事件が相次ぎました。そのたびに影響を調べて、依存パッケージの更新に追われた人も多いのではないでしょうか。 脆弱性の報告を確認する、影響のあるパッケージを洗い出す、バージョンを上げる。やっていることはシンプルですが、手作業に頼っていると、どうしても属人化しがちです。 そこで、pnpm の設定・Renovate・pnpm audit の3つに役割を分けて、依存パッケージを継続的に管理する仕組みを整えました。この記事では、役割を分けた経緯・それぞれの設定・運用をはじめてからつまずいたことを紹介します。 この記事は REALITY Advent Ca...",
+    "facts": []
+  },
+  "landscape": {
+    "durationMs": 108835,
+    "segments": [
+      {
+        "id": "sec-whats-new",
+        "heading": "pnpmとRenovateで役割を分担",
+        "visual": {
+          "component": "articleCard"
+        },
+        "startMs": 0,
+        "durationMs": 17537,
+        "lines": [
+          {
+            "id": "line-whats-1",
+            "text": "新しい記事が公開されました。",
+            "startMs": 0,
+            "durationMs": 2165
+          },
+          {
+            "id": "line-whats-2",
+            "text": "モノレポ環境での依存関係管理の仕組みです。",
+            "startMs": 2415,
+            "durationMs": 3061
+          },
+          {
+            "id": "line-whats-3",
+            "text": "以前は人の手で更新作業を行っていました。",
+            "startMs": 5726,
+            "durationMs": 2837
+          },
+          {
+            "id": "line-whats-4",
+            "text": "作業が属人化していたのが課題でした。",
+            "startMs": 8813,
+            "durationMs": 2624
+          },
+          {
+            "id": "line-whats-5",
+            "text": "ツールごとに役割を明確に分ける手法です。",
+            "startMs": 11687,
+            "durationMs": 2955
+          },
+          {
+            "id": "line-whats-6",
+            "text": "安全性を高める仕組みを見ていきましょう。",
+            "startMs": 14892,
+            "durationMs": 2645
+          }
+        ]
+      },
+      {
+        "id": "sec-why-notable",
+        "heading": "相次ぐパッケージ乗っ取りの脅威",
+        "visual": {
+          "component": "stat",
+          "value": "約6.7分",
+          "label": "検出までの中央値"
+        },
+        "startMs": 18137,
+        "durationMs": 18605,
+        "lines": [
+          {
+            "id": "line-why-1",
+            "text": "なぜ今この管理方法が重要なのでしょうか。",
+            "startMs": 18137,
+            "durationMs": 2987
+          },
+          {
+            "id": "line-why-2",
+            "text": "パッケージが乗っ取られる事件が相次ぎました。",
+            "startMs": 21374,
+            "durationMs": 2816
+          },
+          {
+            "id": "line-why-3",
+            "text": "インストール時にスクリプトが実行されます。",
+            "startMs": 24440,
+            "durationMs": 2656
+          },
+          {
+            "id": "line-why-4",
+            "text": "認証情報が盗まれる被害が発生しています。",
+            "startMs": 27346,
+            "durationMs": 3243
+          },
+          {
+            "id": "line-why-5",
+            "text": "多くの影響が出た事例が報告されています。",
+            "startMs": 30839,
+            "durationMs": 2965
+          },
+          {
+            "id": "line-why-6",
+            "text": "課題を三つに分けて対策を考えます。",
+            "startMs": 34054,
+            "durationMs": 2688
+          }
+        ]
+      },
+      {
+        "id": "sec-how",
+        "heading": "pnpmの各種設定による防御",
+        "visual": {
+          "component": "code",
+          "language": "yaml",
+          "code": "minimumReleaseAge: 4320\nstrictDepBuilds: true\ntrustLockfile: false"
+        },
+        "startMs": 37342,
+        "durationMs": 18125,
+        "lines": [
+          {
+            "id": "line-how-1",
+            "text": "具体的な設定内容を確認します。",
+            "startMs": 37342,
+            "durationMs": 2677
+          },
+          {
+            "id": "line-how-2",
+            "text": "公開直後のバージョンを入れないようにします。",
+            "startMs": 40269,
+            "durationMs": 2784
+          },
+          {
+            "id": "line-how-3",
+            "text": "設定値は四千三百二十分にしています。",
+            "startMs": 43303,
+            "durationMs": 3083
+          },
+          {
+            "id": "line-how-4",
+            "text": "およそ三日間の猶予を持たせる形です。",
+            "startMs": 46636,
+            "durationMs": 2720
+          },
+          {
+            "id": "line-how-5",
+            "text": "ビルドスクリプトの実行も厳しく制限します。",
+            "startMs": 49606,
+            "durationMs": 3040
+          },
+          {
+            "id": "line-how-6",
+            "text": "毎回ファイルの状態を再検査します。",
+            "startMs": 52896,
+            "durationMs": 2571
+          }
+        ]
+      },
+      {
+        "id": "sec-example",
+        "heading": "例外指定とバージョン運用",
+        "visual": {
+          "component": "repoCard"
+        },
+        "startMs": 56067,
+        "durationMs": 16556,
+        "lines": [
+          {
+            "id": "line-ex-1",
+            "text": "実際の使いどころを見てみましょう。",
+            "startMs": 56067,
+            "durationMs": 2176
+          },
+          {
+            "id": "line-ex-2",
+            "text": "例外を設定する際の工夫があります。",
+            "startMs": 58493,
+            "durationMs": 2720
+          },
+          {
+            "id": "line-ex-3",
+            "text": "パッケージ名だけでの除外はしません。",
+            "startMs": 61463,
+            "durationMs": 2389
+          },
+          {
+            "id": "line-ex-4",
+            "text": "対象のバージョンまで細かく指定します。",
+            "startMs": 64102,
+            "durationMs": 2581
+          },
+          {
+            "id": "line-ex-5",
+            "text": "ツール本体のバージョンにも配慮します。",
+            "startMs": 66933,
+            "durationMs": 2507
+          },
+          {
+            "id": "line-ex-6",
+            "text": "環境の仕様変更も考慮した運用です。",
+            "startMs": 69690,
+            "durationMs": 2933
+          }
+        ]
+      },
+      {
+        "id": "sec-difference",
+        "heading": "他のツールや機能との比較",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "他のツールとの違いを整理します。",
+            "担当する範囲を明確に分けるためです。",
+            "直接の依存関係の更新は任せられます。",
+            "間接的な依存関係の扱いに課題があります。",
+            "複数の仕組みを併用するのは避けます。"
+          ]
+        },
+        "startMs": 73223,
+        "durationMs": 17815,
+        "lines": [
+          {
+            "id": "line-diff-1",
+            "text": "他のツールとの違いを整理します。",
+            "startMs": 73223,
+            "durationMs": 2208
+          },
+          {
+            "id": "line-diff-2",
+            "text": "担当する範囲を明確に分けるためです。",
+            "startMs": 75681,
+            "durationMs": 2699
+          },
+          {
+            "id": "line-diff-3",
+            "text": "直接の依存関係の更新は任せられます。",
+            "startMs": 78630,
+            "durationMs": 3040
+          },
+          {
+            "id": "line-diff-4",
+            "text": "間接的な依存関係の扱いに課題があります。",
+            "startMs": 81920,
+            "durationMs": 3221
+          },
+          {
+            "id": "line-diff-5",
+            "text": "複数の仕組みを併用するのは避けます。",
+            "startMs": 85391,
+            "durationMs": 2624
+          },
+          {
+            "id": "line-diff-6",
+            "text": "確認先が分散するのを防ぐためです。",
+            "startMs": 88265,
+            "durationMs": 2773
+          }
+        ]
+      },
+      {
+        "id": "sec-caveat",
+        "heading": "導入における注意点と見送り",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "自動修復機能の課題",
+            " trustPolicy の保留"
+          ]
+        },
+        "startMs": 91638,
+        "durationMs": 17197,
+        "lines": [
+          {
+            "id": "line-cav-1",
+            "text": "導入する際の注意点を確認します。",
+            "startMs": 91638,
+            "durationMs": 2731
+          },
+          {
+            "id": "line-cav-2",
+            "text": "自動修正機能はそのまま使えません。",
+            "startMs": 94619,
+            "durationMs": 2592
+          },
+          {
+            "id": "line-cav-3",
+            "text": "重複する記述が大量に作られるためです。",
+            "startMs": 97461,
+            "durationMs": 2869
+          },
+          {
+            "id": "line-cav-4",
+            "text": "信頼度を検証する機能も保留しました。",
+            "startMs": 100580,
+            "durationMs": 2859
+          },
+          {
+            "id": "line-cav-5",
+            "text": "調査の手間が見合わないためです。",
+            "startMs": 103689,
+            "durationMs": 2069
+          },
+          {
+            "id": "line-cav-6",
+            "text": "それぞれの脅威ごとに役割を固定します。",
+            "startMs": 106008,
+            "durationMs": 2827
+          }
+        ]
+      }
+    ]
+  },
+  "shorts": {
+    "durationMs": 34898,
+    "segments": [
+      {
+        "id": "short-hook",
+        "visual": {
+          "component": "hook",
+          "removed": [],
+          "lit": [
+            {
+              "icon": "shield",
+              "label": "セキュリティ"
+            },
+            {
+              "icon": "package",
+              "label": "パッケージ"
+            }
+          ]
+        },
+        "startMs": 0,
+        "durationMs": 3072,
+        "lines": [
+          {
+            "id": "short-hook",
+            "text": "依存パッケージの安全性を高める仕組みとは。",
+            "caption": "安全性を高める仕組み",
+            "highlights": [
+              "安全性"
+            ],
+            "startMs": 0,
+            "durationMs": 3072
+          }
+        ]
+      },
+      {
+        "id": "line-whats-1",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "pnpmとRenovateで役割を分担",
+            "新しい記事が公開されました。"
+          ]
+        },
+        "startMs": 3222,
+        "durationMs": 2165,
+        "lines": [
+          {
+            "id": "line-whats-1",
+            "text": "新しい記事が公開されました。",
+            "caption": "新しい記事が公開",
+            "highlights": [
+              "新しい記事"
+            ],
+            "startMs": 3222,
+            "durationMs": 2165
+          }
+        ]
+      },
+      {
+        "id": "line-whats-2",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "モノレポ環境での依存関係管理の仕組みです。"
+          ]
+        },
+        "startMs": 5537,
+        "durationMs": 3061,
+        "lines": [
+          {
+            "id": "line-whats-2",
+            "text": "モノレポ環境での依存関係管理の仕組みです。",
+            "caption": "モノレポ環境での依存\n関係管理の仕組みです",
+            "startMs": 5537,
+            "durationMs": 3061
+          }
+        ]
+      },
+      {
+        "id": "line-whats-3",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "以前は人の手で更新作業を行っていました。"
+          ]
+        },
+        "startMs": 8748,
+        "durationMs": 2837,
+        "lines": [
+          {
+            "id": "line-whats-3",
+            "text": "以前は人の手で更新作業を行っていました。",
+            "caption": "以前は人の手で更新作\n業を行っていました",
+            "startMs": 8748,
+            "durationMs": 2837
+          }
+        ]
+      },
+      {
+        "id": "line-whats-4",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "作業が属人化していたのが課題でした。"
+          ]
+        },
+        "startMs": 11735,
+        "durationMs": 2624,
+        "lines": [
+          {
+            "id": "line-whats-4",
+            "text": "作業が属人化していたのが課題でした。",
+            "caption": "作業が属人化してい\nたのが課題でした",
+            "startMs": 11735,
+            "durationMs": 2624
+          }
+        ]
+      },
+      {
+        "id": "line-whats-5",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "ツールごとに役割を明確に分ける手法です。"
+          ]
+        },
+        "startMs": 14509,
+        "durationMs": 2955,
+        "lines": [
+          {
+            "id": "line-whats-5",
+            "text": "ツールごとに役割を明確に分ける手法です。",
+            "caption": "ツールごとに役割を明\n確に分ける手法です",
+            "startMs": 14509,
+            "durationMs": 2955
+          }
+        ]
+      },
+      {
+        "id": "line-whats-6",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "安全性を高める仕組みを見ていきましょう。"
+          ]
+        },
+        "startMs": 17614,
+        "durationMs": 2645,
+        "lines": [
+          {
+            "id": "line-whats-6",
+            "text": "安全性を高める仕組みを見ていきましょう。",
+            "caption": "安全性を高める仕組み\nを見ていきましょう",
+            "startMs": 17614,
+            "durationMs": 2645
+          }
+        ]
+      },
+      {
+        "id": "line-why-1",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "なぜ今この管理方法が重要なのでしょうか。"
+          ]
+        },
+        "startMs": 20409,
+        "durationMs": 2987,
+        "lines": [
+          {
+            "id": "line-why-1",
+            "text": "なぜ今この管理方法が重要なのでしょうか。",
+            "caption": "なぜ今この管理方法が\n重要なのでしょうか",
+            "startMs": 20409,
+            "durationMs": 2987
+          }
+        ]
+      },
+      {
+        "id": "line-why-2",
+        "visual": {
+          "component": "counter",
+          "value": 20260508,
+          "unit": "",
+          "chips": []
+        },
+        "startMs": 23546,
+        "durationMs": 2816,
+        "lines": [
+          {
+            "id": "line-why-2",
+            "text": "パッケージが乗っ取られる事件が相次ぎました。",
+            "caption": "相次ぐ乗っ取り事件",
+            "highlights": [
+              "乗っ取り事件"
+            ],
+            "startMs": 23546,
+            "durationMs": 2816
+          }
+        ]
+      },
+      {
+        "id": "line-why-3",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "インストール時にスクリプトが実行されます。"
+          ]
+        },
+        "startMs": 26512,
+        "durationMs": 2656,
+        "lines": [
+          {
+            "id": "line-why-3",
+            "text": "インストール時にスクリプトが実行されます。",
+            "caption": "インストール時にスク\nリプトが実行されます",
+            "startMs": 26512,
+            "durationMs": 2656
+          }
+        ]
+      },
+      {
+        "id": "line-why-4",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "要点",
+            "認証情報が盗まれる被害が発生しています。"
+          ]
+        },
+        "startMs": 29318,
+        "durationMs": 3243,
+        "lines": [
+          {
+            "id": "line-why-4",
+            "text": "認証情報が盗まれる被害が発生しています。",
+            "caption": "認証情報が盗まれる被\n害が発生しています",
+            "startMs": 29318,
+            "durationMs": 3243
+          }
+        ]
+      },
+      {
+        "id": "short-outro",
+        "visual": {
+          "component": "outro",
+          "question": "役割の分担方法を知りたいですか？"
+        },
+        "startMs": 32711,
+        "durationMs": 2187,
+        "lines": [
+          {
+            "id": "short-outro",
+            "text": "詳しくは本編をご覧ください。",
+            "caption": "詳しくは本編を\nご覧ください",
+            "startMs": 32711,
+            "durationMs": 2187
+          }
+        ]
+      }
+    ]
+  }
+}

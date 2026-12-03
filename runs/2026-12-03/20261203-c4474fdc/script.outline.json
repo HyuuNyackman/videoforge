@@ -1,0 +1,88 @@
+{
+  "sections": [
+    {
+      "id": "sec-whats-new",
+      "beat": "whatsNew",
+      "heading": "pnpmとRenovateで役割を分担",
+      "factIds": [
+        "f1",
+        "f2",
+        "f6"
+      ],
+      "points": [
+        "2026年12月に公開された、pnpmとRenovateで役割を分けて依存パッケージを守るモノレポ運用の記事。",
+        "REALITYのWebフロントエンドのモノレポ構成で、以前は手作業での更新が属人化していた。",
+        "サプライチェーン攻撃はpnpm、直接依存の脆弱性と追従遅れはRenovate、本番の推移的依存はpnpm auditが担当する。"
+      ]
+    },
+    {
+      "id": "sec-why-notable",
+      "beat": "whyNotable",
+      "heading": "相次ぐパッケージ乗っ取りの脅威",
+      "factIds": [
+        "f3",
+        "f4",
+        "f5"
+      ],
+      "points": [
+        "20年から26年にかけて、npmパッケージの乗っ取り事件が相次いで発生した。",
+        "インストール時のスクリプトで認証情報が盗まれる被害が起きている。",
+        "依存パッケージの課題を3つに分けて、対策できるタイミングごとにツールを分担させている。"
+      ]
+    },
+    {
+      "id": "sec-how",
+      "beat": "how",
+      "heading": "pnpmの各種設定による防御",
+      "factIds": [
+        "f11",
+        "f13",
+        "f14"
+      ],
+      "points": [
+        "minimumReleaseAgeを4320分（3日）に設定し、公開直後のバージョンを避けている。",
+        "strictDepBuildsにより未許可のビルドスクリプトを止め、理由をコメントで残している。",
+        "trustLockfileやblockExoticSubdepsを有効にし、推移的依存の安全性を高めている。"
+      ]
+    },
+    {
+      "id": "sec-example",
+      "beat": "example",
+      "heading": "例外指定とバージョン運用",
+      "factIds": [
+        "f12",
+        "f15"
+      ],
+      "points": [
+        "minimumReleaseAgeExcludeにはバージョンまで指定して例外を限定している。",
+        "pnpm 12も公開されているが、Node.jsの仕様変更なども考慮して運用ではpnpm 11を前提としている。"
+      ]
+    },
+    {
+      "id": "sec-difference",
+      "beat": "difference",
+      "heading": "他のツールや機能との比較",
+      "factIds": [
+        "f7",
+        "f8"
+      ],
+      "points": [
+        "Renovateは直接依存の修正PRを作れるが、推移的依存の固定や設定削除機能は見当たらない。",
+        "Dependabot alertsは確認先が分かれるため採用を見送った。"
+      ]
+    },
+    {
+      "id": "sec-caveat",
+      "beat": "caveat",
+      "heading": "導入における注意点と見送り",
+      "factIds": [
+        "f9",
+        "f10"
+      ],
+      "points": [
+        "pnpm audit --fix=overrideは重複行やメジャーをまたぐ固定が起きるため検知のみに使う。",
+        "trustPolicyのno-downgradeは調査の手間が大きくCI乗っ取りは防げないため導入を保留した。"
+      ]
+    }
+  ]
+}

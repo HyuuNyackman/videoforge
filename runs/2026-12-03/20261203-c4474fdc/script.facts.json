@@ -1,0 +1,94 @@
+{
+  "facts": [
+    {
+      "id": "f1",
+      "text": "2026年12月2日に公開された、pnpmとRenovateで役割を分けて依存パッケージを守るモノレポ運用についての記事である。",
+      "source": "meta",
+      "evidence": "題名: pnpm + Renovate で役割を分けて、依存パッケージを守るモノレポ運用 / 公開日: 2026-12-02"
+    },
+    {
+      "id": "f2",
+      "text": "REALITYのWebフロントエンドはpnpm workspaceとTurborepoのモノレポ構成で、以前は手作業での更新が属人化していた。",
+      "source": "article",
+      "evidence": "更新が手作業で、属人化していた"
+    },
+    {
+      "id": "f3",
+      "text": "2026年にはnpmパッケージの乗っ取りが相次ぎ、5月にTanStack（42パッケージ）と@antvなど（323パッケージ）、8月にChainDrop（400パッケージ以上）の事件が起きた。",
+      "source": "article",
+      "evidence": "npm のサプライチェーン攻撃が、立て続けに起きている"
+    },
+    {
+      "id": "f4",
+      "text": "これらの事件ではインストール時のスクリプトで認証情報が盗まれたが、TanStackは公開から20〜26分、@antvなどは中央値約6.7分で検知された。",
+      "source": "article",
+      "evidence": "npm のサプライチェーン攻撃が、立て続けに起きている"
+    },
+    {
+      "id": "f5",
+      "text": "依存パッケージの課題を「サプライチェーン攻撃」「既知の脆弱性」「バージョン追従の遅れ」の3つに分け、対策できるタイミングごとにツールを分担させた。",
+      "source": "article",
+      "evidence": "依存パッケージの運用で対処したい3つの課題"
+    },
+    {
+      "id": "f6",
+      "text": "サプライチェーン攻撃はpnpmの設定、直接依存の脆弱性と追従遅れはRenovate、本番の推移的依存の脆弱性はpnpm auditが担当する構成を採用した。",
+      "source": "article",
+      "evidence": "脅威ごとに、担当をひとつにする"
+    },
+    {
+      "id": "f7",
+      "text": "Renovateは直接依存の脆弱性修正PRを作れるが、推移的依存の脆弱性をoverridesで固定したり不要な設定を消したりする機能は見当たらない。",
+      "source": "article",
+      "evidence": "Renovate が脆弱性を見つけられるのは、直接依存まで"
+    },
+    {
+      "id": "f8",
+      "text": "Dependabot alertsを併用すると確認先が2つに分かれ、pnpm 12の新しいlockfile形式では依存関係を検出できない場合があるため採用を見送った。",
+      "source": "article",
+      "evidence": "Dependabot を併用すると、脆弱性の確認先が2つに分かれる"
+    },
+    {
+      "id": "f9",
+      "text": "pnpm audit --fix=overrideは重複行の追加やメジャーバージョンをまたぐ固定が起きるため、検知のみに使い修正にはそのまま使わなかった。",
+      "source": "article",
+      "evidence": "pnpm audit --fix の出力は、そのままでは使えなかった"
+    },
+    {
+      "id": "f10",
+      "text": "trustPolicy: no-downgradeはバックポート版での誤検知や調査の手間が大きく、CIが乗っ取られた公開は防げないため導入を保留にした。",
+      "source": "article",
+      "evidence": "trustPolicy は、手間に見合わず保留"
+    },
+    {
+      "id": "f11",
+      "text": "pnpmのminimumReleaseAgeを4320分（3日）に設定し、pnpm 11のデフォルトである1日よりも長く公開直後のバージョンを避けるようにしている。",
+      "source": "article",
+      "evidence": "公開から3日たっていないバージョンは、入れない"
+    },
+    {
+      "id": "f12",
+      "text": "minimumReleaseAgeExcludeにパッケージ名を書くと常に最新版が入ってしまうため、vite@7.3.7のようにバージョンまで指定して例外を限定している。",
+      "source": "article",
+      "evidence": "例外は、名前ではなくバージョンで指定する"
+    },
+    {
+      "id": "f13",
+      "text": "strictDepBuilds: trueで未許可のビルドスクリプトを止め、allowBuildsでは許可しないパッケージにも理由をコメントで残している。",
+      "source": "article",
+      "evidence": "ビルドスクリプトは、許可しないものにも理由を書く"
+    },
+    {
+      "id": "f14",
+      "text": "trustLockfile: falseで毎回lockfileの条件を検査し直し、blockExoticSubdeps: trueでgitやtarballのURLを直接指す推移的依存を禁止している。",
+      "source": "article",
+      "evidence": "lockfile も、毎回検査し直す / git や tarball を直接指す推移的依存は、禁止する"
+    },
+    {
+      "id": "f15",
+      "text": "2026年8月にRust製のpnpm 12が公開されたが、Node.js 25以降のCorepack非同梱への対応も必要なため、運用ではpnpm 11を前提としている。",
+      "source": "article",
+      "evidence": "(補足) pnpm 12 / pnpm 11 について"
+    }
+  ]
+}

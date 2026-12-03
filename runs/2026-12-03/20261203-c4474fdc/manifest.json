@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261203-c4474fdc",
+  "archivedAt": "2026-12-03T13:12:41.142Z",
+  "code": {
+    "sha": "4c7c8f79263478ce31d81e3dc8785260c59cf7b1"
+  },
+  "config": {
+    "sources": [
+      "github-search",
+      "rss",
+      "hn"
+    ],
+    "formats": [
+      "landscape",
+      "shorts"
+    ],
+    "runsDir": "runs",
+    "dedupe": {
+      "publishedDays": 90,
+      "selectedDays": 3
+    },
+    "youtube": {
+      "containsSyntheticMedia": false
+    },
+    "llm": {
+      "geminiModels": [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite"
+      ],
+      "models": {
+        "gemini-4-hydrogen": {
+          "thinkingLevel": "low",
+          "timeoutMs": 90000
+        }
+      },
+      "retry": {
+        "retryWaitMs": 15000,
+        "rounds": 2,
+        "roundGapMs": 60000
+      },
+      "maxCallsPerRun": 24,
+      "maxCallsPerModel": 8,
+      "maxTotalMs": 1500000
+    },
+    "speech": {
+      "engine": "voicevox",
+      "speed": 1,
+      "intonation": 1.2,
+      "voices": {
+        "narrator": {
+          "styleId": 13,
+          "characterName": "青山龍星"
+        }
+      }
+    },
+    "timeline": {
+      "lineGapMs": 250,
+      "sectionGapMs": 600,
+      "shortsLineGapMs": 150,
+      "shortsSectionGapMs": 400,
+      "shortsTargetMs": 30000,
+      "shortsMaxMs": 35000,
+      "charsPerSecond": 5
+    },
+    "articleBody": {
+      "maxChars": 12000,
+      "timeoutMs": 15000
+    },
+    "script": {
+      "sentenceChars": 40,
+      "captionChars": 24
+    },
+    "inbox": {
+      "maxCandidates": 10
+    },
+    "theme": "auto",
+    "bgm": {
+      "enabled": false,
+      "files": []
+    },
+    "sfx": {
+      "enabled": true,
+      "volume": 0.25,
+      "duck": 0.5
+    }
+  },
+  "llm": {
+    "client": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "attempts": 15,
+    "promptVersion": "script-7"
+  },
+  "speech": {
+    "engine": "voicevox",
+    "engineVersion": "0.26.2",
+    "speed": 1,
+    "voices": {
+      "narrator": {
+        "styleId": 13,
+        "characterName": "青山龍星"
+      }
+    }
+  },
+  "remotion": {
+    "version": "4.0.547"
+  },
+  "stages": {
+    "collect": {
+      "inputHash": "e8e62d29b8c16c52f94f714cc630a66fce258d244813ac06023bba0b4eafcae4",
+      "outputs": [
+        "candidates.json"
+      ],
+      "finishedAt": "2026-12-03T13:03:00.371Z",
+      "dryRun": false
+    },
+    "select": {
+      "inputHash": "3b6d88d316239407b3c91d353cc988834478e462902b932394e73d4c40b0e763",
+      "outputs": [
+        "topic.json"
+      ],
+      "finishedAt": "2026-12-03T13:04:10.290Z",
+      "dryRun": false,
+      "llm": {
+        "model": "gemini-3.5-flash-lite",
+        "schemaForm": "schema",
+        "calls": 7,
+        "retries": 3
+      }
+    },
+    "script": {
+      "inputHash": "8988e324d65e35869a5a391fbffa3f5e9800c76161514ae69dcef1a2d32dfdd5",
+      "outputs": [
+        "script.json",
+        "script.check.json",
+        "pronunciation-report.json",
+        "script.facts.json",
+        "script.outline.json",
+        "script.draft.json",
+        "script.review.json"
+      ],
+      "finishedAt": "2026-12-03T13:08:07.023Z",
+      "dryRun": false,
+      "llm": {
+        "model": "gemini-3.5-flash-lite",
+        "schemaForm": "schema",
+        "calls": 17,
+        "retries": 7
+      }
+    },
+    "synth": {
+      "inputHash": "a33269b2131a01d3046bb1625e3442bbbfd3779419cd9f98ae444eb53bd80881",
+      "outputs": [
+        "render-input",
+        "credits.json",
+        "shorts-status.json"
+      ],
+      "finishedAt": "2026-12-03T13:09:58.073Z",
+      "dryRun": false
+    },
+    "render": {
+      "inputHash": "1d5e73b91694ad1eebb5470ff54c86bcf4d43df6073229ec38e6d4871df9bd69",
+      "outputs": [
+        "out/landscape.mp4",
+        "out/thumbnail.png"
+      ],
+      "finishedAt": "2026-12-03T13:12:40.639Z",
+      "dryRun": false
+    },
+    "plan": {
+      "inputHash": "b33ed6a92e52dcabb0c65939d07fa472eaaefd7abf93a1dc3ab431377f303f7f",
+      "outputs": [
+        "publish.json"
+      ],
+      "finishedAt": "2026-12-03T13:12:40.647Z",
+      "dryRun": false
+    }
+  },
+  "files": [
+    {
+      "path": "topic.json",
+      "bytes": 2199
+    },
+    {
+      "path": "script.json",
+      "bytes": 9966
+    },
+    {
+      "path": "script.check.json",
+      "bytes": 996
+    },
+    {
+      "path": "script.facts.json",
+      "bytes": 5190
+    },
+    {
+      "path": "script.outline.json",
+      "bytes": 3152
+    },
+    {
+      "path": "script.draft.json",
+      "bytes": 9966
+    },
+    {
+      "path": "script.review.json",
+      "bytes": 10817
+    },
+    {
+      "path": "pronunciation-report.json",
+      "bytes": 61
+    },
+    {
+      "path": "shorts-status.json",
+      "bytes": 45
+    },
+    {
+      "path": "credits.json",
+      "bytes": 30
+    },
+    {
+      "path": "render-input/render-input.json",
+      "bytes": 17912
+    },
+    {
+      "path": "publish.json",
+      "bytes": 758
+    }
+  ],
+  "totalBytes": 61092
+}

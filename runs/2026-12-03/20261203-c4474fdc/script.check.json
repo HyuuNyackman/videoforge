@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "problems": [],
+  "stats": {
+    "copyRatio": 0.177734375
+  },
+  "client": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "attempts": 15,
+  "promptVersion": "script-7",
+  "stageAttempts": {
+    "facts": 1,
+    "outline": 4,
+    "write": 2,
+    "review": 8
+  },
+  "reviewApplied": false,
+  "findings": 0,
+  "ungroundedNumbers": [],
+  "articleBody": {
+    "fetched": true,
+    "chars": 11942,
+    "truncated": true,
+    "originalChars": 24829
+  },
+  "warnings": [
+    "sections.4.visual: compare の rows が決まりを満たさない (Invalid input: expected array, received undefined)ので、bullets に置き換えました",
+    "shorts.scenes.1: 場面 (\"points\") の決まりを満たさないので、要点に替えました",
+    "shorts.scenes.3: テロップがないので、語りの文から作りました",
+    "見直しを使わず、下書きを使いました: 見直しを作れませんでした (4 個のモデルがすべて失敗しました)"
+  ]
+}
