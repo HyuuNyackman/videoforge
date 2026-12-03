@@ -16,10 +16,12 @@ export const NARRATION: readonly NarrationLine[] = [
     reading: "データセンターなしで、エーアイを育てる。",
   },
   {
-    display:
-      "[[CrowdGPT]] は、個人の PC の GPU を持ち寄って、\nひとつのモデルを学習する、オープンソースのプロジェクトです。",
-    reading:
-      "クラウドジーピーティーは、個人のピーシーの、ジーピーユーを持ち寄って、ひとつのモデルを学習する、オープンソースのプロジェクトです。",
+    display: "[[CrowdGPT]] は、オープンソースのプロジェクトです。",
+    reading: "クラウドジーピーティーは、オープンソースのプロジェクトです。",
+  },
+  {
+    display: "個人の PC の GPU を持ち寄って、\nひとつのモデルを学習します。",
+    reading: "個人のピーシーのジーピーユーを持ち寄って、ひとつのモデルを学習します。",
   },
   {
     display: "サーバーが仕事を配り、[[3 台ずつの組]]が、同じデータを学習。",
@@ -40,8 +42,21 @@ export const NARRATION: readonly NarrationLine[] = [
   },
 ];
 
+/** 各文が属する場面 (1 から)。場面 2 は 2 文で語る */
+export const SCENE_OF_LINE: readonly number[] = [1, 2, 2, 3, 4, 5, 6];
+
 export const SOURCE_URL = "https://github.com/Vxtzq/CrowdGPT";
-/** 概要欄に入れる声のクレジット */
-export const VOICE_CREDIT = "VOICEVOX:春日部つむぎ";
-/** 春日部つむぎ (ノーマル) のスタイル ID */
+/** 春日部つむぎ (ノーマル) のスタイル ID。既定の声 */
 export const STYLE_ID = 8;
+
+/** 使う声のスタイル ID と、概要欄・画面に出すクレジットのキャラ名 */
+export const VOICE_NAMES: Record<number, string> = {
+  8: "春日部つむぎ",
+  13: "青山龍星",
+};
+
+export function voiceCredit(styleId: number): string {
+  const name = VOICE_NAMES[styleId];
+  if (name === undefined) throw new Error(`クレジットのキャラ名が未登録のスタイルです: ${styleId}`);
+  return `VOICEVOX:${name}`;
+}

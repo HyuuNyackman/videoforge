@@ -1,4 +1,4 @@
-// CrowdGPT の語りの聞き比べ (音声だけ。描画はしない)。同じ 6 文を 3 通りで合成し、
+// CrowdGPT の語りの聞き比べ (音声だけ。描画はしない)。同じ語りを 3 通りで合成し、
 // 各案を 1 本の wav にして runs/prototypes/voice/ に書く。本番の音声合成のコードは変えない。
 //   A: 今のまま (speedScale は渡さない)
 //   B: 抑揚 intonationScale 1.2、句読点の後の間 pauseLengthScale 1.3
@@ -123,7 +123,7 @@ async function main() {
 
   const readme = [
     `CrowdGPT の語りの聞き比べ (styleId ${STYLE_ID}、VOICEVOX ENGINE 0.26.2)`,
-    "同じ 6 文の読みの文を、3 通りで合成した。各ファイルは 6 文を 1 本につないだもの",
+    "同じ語りの読みの文を、3 通りで合成した。各ファイルは全文を 1 本につないだもの",
     "(先頭 0.4 秒、文のあいだ 0.38 秒、最後 1.3 秒の無音を足している)。",
     "",
     ...lines,

@@ -13,17 +13,17 @@ import { Diagram } from "./diagram.js";
 import { DataCenterKill, TitleGlitch } from "./intro.js";
 import { prog } from "./math.js";
 import { CROWDGPT_ID } from "./id.js";
-import { NARRATION, SOURCE_URL, VOICE_CREDIT } from "./narration.js";
+import { NARRATION, SOURCE_URL, voiceCredit } from "./narration.js";
 import { Numbers } from "./numbers.js";
 import { C, MONO, SUBTITLE } from "./theme.js";
 import { World } from "./world.js";
 
-export type CrowdProps = { timing: NarrationTiming };
+export type CrowdProps = { timing: NarrationTiming; styleId: number };
 
 const PLACEHOLDER: NarrationTiming = {
-  starts: [12, 113, 409, 577, 777, 905],
-  ends: [100, 395, 563, 763, 892, 999],
-  totalFrames: 1030,
+  starts: [12, 111, 250, 440, 600, 800, 930],
+  ends: [100, 240, 430, 590, 790, 915, 1024],
+  totalFrames: 1060,
 };
 
 const TAGS = ["SCAN", "LINK", "DISPATCH / TRAIN", "COMPARE / MERGE", "SCALE", "NETWORK"] as const;
@@ -73,8 +73,8 @@ function Subtitles({ cues }: { cues: Cues }) {
   return (
     <>
       {NARRATION.map((line, i) => {
-        const start = i === 0 ? 4 : (cues.s[i] ?? 0) - 3;
-        const end = i === NARRATION.length - 1 ? cues.total : (cues.s[i + 1] ?? 0) - 3;
+        const start = i === 0 ? 4 : (cues.lineS[i] ?? 0) - 3;
+        const end = i === NARRATION.length - 1 ? cues.total : (cues.lineS[i + 1] ?? 0) - 3;
         if (frame < start || frame >= end) return null;
         const k = prog(frame, start, start + 6);
         return (
@@ -115,7 +115,7 @@ function Subtitles({ cues }: { cues: Cues }) {
   );
 }
 
-function Hud({ cues }: { cues: Cues }) {
+function Hud({ cues, styleId }: { cues: Cues; styleId: number }) {
   const frame = useCurrentFrame();
   let idx = 0;
   cues.s.forEach((s, i) => {
@@ -156,14 +156,14 @@ function Hud({ cues }: { cues: Cues }) {
           color: C.muted,
         }}
       >
-        <span>{VOICE_CREDIT}</span>
+        <span>{voiceCredit(styleId)}</span>
         <span>出典: {SOURCE_URL.replace("https://", "")}</span>
       </div>
     </>
   );
 }
 
-function Main({ timing }: CrowdProps): ReactNode {
+function Main({ timing, styleId }: CrowdProps): ReactNode {
   const frame = useCurrentFrame();
   const cues = cuesFrom(timing);
   const cam = cameraAt(frame, cues);
@@ -203,7 +203,7 @@ function Main({ timing }: CrowdProps): ReactNode {
       </AbsoluteFill>
       <Numbers cues={cues} />
       <Scanlines />
-      <Hud cues={cues} />
+      <Hud cues={cues} styleId={styleId} />
       <div style={{ opacity: fadeOut }}>
         <Subtitles cues={cues} />
       </div>
@@ -222,7 +222,7 @@ export function CrowdRoot() {
       height={1080}
       fps={30}
       durationInFrames={PLACEHOLDER.totalFrames}
-      defaultProps={{ timing: PLACEHOLDER } satisfies CrowdProps}
+      defaultProps={{ timing: PLACEHOLDER, styleId: 8 } satisfies CrowdProps}
       calculateMetadata={({ props }) => ({ durationInFrames: props.timing.totalFrames })}
     />
   );

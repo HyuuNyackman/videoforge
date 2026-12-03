@@ -14,11 +14,21 @@ import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { timingFromDurations, type NarrationTiming } from "./crowdgpt/audio.js";
 import { CROWDGPT_ID } from "./crowdgpt/id.js";
-import { NARRATION, SOURCE_URL, VOICE_CREDIT } from "./crowdgpt/narration.js";
+import { cuesFrom } from "./crowdgpt/cues.js";
+import {
+  NARRATION,
+  SOURCE_URL,
+  STYLE_ID as DEFAULT_STYLE_ID,
+  voiceCredit,
+} from "./crowdgpt/narration.js";
 import { synthNarration } from "./crowdgpt/synth.js";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
-const WORK = resolve("runs/mock/crowdgpt");
+// 声は環境変数 VOICEVOX_STYLE_ID で替えられる (既定は春日部つむぎ ノーマルの 8、青山龍星 ノーマルは 13)。
+// 既定以外の声は、出力のファイル名に ID が付く (crowdgpt-13.mp4 など)
+const STYLE_ID = Number(process.env.VOICEVOX_STYLE_ID ?? DEFAULT_STYLE_ID);
+const SUFFIX = STYLE_ID === DEFAULT_STYLE_ID ? "" : `-${STYLE_ID}`;
+const WORK = resolve(`runs/mock/crowdgpt${SUFFIX}`);
 const PUBLIC = join(WORK, "public");
 const OUT = resolve("runs/prototypes");
 const ENGINE_URL = process.env.VOICEVOX_URL ?? "http://127.0.0.1:50021";
@@ -39,7 +49,7 @@ async function main() {
   if (values["reuse-audio"]) {
     timing = JSON.parse(await readFile(timingFile, "utf8")) as NarrationTiming;
   } else {
-    const synth = await synthNarration(ENGINE_URL);
+    const synth = await synthNarration(ENGINE_URL, STYLE_ID);
     await writeFile(join(PUBLIC, "narration.wav"), synth.wav);
     timing = timingFromDurations(synth.durationsMs);
     await writeFile(timingFile, JSON.stringify(timing));
@@ -60,15 +70,18 @@ async function main() {
       },
     }),
   });
-  const inputProps = { timing };
+  const inputProps = { timing, styleId: STYLE_ID };
+  const cues = cuesFrom(timing);
   const composition = await selectComposition({ serveUrl, id: CROWDGPT_ID, inputProps });
 
-  // 静止画: 各文の中ほど (文 1・3・4・5・6)。--frames で好きなフレームも出せる
-  const mid = (n: number) =>
-    Math.round(((timing.starts[n - 1] ?? 0) + (timing.ends[n - 1] ?? 0)) / 2);
+  // 静止画: 各文の中ほど (場面 1〜6)。--frames で好きなフレームも出せる
+  const mid = (n: number) => Math.round(((cues.s[n - 1] ?? 0) + (cues.e[n - 1] ?? 0)) / 2);
   const extra = values.frames?.split(",").map(Number) ?? [];
   const stills = [
-    ...[1, 3, 4, 5, 6].map((n) => ({ frame: mid(n), file: join(OUT, `crowdgpt-${n}.png`) })),
+    ...[1, 2, 3, 4, 5, 6].map((n) => ({
+      frame: mid(n),
+      file: join(OUT, `crowdgpt${SUFFIX}-${n}.png`),
+    })),
     ...extra.map((f) => ({ frame: f, file: join(WORK, `check-${f}.png`) })),
   ];
   for (const s of stills) {
@@ -77,7 +90,7 @@ async function main() {
   }
   if (values["stills-only"]) return;
 
-  const out = join(OUT, "crowdgpt.mp4");
+  const out = join(OUT, `crowdgpt${SUFFIX}.mp4`);
   const start = performance.now();
   await renderMedia({ composition, serveUrl, codec: "h264", outputLocation: out, inputProps });
   const seconds = (performance.now() - start) / 1000;
@@ -90,11 +103,11 @@ async function main() {
     "CrowdGPT: 個人の PC の GPU を持ち寄って、ひとつのモデルを学習するオープンソースのプロジェクト。",
     "",
     `出典: ${SOURCE_URL}`,
-    VOICE_CREDIT,
+    voiceCredit(STYLE_ID),
     "",
     ...NARRATION.map((l) => l.display.replace(/\[\[|\]\]/g, "")),
   ].join("\n");
-  await writeFile(join(OUT, "crowdgpt-description.txt"), `${description}\n`);
+  await writeFile(join(OUT, `crowdgpt${SUFFIX}-description.txt`), `${description}\n`);
 }
 
 main().catch((error: unknown) => {

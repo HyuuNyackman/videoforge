@@ -2,19 +2,34 @@
 import { interpolate } from "remotion";
 import type { NarrationTiming } from "./audio.js";
 import { easeInOut } from "./math.js";
+import { SCENE_OF_LINE } from "./narration.js";
 
 export interface Cues {
-  /** 文 1〜6 の始まりと終わり (フレーム) */
+  /** 場面 1〜6 の始まりと終わり (フレーム) */
   s: readonly number[];
   e: readonly number[];
+  /** 語りの各文 (場面とは別。字幕の切り替えに使う) の始まりと終わり */
+  lineS: readonly number[];
+  lineE: readonly number[];
   total: number;
 }
 
 export function cuesFrom(timing: NarrationTiming): Cues {
-  if (timing.starts.length !== 6 || timing.ends.length !== 6) {
-    throw new Error("語りは 6 文である必要があります");
+  if (
+    timing.starts.length !== SCENE_OF_LINE.length ||
+    timing.ends.length !== SCENE_OF_LINE.length
+  ) {
+    throw new Error(`語りは ${SCENE_OF_LINE.length} 文である必要があります`);
   }
-  return { s: timing.starts, e: timing.ends, total: timing.totalFrames };
+  const s: number[] = [];
+  const e: number[] = [];
+  SCENE_OF_LINE.forEach((scene, i) => {
+    const start = timing.starts[i] ?? 0;
+    const end = timing.ends[i] ?? start;
+    if (s[scene - 1] === undefined) s[scene - 1] = start;
+    e[scene - 1] = end;
+  });
+  return { s, e, lineS: timing.starts, lineE: timing.ends, total: timing.totalFrames };
 }
 
 /** 文 `n` (1 から) の中の位置 `f` (0〜1) のフレーム */
