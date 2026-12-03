@@ -142,6 +142,16 @@ export const Bgm = z.object({
 
 export type Bgm = z.infer<typeof Bgm>;
 
+/** 効果音 (場面の動きに合わせて鳴らす)。入力に書かなければ効果音は無し。 */
+export const Sfx = z.object({
+  /** 基準の音量 (0〜1)。語りを 1 としたときの大きさ */
+  volume: z.number().min(0).max(1),
+  /** 語りが鳴っている間に掛ける割合 (0〜1) */
+  duck: z.number().min(0).max(1),
+});
+
+export type Sfx = z.infer<typeof Sfx>;
+
 export const RenderInput = z.object({
   schemaVersion: z.literal(1),
   /** テーマの id。描画の側が持つテーマから選ぶ */
@@ -151,6 +161,7 @@ export const RenderInput = z.object({
   /** その日の Shorts を作らないときは無し */
   shorts: Timeline.optional(),
   bgm: Bgm.optional(),
+  sfx: Sfx.optional(),
   /** 字幕・テロップの帯を出すか。書かなければ出す */
   subtitles: z.boolean().optional(),
 });

@@ -98,3 +98,24 @@ describe("BGM の切り替え (設定)", () => {
     expect(loaded.bgm).toBeUndefined();
   });
 });
+
+describe("効果音の切り替え (設定)", () => {
+  const on = { enabled: true, volume: 0.25, duck: 0.5 };
+
+  it("設定を渡さなければ、入力のとおり", async () => {
+    expect((await loadRenderInput(await dir(true))).sfx).toBeUndefined();
+    const d = await dir(true, { ...input, sfx: { volume: 0.3, duck: 0.4 } });
+    expect((await loadRenderInput(d)).sfx).toEqual({ volume: 0.3, duck: 0.4 });
+  });
+
+  it("設定が有効なら、その音量にする", async () => {
+    const loaded = await loadRenderInput(await dir(true), undefined, on);
+    expect(loaded.sfx).toEqual({ volume: 0.25, duck: 0.5 });
+  });
+
+  it("設定が無効なら、入力に書いてあっても使わない", async () => {
+    const d = await dir(true, { ...input, sfx: { volume: 0.3, duck: 0.4 } });
+    const loaded = await loadRenderInput(d, undefined, { ...on, enabled: false });
+    expect(loaded.sfx).toBeUndefined();
+  });
+});

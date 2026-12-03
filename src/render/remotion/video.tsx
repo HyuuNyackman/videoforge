@@ -8,7 +8,7 @@ import {
   useCurrentFrame,
 } from "remotion";
 import { captionBandHeight, maxCaptionRows } from "../caption-layout.js";
-import { lineSpanInSegment, segmentSpan, timelineFrames } from "../frames.js";
+import { FPS, lineSpanInSegment, segmentSpan, timelineFrames } from "../frames.js";
 import {
   HEADING_LINE_HEIGHT,
   CANVAS,
@@ -19,11 +19,13 @@ import {
   type Rect,
 } from "../layout.js";
 import type { Bgm, RenderInput, Timeline } from "../schema.js";
-import { hasScenes } from "../scene-timing.js";
+import { hasScenes, timelineSceneEvents } from "../scene-timing.js";
+import { SFX_SECONDS, buildSfxCues, speechFrameRanges, type SfxCue } from "../sfx.js";
 import { sanitizeRenderInput } from "../text.js";
 import { NEON_THEME, pickTheme } from "../theme.js";
 import { Caption } from "./caption.js";
 import { C, alpha } from "./neon.js";
+import { SFX_URLS } from "./sfx.js";
 import { MONO_FAMILY } from "./style.js";
 import { SIZES, background, type Layout } from "./style.js";
 import { VisualView } from "./visuals.js";
@@ -94,6 +96,24 @@ function Subtitle({
 function Background({ bgm }: { bgm: Bgm }) {
   // 動画の長さより短い曲は繰り返す。`bgm/` は入力のディレクトリ (publicDir) の中
   return <Html5Audio src={staticFile(`bgm/${bgm.file}`)} volume={bgm.volume} loop />;
+}
+
+/** 場面の動きに合わせた効果音。音ごとに、鳴らす時刻から短い区間を作って重ねる */
+function SoundEffects({ cues }: { cues: readonly SfxCue[] }) {
+  return (
+    <>
+      {cues.map((cue, i) => (
+        <Sequence
+          key={i}
+          from={cue.frame}
+          durationInFrames={Math.ceil(SFX_SECONDS[cue.sound] * FPS) + 1}
+          layout="none"
+        >
+          <Html5Audio src={SFX_URLS[cue.sound]} volume={cue.volume} />
+        </Sequence>
+      ))}
+    </>
+  );
 }
 
 /** 場面の背景: 中央が明るい暗い青 */
@@ -206,6 +226,14 @@ export function VideoComposition({
   const neon = format === "shorts" && hasScenes(timeline);
   const theme = neon ? NEON_THEME : pickTheme(input.theme, input.topic.title);
   const s = SIZES[layout];
+  // 効果音は、場面の型を使う Shorts にだけ付ける (横の本編にはまだ場面の型が無い)
+  const sfxCues =
+    neon && input.sfx
+      ? buildSfxCues(timelineSceneEvents(timeline), speechFrameRanges(timeline), {
+          enabled: true,
+          ...input.sfx,
+        })
+      : [];
   const showText = input.subtitles !== false;
   const captions = timeline.segments.flatMap((segment) =>
     segment.lines.flatMap((line) => (line.caption === undefined ? [] : [line.caption])),
@@ -218,6 +246,7 @@ export function VideoComposition({
     <AbsoluteFill style={background(theme)}>
       {neon ? <Backdrop /> : null}
       {input.bgm ? <Background bgm={input.bgm} /> : null}
+      {sfxCues.length > 0 ? <SoundEffects cues={sfxCues} /> : null}
       {timeline.segments.map((segment, segmentIndex) => {
         const span = segmentSpan(segment);
         // 場面の Shorts は、次の区間が始まるまで、いまの場面を出し続ける (区間の間に空白を出さない)

@@ -1,5 +1,6 @@
 import { loadRenderInput } from "./input.js";
 import type { BgmSettings } from "./bgm.js";
+import type { SfxSettings } from "./sfx.js";
 import type { RenderInput } from "./schema.js";
 
 /** 出力のディレクトリの中のファイル名 */
@@ -25,14 +26,21 @@ export const renderNotImplemented: RenderFn = async () => {
 
 /** `vf render` の本体。入力を検査してから描画の実装に渡す。 */
 export async function renderCommand(
-  args: { inputDir: string; outDir: string; bgm?: BgmSettings; log: (message: string) => void },
+  args: {
+    inputDir: string;
+    outDir: string;
+    bgm?: BgmSettings;
+    sfx?: SfxSettings;
+    log: (message: string) => void;
+  },
   render: RenderFn = renderNotImplemented,
 ): Promise<void> {
-  const input = await loadRenderInput(args.inputDir, args.bgm);
+  const input = await loadRenderInput(args.inputDir, args.bgm, args.sfx);
   args.log(
     `入力を確認しました: 横 ${input.landscape.segments.length} 区間` +
       (input.shorts ? `、Shorts ${input.shorts.segments.length} 区間` : "、Shorts なし") +
-      (input.bgm ? "、BGM あり" : "、BGM なし"),
+      (input.bgm ? "、BGM あり" : "、BGM なし") +
+      (input.sfx ? "、効果音あり" : "、効果音なし"),
   );
   await render({ input, inputDir: args.inputDir, outDir: args.outDir, log: args.log });
 }

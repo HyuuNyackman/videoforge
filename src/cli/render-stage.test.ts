@@ -52,6 +52,30 @@ describe("render の段階", () => {
     expect(seen).toEqual(["calm.mp3"]);
   });
 
+  it("設定の効果音が、描画の入力に入る。切ると入らない", async () => {
+    const { runDir, config } = await setup({});
+    const seen: Array<unknown> = [];
+    const stage = createRenderStage(async (a) => void seen.push(a.input.sfx));
+    await stage.run({ runId: "r", runDir, config, dryRun: true, log: () => {} });
+    const off = parseConfig({ sources: ["hn"], sfx: { enabled: false } });
+    await stage.run({ runId: "r", runDir, config: off, dryRun: true, log: () => {} });
+    expect(seen).toEqual([{ volume: 0.25, duck: 0.5 }, undefined]);
+  });
+
+  it("効果音の設定が変わると、入力のハッシュが変わる", async () => {
+    const a = await setup({});
+    const stage = createRenderStage(async () => {});
+    const ctx = (config: typeof a.config) => ({
+      runId: "r",
+      runDir: a.runDir,
+      config,
+      dryRun: true,
+      log: () => {},
+    });
+    const off = parseConfig({ sources: ["hn"], sfx: { enabled: false } });
+    expect(stage.hashExtra!(ctx(a.config))).not.toBe(stage.hashExtra!(ctx(off)));
+  });
+
   it("BGM の設定が変わると、入力のハッシュが変わる", async () => {
     const a = await setup({});
     const b = await setup({ enabled: true, files: ["calm.mp3"] });

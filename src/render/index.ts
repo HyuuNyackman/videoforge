@@ -5,3 +5,4 @@ export * from "./remotion-render.js";
 export * from "./render.js";
 export * from "./schema.js";
 export * from "./theme.js";
+export * from "./sfx.js";
