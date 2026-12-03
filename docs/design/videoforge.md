@@ -69,7 +69,7 @@
 
 | | generate | publish |
 | --- | --- | --- |
-| 起動 | cron `17 19 * * *` (UTC) = 毎日 04:17 (日本時間)。手動 (`workflow_dispatch`) も可 | cron `47 9 * * *` (UTC) = 毎日 18:47 (日本時間)。cron の遅れを見込み、19:00 ごろに上がるよう少し早める。手動も可 |
+| 起動 | cron `7 8 * * *` (UTC) = 毎日 17:07 (日本時間。LLM の混む夜を避ける)。手動 (`workflow_dispatch`) も可 | cron `47 9 * * *` (UTC) = 毎日 18:47 (日本時間)。cron の遅れを見込み、19:00 ごろに上がるよう少し早める。手動も可 |
 | 中身 | collect〜render。生成物を artifact `video-<runId>` (保持 3 日) に置く | その日の生成物を取り、横 → Shorts の順に非公開で上げ、履歴を記録 |
 | Secrets | `GEMINI_API_KEY`、`ANTHROPIC_API_KEY`、`GROQ_API_KEY` | YouTube の 3 つ (Environment `youtube`) |
 
@@ -415,7 +415,7 @@ GitHub の Trending には公式の API がない。HTML のスクレイピン�
 ```yaml
 on:
   schedule:
-    - cron: "17 19 * * *"   # 毎日 04:17 (日本時間)。毎時 0 分は混むので外す
+    - cron: "7 8 * * *"   # 毎日 17:07 (日本時間)。毎時 0 分は混むので外す
   workflow_dispatch:
     inputs:
       run_id:     { required: false }
