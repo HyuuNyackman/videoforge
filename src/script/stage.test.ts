@@ -193,11 +193,24 @@ describe("createScriptStage", () => {
       ).toBeTruthy();
     });
 
-    it("上限を超えた本文も、警告を出して要約で続ける", async () => {
-      const api = async () => new Response(JSON.stringify({ body: "あ".repeat(13_000) }));
-      const { client, logs } = await runWith(api as unknown as typeof fetch);
-      expect(logs.some((m) => m.includes("本文が長すぎます"))).toBe(true);
-      expect(client.seen[0]!.prompt).not.toContain("[article]");
+    it("上限を超えた本文は、段落の境目で切って使い、切ったことと元の文字数だけを残す", async () => {
+      const long = Array.from({ length: 800 }, (_, i) => `${SECRET}${i}`).join("\n\n");
+      const api = async () => new Response(JSON.stringify({ body: long }));
+      const { runDir, client, logs } = await runWith(api as unknown as typeof fetch);
+      const prompt = client.seen[0]!.prompt;
+      expect(prompt).toContain("[article]");
+      expect(prompt).toContain(SECRET);
+      expect(prompt).not.toContain(`${SECRET}799`);
+      expect(
+        logs.some((m) => m.includes("先頭の") && m.includes(`元は ${[...long].length} 文字`)),
+      ).toBe(true);
+      const check = JSON.parse(await readFile(join(runDir, "script.check.json"), "utf8"));
+      expect(check.articleBody).toMatchObject({
+        fetched: true,
+        truncated: true,
+        originalChars: [...long].length,
+      });
+      expect(JSON.stringify(check)).not.toContain(SECRET);
     });
 
     it("dry-run では本文を取りに行かない", async () => {
