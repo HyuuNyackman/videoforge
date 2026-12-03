@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RenderSceneVisuals } from "./scene.js";
 
 // 描画の入力 (`render-input/render-input.json`)。描画は、この JSON と
 // `audio/<lineId>.wav` (BGM があれば `bgm/<file>`) だけで動く。
@@ -12,7 +13,8 @@ const Id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, "英数字・`_`・`-` だ�
 const Ms = z.number().int().nonnegative();
 const DurationMs = z.number().int().positive();
 
-export const RenderVisual = z.discriminatedUnion("component", [
+/** 台本の `Visual` と同じ部品。 */
+export const RenderBaseVisual = z.discriminatedUnion("component", [
   z.object({ component: z.literal("title"), heading: z.string(), sub: z.string().optional() }),
   z.object({ component: z.literal("repoCard") }),
   z.object({ component: z.literal("articleCard") }),
@@ -28,6 +30,12 @@ export const RenderVisual = z.discriminatedUnion("component", [
     rows: z.array(z.tuple([z.string(), z.string(), z.string()])).max(5),
   }),
   z.object({ component: z.literal("stat"), value: z.string(), label: z.string() }),
+]);
+
+/** 画面の部品。台本の部品 (`RenderBaseVisual`) に、Shorts の場面の型を足したもの。 */
+export const RenderVisual = z.discriminatedUnion("component", [
+  ...RenderBaseVisual.options,
+  ...RenderSceneVisuals,
 ]);
 export type RenderVisual = z.infer<typeof RenderVisual>;
 
@@ -46,6 +54,10 @@ export type TopicCard = z.infer<typeof TopicCard>;
 export const TimelineLine = z.object({
   id: Id,
   text: z.string().min(1),
+  /** 画面に出すテロップ (語りの要点を縮めた 1〜2 行、改行あり)。無ければ `text` (語りの文) を字幕として出す */
+  caption: z.string().min(1).optional(),
+  /** `caption` の中の、光らせる語 */
+  highlights: z.array(z.string().min(1)).max(2).optional(),
   startMs: Ms,
   durationMs: DurationMs,
 });
@@ -139,6 +151,8 @@ export const RenderInput = z.object({
   /** その日の Shorts を作らないときは無し */
   shorts: Timeline.optional(),
   bgm: Bgm.optional(),
+  /** 字幕・テロップの帯を出すか。書かなければ出す */
+  subtitles: z.boolean().optional(),
 });
 export type RenderInput = z.infer<typeof RenderInput>;
 

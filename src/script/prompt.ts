@@ -1,10 +1,11 @@
 import type { Topic } from "../core/types.js";
 import { renderMaterials } from "./materials.js";
 import { BEAT_LABEL, BEAT_ROLE, REQUIRED_BEATS, type FactList, type Outline } from "./steps.js";
+import { sceneGuide } from "./scene.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-6";
+export const PROMPT_VERSION = "script-7";
 
 /** 1 文の長さの目安 (字数) の既定。設定 `script.sentenceChars` で変える */
 export const DEFAULT_SENTENCE_CHARS = 40;
@@ -24,6 +25,8 @@ export interface PromptInput {
   shortsTargetSeconds: number;
   /** 1 文の長さの目安 (字数)。省くと既定 */
   sentenceChars?: number;
+  /** 画面のテロップの字数の上限。省くと既定 */
+  captionChars?: number;
   /** 前の出力の問題 (作り直しのとき) */
   problems?: readonly string[];
   /** 材料から抜き出した事実。あれば、台本に使えるのはこの事実だけ */
@@ -115,6 +118,7 @@ function writingRules(input: {
   shortsTargetChars: number;
   shortsTargetSeconds: number;
   sentenceChars?: number | undefined;
+  captionChars?: number | undefined;
 }): string[] {
   return [
     "## 書き方",
@@ -138,6 +142,8 @@ function writingRules(input: {
     "- `shorts.sectionIds` に、本編の中で最も伝わる節を、本編で続いた 1〜2 節で選ぶ。字数が収まるように、節の数と長さを選ぶ。",
     "- `hook` は Shorts の最初の一言。冒頭の 2〜3 秒 (20 字前後) で、題材が何か分かる一言にする。本編の節には入れない。",
     "- `outro` は「詳しくは本編で」のような、短い終わりの一言。本編の節には入れない。",
+    "",
+    sceneGuide(input.captionChars),
     "",
     "## 読み",
     "- 読み上げ用の辞書に、次の語は登録済みです。これらの読みは作らない:",
@@ -188,6 +194,7 @@ export function buildReviewPrompt(input: {
   shortsTargetChars: number;
   shortsTargetSeconds: number;
   sentenceChars?: number;
+  captionChars?: number;
   dictionarySurfaces: readonly string[];
   problems?: readonly string[];
 }): string {

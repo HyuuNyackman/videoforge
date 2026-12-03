@@ -13,6 +13,7 @@ import {
 } from "./llm-stage.js";
 import { PROMPT_VERSION, SYSTEM_PROMPT, buildPrompt } from "./prompt.js";
 import { checkStructure, type FactList, type Outline } from "./steps.js";
+import { normalizeScenes, SCENE_NOTE, withScenes } from "./scene.js";
 import { normalizeVisuals, VISUAL_COMPONENT_NOTE, withVisualComponentEnum } from "./visual.js";
 
 export { QuotaExhaustedError, ScriptGenerationError };
@@ -28,6 +29,8 @@ export interface GenerateScriptOptions {
   shorts?: { targetMs: number; charsPerSecond: number };
   /** 1 文の長さの目安 (字数)。省くとプロンプトの既定 */
   sentenceChars?: number;
+  /** 画面のテロップの字数の上限。省くと既定 */
+  captionChars?: number;
   /** 事実の一覧と構成。あれば、その節の並びで書かせ、並びが合うかも検査する */
   facts?: FactList;
   outline?: Outline;
@@ -60,8 +63,13 @@ export function validateScriptValue(
   topic: Topic,
   policy?: ScriptPolicy,
   outline?: Outline,
+  captionChars?: number,
 ): Attempt {
-  const normalized = normalizeVisuals(raw);
+  const visuals = normalizeVisuals(raw);
+  const scenes = normalizeScenes(visuals.value, {
+    ...(captionChars === undefined ? {} : { captionChars }),
+  });
+  const normalized = { value: scenes.value, warnings: [...visuals.warnings, ...scenes.warnings] };
   const parsed = Script.safeParse(normalized.value);
   if (!parsed.success) {
     return {
@@ -86,7 +94,7 @@ export function validateScriptValue(
  */
 export async function generateScript(options: GenerateScriptOptions): Promise<GeneratedScript> {
   const { clients, topic, dictionary } = options;
-  const jsonSchema = withVisualComponentEnum(toLlmJsonSchema(scriptJsonSchema()));
+  const jsonSchema = withScenes(withVisualComponentEnum(toLlmJsonSchema(scriptJsonSchema())));
   const dictionarySurfaces = dictionary.entries.map((entry) => entry.surface);
   const shorts = options.shorts ?? { targetMs: 30_000, charsPerSecond: 5 };
 
@@ -106,18 +114,25 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
         }),
         shortsTargetSeconds: Math.round(shorts.targetMs / 1000),
         ...(options.sentenceChars === undefined ? {} : { sentenceChars: options.sentenceChars }),
+        ...(options.captionChars === undefined ? {} : { captionChars: options.captionChars }),
         ...(problems ? { problems } : {}),
         ...(options.facts ? { facts: options.facts } : {}),
         ...(options.outline ? { outline: options.outline } : {}),
       }),
       jsonSchema,
       schemaName: "script",
-      jsonModeNotes: [VISUAL_COMPONENT_NOTE],
+      jsonModeNotes: [VISUAL_COMPONENT_NOTE, SCENE_NOTE],
     }),
     validate: (text) => {
       const json = parseJsonText(text);
       if (!json.ok) return json;
-      const result = validateScriptValue(json.value, topic, options.policy, options.outline);
+      const result = validateScriptValue(
+        json.value,
+        topic,
+        options.policy,
+        options.outline,
+        options.captionChars,
+      );
       return result.ok ? { ok: true, value: result } : result;
     },
   });

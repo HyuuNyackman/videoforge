@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "sample/new-cli-tool",
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "これは動作確認のための文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "使い方",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "プロジェクトのフォルダで、コマンドを 1 つ打つだけです。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "ログやデータの中から、必要な行だけをすばやく探します。"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "role": "usecase",
+      "heading": "速さ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s3-l1",
+          "speaker": "narrator",
+          "text": "従来のツールと比べて、検索が 12 倍速くなりました。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "動作確認のための文を、もう 1 つ置いています。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2", "s3"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "長い設定ファイルは、もういりません。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたなら、どんな場面で使いますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "file",
+            "label": "長い設定"
+          },
+          {
+            "icon": "code",
+            "label": "手書きの脚本"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "terminal",
+            "label": "コマンド 1 つ"
+          },
+          {
+            "icon": "zap",
+            "label": "すばやい"
+          },
+          {
+            "icon": "package",
+            "label": "単体で動く"
+          }
+        ],
+        "title": "sift",
+        "caption": "設定ファイルは\nもういらない",
+        "highlights": ["もういらない"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "network",
+        "nodes": [
+          {
+            "icon": "terminal",
+            "label": "sift"
+          },
+          {
+            "icon": "folder",
+            "label": "フォルダ",
+            "group": 0
+          }
+        ],
+        "flows": [
+          {
+            "from": 0,
+            "to": 1,
+            "label": "走査",
+            "kind": "data"
+          }
+        ],
+        "caption": "コマンド 1 つで\nフォルダを調べる",
+        "highlights": ["コマンド 1 つ"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "network",
+        "nodes": [
+          {
+            "icon": "terminal",
+            "label": "sift"
+          },
+          {
+            "icon": "file",
+            "label": "ログ",
+            "group": 0
+          },
+          {
+            "icon": "database",
+            "label": "データ",
+            "group": 1
+          },
+          {
+            "icon": "folder",
+            "label": "ソース",
+            "group": 2
+          },
+          {
+            "icon": "cloud",
+            "label": "リモート",
+            "group": 3
+          }
+        ],
+        "flows": [
+          {
+            "from": 1,
+            "to": 0,
+            "label": "行",
+            "kind": "data"
+          },
+          {
+            "from": 2,
+            "to": 0,
+            "label": "行",
+            "kind": "data"
+          },
+          {
+            "from": 3,
+            "to": 0,
+            "label": "行",
+            "kind": "data"
+          },
+          {
+            "from": 4,
+            "to": 0,
+            "label": "行",
+            "kind": "model"
+          }
+        ],
+        "merge": true,
+        "caption": "ログやデータから\n必要な行だけ探す",
+        "highlights": ["必要な行だけ"]
+      },
+      {
+        "lineId": "s3-l1",
+        "component": "counter",
+        "value": 12,
+        "unit": "倍速い",
+        "chips": ["Rust 製", "単体バイナリ", "Linux", "macOS"],
+        "caption": "従来のツールより\n検索が 12 倍速い",
+        "highlights": ["12 倍速い"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたなら、どこで使いますか?",
+        "caption": "あなたなら\nどこで使う?",
+        "highlights": ["どこで使う"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "新しい CLI ツール sift を試す",
+    "shortsTitle": "新しい CLI ツール sift を試す (Shorts)",
+    "summary": "新しい CLI ツールを紹介する、動作確認用のサンプルの台本です。",
+    "tags": ["サンプル"]
+  }
+}

@@ -339,6 +339,346 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
           ],
           "type": "object",
         },
+        "scenes": {
+          "items": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "caption": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "component": {
+                    "const": "hook",
+                    "type": "string",
+                  },
+                  "highlights": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 2,
+                    "type": "array",
+                  },
+                  "lineId": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "lit": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "icon": {
+                          "maxLength": 24,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "label": {
+                          "maxLength": 10,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "icon",
+                        "label",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 6,
+                    "minItems": 1,
+                    "type": "array",
+                  },
+                  "removed": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "icon": {
+                          "maxLength": 24,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "label": {
+                          "maxLength": 10,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "icon",
+                        "label",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 3,
+                    "type": "array",
+                  },
+                  "title": {
+                    "maxLength": 16,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                  "removed",
+                  "lit",
+                  "lineId",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "caption": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "component": {
+                    "const": "network",
+                    "type": "string",
+                  },
+                  "flows": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "from": {
+                          "maximum": 6,
+                          "minimum": 0,
+                          "type": "integer",
+                        },
+                        "kind": {
+                          "enum": [
+                            "data",
+                            "model",
+                            "result",
+                            "alert",
+                          ],
+                          "type": "string",
+                        },
+                        "label": {
+                          "maxLength": 8,
+                          "type": "string",
+                        },
+                        "to": {
+                          "maximum": 6,
+                          "minimum": 0,
+                          "type": "integer",
+                        },
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 6,
+                    "type": "array",
+                  },
+                  "highlights": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 2,
+                    "type": "array",
+                  },
+                  "lineId": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "merge": {
+                    "type": "boolean",
+                  },
+                  "nodes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "group": {
+                          "maximum": 3,
+                          "minimum": 0,
+                          "type": "integer",
+                        },
+                        "icon": {
+                          "maxLength": 24,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "label": {
+                          "maxLength": 10,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "icon",
+                        "label",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 7,
+                    "minItems": 2,
+                    "type": "array",
+                  },
+                  "reject": {
+                    "type": "boolean",
+                  },
+                },
+                "required": [
+                  "component",
+                  "nodes",
+                  "flows",
+                  "lineId",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "caption": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "chips": {
+                    "items": {
+                      "maxLength": 10,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 5,
+                    "type": "array",
+                  },
+                  "component": {
+                    "const": "counter",
+                    "type": "string",
+                  },
+                  "highlights": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 2,
+                    "type": "array",
+                  },
+                  "lineId": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "unit": {
+                    "maxLength": 10,
+                    "type": "string",
+                  },
+                  "value": {
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "component",
+                  "value",
+                  "unit",
+                  "chips",
+                  "lineId",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "caption": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "component": {
+                    "const": "outro",
+                    "type": "string",
+                  },
+                  "highlights": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 2,
+                    "type": "array",
+                  },
+                  "lineId": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "question": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                  "question",
+                  "lineId",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "caption": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "component": {
+                    "const": "points",
+                    "type": "string",
+                  },
+                  "highlights": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 2,
+                    "type": "array",
+                  },
+                  "items": {
+                    "items": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 5,
+                    "minItems": 2,
+                    "type": "array",
+                  },
+                  "lineId": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                  "items",
+                  "lineId",
+                ],
+                "type": "object",
+              },
+            ],
+          },
+          "maxItems": 16,
+          "type": "array",
+        },
         "sectionIds": {
           "items": {
             "pattern": "^[A-Za-z0-9_-]{1,40}$",

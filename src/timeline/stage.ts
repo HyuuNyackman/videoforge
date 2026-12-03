@@ -145,6 +145,7 @@ async function runSynth(ctx: StageContext, deps: SynthStageDeps, dictionaryPath:
         durations,
         { lineMs: tl.shortsLineGapMs, sectionMs: tl.shortsSectionGapMs },
         tl.shortsMaxMs,
+        { captionChars: ctx.config.script.captionChars },
       )
     : undefined;
   if (shorts?.timeline === undefined && shorts?.reason !== undefined) {

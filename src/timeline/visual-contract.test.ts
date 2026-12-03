@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { Visual } from "../core/script-schema.js";
-import { RenderVisual } from "../render/schema.js";
+import { RenderBaseVisual, RenderVisual } from "../render/schema.js";
 
 // 台本の `Visual` と描画の `RenderVisual` は、描画が他を import しないため別々に定義している。
 // 食い違うと、台本が通っても描画の入力が通らなくなるので、ここで同じ形であることを確かめる。
@@ -27,12 +27,12 @@ function components(schema: z.ZodDiscriminatedUnion): string[] {
 
 describe("Visual と RenderVisual", () => {
   it("同じ部品の種類を持つ", () => {
-    expect(components(Visual).sort()).toEqual(components(RenderVisual).sort());
+    expect(components(Visual).sort()).toEqual(components(RenderBaseVisual).sort());
     expect(components(Visual).sort()).toEqual(Object.keys(SAMPLES).sort());
   });
 
   it("JSON スキーマが一致する (項目・必須・上限)", () => {
-    expect(z.toJSONSchema(RenderVisual)).toEqual(z.toJSONSchema(Visual));
+    expect(z.toJSONSchema(RenderBaseVisual)).toEqual(z.toJSONSchema(Visual));
   });
 
   it.each(Object.entries(SAMPLES))("%s の例は両方が受け付ける", (_name, sample) => {

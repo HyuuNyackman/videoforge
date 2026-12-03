@@ -1,12 +1,22 @@
 import type { Script } from "../core/script-schema.js";
-import type { Timeline } from "../render/schema.js";
+import { CAPTION_CHARS_DEFAULT, fallbackCaption } from "../render/caption.js";
+import { pointsFromText, sceneToVisual } from "../render/scene.js";
+import type { RenderVisual, Timeline } from "../render/schema.js";
 
 /** タイムラインの 1 区間の元。`visual` を持たない区間は、Shorts の始め・終わりの一言。 */
 export interface Part {
   id: string;
   heading?: string;
-  visual?: Script["sections"][number]["visual"];
-  lines: { id: string; text: string }[];
+  visual?: RenderVisual;
+  lines: PartLine[];
+}
+
+export interface PartLine {
+  id: string;
+  text: string;
+  /** 画面に出すテロップと、その中の光らせる語 (Shorts の場面があるとき) */
+  caption?: string;
+  highlights?: string[];
 }
 
 export interface Gaps {
@@ -51,7 +61,16 @@ export function buildTimeline(parts: readonly Part[], durations: Durations, gaps
       const lineStart = cursor;
       const durationMs = durationOf(durations, line.id);
       cursor += durationMs;
-      return { id: line.id, text: line.text, startMs: lineStart, durationMs };
+      return {
+        id: line.id,
+        text: line.text,
+        ...(line.caption === undefined ? {} : { caption: line.caption }),
+        ...(line.highlights === undefined || line.highlights.length === 0
+          ? {}
+          : { highlights: line.highlights }),
+        startMs: lineStart,
+        durationMs,
+      };
     });
     return {
       id: part.id,
@@ -75,6 +94,11 @@ export function landscapeParts(script: Script): Part[] {
   }));
 }
 
+export interface ShortsOptions {
+  /** 予備のテロップの字数の上限。省くと既定 */
+  captionChars?: number;
+}
+
 export interface ShortsResult {
   /** 作れなかったときは無し (`reason` に理由) */
   timeline?: Timeline;
@@ -94,17 +118,53 @@ export function buildShorts(
   durations: Durations,
   gaps: Gaps,
   maxMs: number,
+  options: ShortsOptions = {},
 ): ShortsResult {
   const { hook, outro, sectionIds } = script.shorts;
   const sections = landscapeParts(script).filter((part) => sectionIds.includes(part.id));
-  const assemble = (): Part[] => [
-    { id: "shorts-hook", lines: [{ id: hook.id, text: hook.text }] },
-    ...sections.filter((section) => section.lines.length > 0),
-    { id: "shorts-outro", lines: [{ id: outro.id, text: outro.text }] },
-  ];
+  const scenes = new Map((script.shorts.scenes ?? []).map((scene) => [scene.lineId, scene]));
+  // 場面があるときは、語りの文ごとに 1 つの区間にして、その文の場面とテロップを出す
+  const sceneMode = scenes.size > 0;
+  const captionChars = options.captionChars ?? CAPTION_CHARS_DEFAULT;
+
+  const scenePart = (
+    line: { id: string; text: string },
+    fallbackVisual: (text: string) => RenderVisual | undefined,
+  ): Part => {
+    const scene = scenes.get(line.id);
+    const caption = scene?.caption ?? fallbackCaption(line.text, captionChars);
+    const highlights = scene?.caption === undefined ? [] : (scene.highlights ?? []);
+    const visual = scene === undefined ? fallbackVisual(line.text) : sceneToVisual(scene);
+    return {
+      id: line.id,
+      ...(visual === undefined ? {} : { visual }),
+      lines: [{ id: line.id, text: line.text, caption, highlights }],
+    };
+  };
+  const bulletsFor = (text: string): RenderVisual => ({
+    component: "bullets",
+    items: pointsFromText(text),
+  });
+
+  const assemble = (): Part[] =>
+    sceneMode
+      ? [
+          scenePart(hook, () => undefined),
+          ...sections.flatMap((section) =>
+            section.lines.map((line) => scenePart(line, bulletsFor)),
+          ),
+          scenePart(outro, () => undefined),
+        ]
+      : [
+          { id: "shorts-hook", lines: [{ id: hook.id, text: hook.text }] },
+          ...sections.filter((section) => section.lines.length > 0),
+          { id: "shorts-outro", lines: [{ id: outro.id, text: outro.text }] },
+        ];
+  // 場面のときは、区間の間も文の間と同じ間にする
+  const partGaps = sceneMode ? { lineMs: gaps.lineMs, sectionMs: gaps.lineMs } : gaps;
 
   const droppedLineIds: string[] = [];
-  while (totalMs(assemble(), durations, gaps) > maxMs) {
+  while (totalMs(assemble(), durations, partGaps) > maxMs) {
     const bodyLines = sections.reduce((n, section) => n + section.lines.length, 0);
     const last = sections.findLast((section) => section.lines.length > 0);
     if (last === undefined || bodyLines <= 1) {
@@ -115,5 +175,5 @@ export function buildShorts(
     }
     droppedLineIds.push(last.lines.pop()!.id);
   }
-  return { timeline: buildTimeline(assemble(), durations, gaps), droppedLineIds };
+  return { timeline: buildTimeline(assemble(), durations, partGaps), droppedLineIds };
 }

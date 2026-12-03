@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "sample/title-centering",
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "sections": [
+    {
+      "id": "aa",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "aa-l1",
+          "speaker": "narrator",
+          "text": "これは動作確認のための文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "仕組み",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "サーバーが仕事を配り、世界中のパソコンがそれぞれ学習します。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "戻ってきた 3 つの差分を比べて、外れたものを捨て、残りを全体のモデルにまとめます。"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "role": "overview",
+      "heading": "規模",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s3-l1",
+          "speaker": "narrator",
+          "text": "モデルのパラメータの数は、6 億 5800 万にのぼります。"
+        }
+      ]
+    },
+    {
+      "id": "ad",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ad-l1",
+          "speaker": "narrator",
+          "text": "動作確認のための文を、もう 1 つ置いています。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "データセンターがなくても、AI は育てられます。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたのパソコンも、参加してみませんか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "server",
+            "label": "古い設備"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "laptop",
+            "label": "新しい道具"
+          },
+          {
+            "icon": "zap",
+            "label": "すばやい"
+          }
+        ],
+        "title": "CrowdGPT",
+        "caption": "英字だけの題",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "server",
+            "label": "古い設備"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "laptop",
+            "label": "新しい道具"
+          },
+          {
+            "icon": "zap",
+            "label": "すばやい"
+          }
+        ],
+        "title": "分散学習",
+        "caption": "日本語だけの題",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "server",
+            "label": "古い設備"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "laptop",
+            "label": "新しい道具"
+          },
+          {
+            "icon": "zap",
+            "label": "すばやい"
+          }
+        ],
+        "title": "AIの分散学習",
+        "caption": "混ざった題",
+        "highlights": []
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "題の位置を確かめます",
+        "caption": "題の位置\n確かめます",
+        "highlights": []
+      }
+    ]
+  },
+  "metadata": {
+    "title": "世界中のパソコンで AI を育てる試み",
+    "shortsTitle": "世界中のパソコンで AI を育てる試み (Shorts)",
+    "summary": "世界中のパソコンで AI を育てる、動作確認用のサンプルの台本です。",
+    "tags": ["サンプル"]
+  }
+}

@@ -34,6 +34,7 @@ import {
   outlineJsonSchema,
   reviewJsonSchema,
 } from "./steps.js";
+import { SCENE_NOTE, withScenes } from "./scene.js";
 import { VISUAL_COMPONENT_NOTE, withVisualComponentEnum } from "./visual.js";
 import { z } from "zod";
 
@@ -188,18 +189,25 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
             ...(options.sentenceChars === undefined
               ? {}
               : { sentenceChars: options.sentenceChars }),
+            ...(options.captionChars === undefined ? {} : { captionChars: options.captionChars }),
             ...(problems ? { problems } : {}),
           }),
           jsonSchema,
           schemaName: "review",
-          jsonModeNotes: [VISUAL_COMPONENT_NOTE],
+          jsonModeNotes: [VISUAL_COMPONENT_NOTE, SCENE_NOTE],
         }),
         validate: (text): Validation<NonNullable<typeof validated>> => {
           const json = parseJsonText(text);
           if (!json.ok) return json;
           const parsed = ReviewOutput.safeParse(json.value);
           if (!parsed.success) return { ok: false, problems: zodProblems(parsed.error) };
-          const result = validateScriptValue(parsed.data.script, topic, options.policy, outline);
+          const result = validateScriptValue(
+            parsed.data.script,
+            topic,
+            options.policy,
+            outline,
+            options.captionChars,
+          );
           if (!result.ok) return result;
           return { ok: true, value: { findings: parsed.data.findings, value: result } };
         },
@@ -268,5 +276,6 @@ function withReviewVisualEnum(schema: Record<string, unknown>): Record<string, u
     unknown
   >;
   withVisualComponentEnum(script);
+  withScenes(script);
   return schema;
 }

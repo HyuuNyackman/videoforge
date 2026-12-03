@@ -236,6 +236,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
               charsPerSecond: ctx.config.timeline.charsPerSecond,
             },
             sentenceChars: ctx.config.script.sentenceChars,
+            captionChars: ctx.config.script.captionChars,
             log: ctx.log,
           });
           result = staged;
