@@ -78,12 +78,21 @@ LLM の選定の指示にも、同じ題材を選ばないことを入れてい�
 
 ### 記事の本文の取り方
 
-選んだ題材が GitHub Blog か Qiita の記事のときだけ、台本の段階 (dry-run 以外) で本文を取り、台本の材料 (`article`) に入れます。Zenn・はてなブックマーク・Hacker News のリンク先は取りません。
+選んだ題材が GitHub Blog・Qiita の記事か、決まりを満たす記事のページ (Zenn、はてなブックマーク・Hacker News のリンク先) のときだけ、台本の段階 (dry-run 以外) で本文を取り、台本の材料 (`article`) に入れます。はてな・Hacker News のページそのものは取りません。
 
-| ソース      | 取り方                                                                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub Blog | フィード (`config/feeds.json` の `fullText.urlPattern` に合う URL) の `content:encoded` にある全文を使う。Changelog は対象外                  |
-| Qiita       | 公式の API v2 (`GET /api/v2/items/<id>`) の `body` (Markdown) を使う。記事のページの HTML は取らない (公式ヘルプがスクレイピングを禁じている) |
+| ソース       | 取り方                                                                                                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Blog  | フィード (`config/feeds.json` の `fullText.urlPattern` に合う URL) の `content:encoded` にある全文を使う。Changelog は対象外                                   |
+| Qiita        | 公式の API v2 (`GET /api/v2/items/<id>`) の `body` (Markdown) を使う。記事のページの HTML は取らない (公式ヘルプがスクレイピングを禁じている)                  |
+| 記事のページ | Zenn の記事とリンク先のページの HTML を取り、Mozilla Readability で本文を抜き出す。下の決まりをすべて満たすときだけ。決まりの設定は `config/article-page.json` |
+
+記事のページを取る決まり ([ADR 0004](docs/adr/0004-article-page-fetch.md)):
+
+- robots.txt (RFC 9309) で禁じられていなければ取る。4xx は制限なし、5xx・届かないときは取らない。`Crawl-delay` は守る。
+- `ChatGPT-User`・`Claude-User`・`Perplexity-User`・`GPTBot`・`ClaudeBot`・`Google-Extended`・`CCBot` のどれかが禁じていれば取らない。
+- `Content-Usage` の `ai-use=n`、`Content-Signal` の `ai-input=no`、`noai` (`X-Robots-Tag`・meta robots)、`tdm-reservation: 1` があれば取らない。
+- 大手の報道のサイトのドメイン (`denyDomains`) は取らない。
+- 取るのは選んだ 1 件で、robots.txt 1 回とページ 1 回。取らなかったときは、ログに決まりの名前だけを出します (URL は出しません)。
 
 - 取った HTML・Markdown から、本文の文字だけを残します。コードの塊は残し、画像・スクリプト・装飾は除きます。
 - 長さの上限は `config/videoforge.json` の `articleBody.maxChars` (既定 12,000 文字、最大 30,000) です。超えた本文は捨てずに、段落の境目に寄せて先頭から上限までで切って使います (コードの塊の途中で切れたら閉じます)。切ったことと元の文字数は、ログと `script.check.json` の `articleBody` (`truncated`・`originalChars`) に出します。写しの検査は、切ったあとの本文に当てます。応答を読むバイト数にも上限 (5 MiB) があり、超えたら本文は使いません。待ちの上限は `articleBody.timeoutMs` です。

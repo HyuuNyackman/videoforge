@@ -322,9 +322,17 @@ GitHub の Trending には公式の API がない。HTML のスクレイピン�
   2. **RSS**: Zenn、Qiita (人気)、はてなブックマーク (テクノロジー)、GitHub Blog・Changelog。
   3. **Hacker News の公式 API** (top stories の上位 30 件)。
 - `github.com/trending` などの HTML は取らない。第三者がスクレイピングした trending の API も使わない (OSS Insight の trends API は 2026-03-01 から使えないと返す)。
-- 記事の本文は、RSS の要約と、公式の API で取れるもの (Qiita API v2、GitHub の README) だけを使う。記事のページの HTML は取らない。
+- 記事の本文は、RSS の要約と、公式の API・フィードで取れるもの (Qiita API v2、GitHub の README、GitHub Blog のフィードの全文) に加えて、選んだ 1 件の記事のページ (HTML) を、下の決まりをすべて満たすときだけ取る ([ADR 0004](../adr/0004-article-page-fetch.md))。
+  - 対象は、Zenn の記事のページと、はてなブックマーク・Hacker News のリンク先のページ。はてな・HN のページそのもの、Qiita のページ (API だけ)、GitHub のページ、サイトの内部の API (`/api/...`) は取らない。
+  - robots.txt は RFC 9309 に従う。User-agent の一致は大文字小文字を区別せず、合うグループがなければ `*` を使う。robots.txt が 4xx なら制限なし、5xx・届かないときは全部禁止とみなす。`Crawl-delay` は守り、設定の上限 (`maxCrawlDelaySec`) を超えるサイトは取らない。
+  - `ChatGPT-User`・`Claude-User`・`Perplexity-User`・`GPTBot`・`ClaudeBot`・`Google-Extended`・`CCBot` のどれかのグループが記事の URL を禁じていれば取らない (一覧は `config/article-page.json` の `aiCrawlers`)。
+  - AI の利用の意思表示があれば取らない: robots.txt の `Content-Usage` (IETF aipref の草案) と HTTP ヘッダーの `Content-Usage` で `ai-use=n`、robots.txt の `Content-Signal` (Cloudflare の Content Signals Policy) で `ai-input=no`、`X-Robots-Tag`・meta robots の `noai`、TDMRep の `tdm-reservation: 1` (ヘッダー・meta)。
+  - 大手の報道のサイトは、規約で AI への利用を禁じる例が多いので、ドメインの一覧 (`denyDomains`) に入れて取らない。
+  - 取るのは選んだ 1 件だけ。robots.txt 1 回とページ 1 回 (失敗は 1 回だけやり直す。同じホスト内の転送は 2 回まで追い、転送先にも決まりを当てる)。User-Agent は他の取得と同じ名乗りで、ブラウザのふりをしない。待ちの上限は `articleBody.timeoutMs`。
+  - 本文の抜き出しは Mozilla Readability (`@mozilla/readability` 0.6.0、Apache-2.0) と `linkedom` 0.18.15 (ISC) で行い、そのあと本文の文字だけにする。
+  - 本文の扱いは、これまでの本文と同じ。保存せず、archive・ログ・成果物に出さず、写しの検査を当て、上限で切り、取れなければ要約で続ける。取らなかったときは、ログに決まりの名前だけを出す (URL は出さない)。
 
-採らなかった案: Trending のスクレイピング (規約に合わない)、第三者の trending の API (元がスクレイピングか、取り込みが止まっている)、GH Archive (星のイベントから正確な伸びを出せる可能性があるが、2026 年のイベントの欠けが未確認。将来の候補)、記事のページの HTML (サイトごとの規約の確認が要る)。
+採らなかった案: Trending のスクレイピング (規約に合わない)、第三者の trending の API (元がスクレイピングか、取り込みが止まっている)、GH Archive (星のイベントから正確な伸びを出せる可能性があるが、2026 年のイベントの欠けが未確認。将来の候補)、記事のページの HTML を決まりなしで取ること (サイトごとの規約の確認が要る。決まりを満たすときだけ取る形にした)。
 
 弱み: Search の条件から外れた「古くて急に伸びたリポジトリ」は拾いにくい (HN・はてなの記事が指すリポジトリを寄せて補う)。本物の Trending と順位が違う。RSS の要約だけの記事は台本が薄くなるので、選定で外す。
 
@@ -655,4 +663,4 @@ YouTube のスパムのポリシー (「Automated or synthetic mass-production�
 - 本番・未検証の OAuth で 7 日の制限が本当になくなるか (8 日以上の実機の確認)
 - カスタムのサムネの前提 (チャンネルの確認)
 - VOICEVOX ENGINE と AivisSpeech Engine のユーザー辞書の API の細部 (項目の名前、アクセントの型の数え方、表記の正規化、AivisSpeech での当たり方)。実装のときに使う版の `/docs` で確かめる
-- 記事の本文の取り方: RSS は要約しか持たないことが多い。記事のページの HTML を取ってよいかはサイトごとの規約による。最初の版は、記事は RSS の要約と題、Qiita API v2 の本文だけで台本を作り、足りないものは選ばない
+- 記事のページの取り方: 決まり (5.1) を満たすページだけを取る。決まりの一覧 (AI のクローラの名前・意思表示の項目・報道のドメイン) は、サイトの方針の変化に合わせて見直す。`Content-Usage` の書式は IETF の草案で、まだ変わりうる

@@ -18,7 +18,15 @@ import {
   DEFAULT_DICTIONARY_PATH,
   loadPronunciationDictionary,
 } from "../speech/dictionary/index.js";
-import { fetchArticleBody, loadFeedsConfig, type FeedsConfig } from "../sources/index.js";
+import {
+  ArticleBodySkipped,
+  DEFAULT_PAGE_POLICY_PATH,
+  fetchArticleBody,
+  loadFeedsConfig,
+  loadPagePolicy,
+  type FeedsConfig,
+  type PagePolicy,
+} from "../sources/index.js";
 import { checkScript, DEFAULT_SCRIPT_POLICY_PATH, loadScriptPolicy } from "./check.js";
 import { fixtureScript } from "./fixture.js";
 import { ScriptGenerationError, type GeneratedScript } from "./generate.js";
@@ -61,6 +69,9 @@ export interface ScriptStageDeps {
   /** フィードの設定 (どの記事の全文を使うか)。省くと `config/feeds.json` */
   feeds?: FeedsConfig;
   feedsPath?: string;
+  /** 記事のページを取るときの決まり。省くと `config/article-page.json` */
+  pagePolicy?: PagePolicy;
+  pagePolicyPath?: string;
   /** テストで LLM のクライアントを差し替える (指定すると env は見ない) */
   clients?: readonly LlmClient[];
 }
@@ -87,10 +98,11 @@ function clientsForRun(
 type ArticleBodyOutcome =
   | { status: "skipped" }
   | { status: "failed" }
+  | { status: "refused"; rule: string }
   | { status: "ok"; text: string; originalChars: number; truncated: boolean };
 
 /**
- * 題材が GitHub Blog か Qiita の記事なら、本文を取って実行のディレクトリに置く。
+ * 題材が GitHub Blog・Qiita の記事か、決まりを満たす記事のページなら、本文を取って実行のディレクトリに置く。
  * 取れなくても止めず、警告を出して要約で続ける。ログには長さと成否だけを出す (本文は出さない)。
  */
 async function tryFetchArticleBody(
@@ -106,6 +118,10 @@ async function tryFetchArticleBody(
         fetch: deps.articleFetch ?? fetch,
         maxChars: ctx.config.articleBody.maxChars,
         timeoutMs: ctx.config.articleBody.timeoutMs,
+        pagePolicy: async () =>
+          deps.pagePolicy ??
+          (await loadPagePolicy(deps.pagePolicyPath ?? DEFAULT_PAGE_POLICY_PATH)),
+        sleep: deps.sleep,
       },
     );
     if (body === undefined) return { status: "skipped" };
@@ -119,6 +135,11 @@ async function tryFetchArticleBody(
     );
     return { status: "ok", ...body };
   } catch (error) {
+    if (error instanceof ArticleBodySkipped) {
+      // どの決まりで取らなかったかだけを出す (URL は出さない)
+      ctx.log(`script: 記事のページは、決まり (${error.rule}) により取りません。要約で続けます`);
+      return { status: "refused", rule: error.rule };
+    }
     const reason = error instanceof Error ? error.message : String(error);
     ctx.log(`警告: 記事の本文を取れなかったので、要約で続けます: ${reason}`);
     return { status: "failed" };
@@ -160,7 +181,13 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
       // 記事の本文は、dry-run では取らない。台本を作る間だけ手元に置き、終わったら消す
       let topic = stored;
       let articleBody:
-        | { fetched: boolean; chars?: number; truncated?: boolean; originalChars?: number }
+        | {
+            fetched: boolean;
+            skippedBy?: string;
+            chars?: number;
+            truncated?: boolean;
+            originalChars?: number;
+          }
         | undefined;
       if (!ctx.dryRun) {
         const body = await tryFetchArticleBody(stored, deps, ctx);
@@ -172,7 +199,9 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
                   chars: [...body.text].length,
                   ...(body.truncated ? { truncated: true, originalChars: body.originalChars } : {}),
                 }
-              : { fetched: false };
+              : body.status === "refused"
+                ? { fetched: false, skippedBy: body.rule }
+                : { fetched: false };
           if (body.status === "ok") {
             topic = { ...stored, materials: { ...stored.materials, articleBody: body.text } };
           }

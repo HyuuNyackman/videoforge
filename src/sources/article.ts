@@ -1,4 +1,21 @@
 import { USER_AGENT } from "../version.js";
+import {
+  ArticleBodyError,
+  MAX_RESPONSE_BYTES,
+  readLimitedText,
+  signalFor,
+  type ArticleBody,
+  type ArticleBodyContext,
+} from "./body-io.js";
+import { fetchPageBody } from "./page/fetch-page.js";
+
+export {
+  ArticleBodyError,
+  ArticleBodySkipped,
+  MAX_RESPONSE_BYTES,
+  type ArticleBody,
+  type ArticleBodyContext,
+} from "./body-io.js";
 import { htmlToText, markdownToText } from "./article-text.js";
 import { normalizeUrl } from "./keys.js";
 import type { FeedsConfig } from "./rss/config.js";
@@ -6,61 +23,6 @@ import { parseFeed } from "./rss/parse.js";
 
 /** Qiita の記事 (`https://qiita.com/<user>/items/<id>`) の URL。本文は公式の API v2 で取る。 */
 export const QIITA_ITEM = /^https:\/\/qiita\.com\/[^/]+\/items\/([0-9a-f]+)\/?$/;
-
-/** 本文を取るときの外への出口と上限 */
-export interface ArticleBodyContext {
-  fetch: typeof fetch;
-  /** 本文の長さの上限 (文字数) */
-  maxChars: number;
-  /** HTTP の呼び出し 1 回の待ちの上限 (ミリ秒) */
-  timeoutMs: number;
-  signal?: AbortSignal | undefined;
-  /** 応答を読むバイト数の上限 (メモリを守る)。省くと `MAX_RESPONSE_BYTES` */
-  maxBytes?: number | undefined;
-}
-
-/** 応答を読むバイト数の既定の上限 */
-export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
-
-/** 取った本文と、切ったかどうか。`originalChars` は切る前の文字数。 */
-export interface ArticleBody {
-  text: string;
-  originalChars: number;
-  truncated: boolean;
-}
-
-/** 本文を取れなかった。メッセージに本文は入れない (理由だけ)。 */
-export class ArticleBodyError extends Error {
-  override name = "ArticleBodyError";
-}
-
-function signalFor(ctx: ArticleBodyContext): AbortSignal {
-  const timeout = AbortSignal.timeout(ctx.timeoutMs);
-  return ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout;
-}
-
-/** 応答の本文を、バイト数の上限まででテキストにする。超えたら例外 (本文は含めない)。 */
-async function readLimitedText(response: Response, maxBytes: number): Promise<string> {
-  const declared = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    throw new ArticleBodyError(`応答が大きすぎます (上限 ${maxBytes} バイト)`);
-  }
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new ArticleBodyError(`応答が大きすぎます (上限 ${maxBytes} バイト)`);
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
 
 /**
  * 本文を、先頭から `maxChars` 文字までに切る。段落の境目 (空行) に寄せ、なければ行の境目に寄せる。
@@ -140,8 +102,9 @@ async function githubBlogLikeBody(
 }
 
 /**
- * 題材の記事の本文 (文字だけ) を取る。対象は、全文のあるフィード (GitHub Blog) の記事と Qiita の記事だけ。
- * 対象でなければ `undefined`。取れなかったとき・空のときは `ArticleBodyError`。
+ * 題材の記事の本文 (文字だけ) を取る。対象は、全文のあるフィード (GitHub Blog) の記事、Qiita の記事 (API)、
+ * 決まりを満たす記事のページ (Zenn やリンク先)。対象でなければ `undefined`。
+ * 決まりで取らないときは `ArticleBodySkipped`。取れなかったとき・空のときは `ArticleBodyError`。
  * 上限 (`maxChars`) を超えるときは、捨てずに段落の境目に寄せて上限までで切り、`truncated` を立てる。
  */
 export async function fetchArticleBody(
@@ -155,6 +118,8 @@ export async function fetchArticleBody(
     text = markdownToText(await fetchQiitaRawBody(qiitaId, ctx));
   } else {
     text = await githubBlogLikeBody(url, await feeds(), ctx);
+    // 全文のあるフィードの記事でなければ、記事のページから取る (決まりを満たすときだけ)
+    text ??= await fetchPageBody(url, ctx);
   }
   if (text === undefined) return undefined;
   if (!text) throw new ArticleBodyError("本文の文字がありませんでした");

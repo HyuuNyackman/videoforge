@@ -142,9 +142,9 @@ describe("createScriptStage", () => {
     const SECRET = "本文だけに出てくる、ふしぎな固有の言い回し";
     const qiita = { ...topic, url: "https://qiita.com/u/items/0123abcd", sourceId: "rss" };
 
-    async function runWith(articleFetch: typeof fetch) {
+    async function runWith(articleFetch: typeof fetch, picked: typeof qiita = qiita) {
       const { runDir, dictionaryPath, config } = await setup();
-      await writeFile(join(runDir, "topic.json"), JSON.stringify(qiita));
+      await writeFile(join(runDir, "topic.json"), JSON.stringify(picked));
       const client = stagedClient("gemini", happyReplies(topic.key));
       const logs: string[] = [];
       const stage = createScriptStage({
@@ -211,6 +211,45 @@ describe("createScriptStage", () => {
         originalChars: [...long].length,
       });
       expect(JSON.stringify(check)).not.toContain(SECRET);
+    });
+
+    describe("記事のページ", () => {
+      const page = { ...topic, url: "https://memo.example.com/private/post", sourceId: "rss" };
+      const pageFetch = (robots: string) =>
+        vi.fn(async (input: string | URL | Request) => {
+          if (String(input).endsWith("/robots.txt")) return new Response(robots);
+          return new Response(
+            `<html><body><article><h1>題</h1><p>${SECRET}</p>${"<p>続きの段落です。</p>".repeat(20)}</article></body></html>`,
+            { headers: { "content-type": "text/html" } },
+          );
+        });
+
+      it("決まりを満たすページは、本文を取って材料に入れる", async () => {
+        const api = pageFetch("User-agent: *\nAllow: /");
+        const { client } = await runWith(api as unknown as typeof fetch, page);
+        expect(api).toHaveBeenCalledTimes(2);
+        expect(client.seen[0]!.prompt).toContain(SECRET);
+      });
+
+      it("決まりで取らないときは、決まりの名前だけをログに出し、URL は出さない", async () => {
+        const api = pageFetch("User-agent: *\nContent-Signal: ai-input=no");
+        const { runDir, client, logs } = await runWith(api as unknown as typeof fetch, page);
+        expect(api).toHaveBeenCalledTimes(1);
+        expect(client.seen[0]!.prompt).not.toContain("[article]");
+        expect(logs.some((m) => m.includes("決まり (content-signal)"))).toBe(true);
+        expect(logs.join("\n")).not.toContain("memo.example.com");
+        expect(
+          JSON.parse(await readFile(join(runDir, "script.check.json"), "utf8")).articleBody,
+        ).toEqual({ fetched: false, skippedBy: "content-signal" });
+      });
+
+      it("取れなかったときも、ログに URL を出さない", async () => {
+        const api = vi.fn(async () => {
+          throw new Error("https://memo.example.com/private/post に届かない");
+        });
+        const { logs } = await runWith(api as unknown as typeof fetch, page);
+        expect(logs.join("\n")).not.toContain("memo.example.com");
+      });
     });
 
     it("dry-run では本文を取りに行かない", async () => {

@@ -1,0 +1,40 @@
+{
+  "aiCrawlers": [
+    "ChatGPT-User",
+    "Claude-User",
+    "Perplexity-User",
+    "GPTBot",
+    "ClaudeBot",
+    "Google-Extended",
+    "CCBot"
+  ],
+  "contentUsageDenied": ["ai-use", "ai"],
+  "contentSignalDenied": ["ai-input"],
+  "maxCrawlDelaySec": 30,
+  "neverFetchHosts": [
+    "github.com",
+    "github.blog",
+    "qiita.com",
+    "news.ycombinator.com",
+    "b.hatena.ne.jp"
+  ],
+  "denyDomains": [
+    "nytimes.com",
+    "cnn.com",
+    "cnbc.com",
+    "cnn.co.jp",
+    "news.yahoo.co.jp",
+    "japan.cnet.com",
+    "nikkei.com",
+    "asahi.com",
+    "yomiuri.co.jp",
+    "mainichi.jp",
+    "nhk.or.jp",
+    "reuters.com",
+    "bloomberg.com",
+    "wsj.com",
+    "theguardian.com",
+    "bbc.co.uk",
+    "bbc.com"
+  ]
+}
