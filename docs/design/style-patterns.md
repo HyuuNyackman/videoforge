@@ -104,6 +104,8 @@ scripts/mock/
 pnpm tsx scripts/mock/render.ts --list
 # 1 枚描く (原寸は runs/mock/patterns/<id>.png、--out には 256 色に減らした版)
 pnpm tsx scripts/mock/render.ts --pattern 02-terminal --out docs/design/style-patterns/02-terminal.png
+# 15 秒の横の動画 (冒頭 6 秒、切り替え、箇条書き。原寸のまま runs/pattern-videos/ に書く。音声なし)
+pnpm tsx scripts/mock/render-video.ts --pattern 01-neon-hud --out runs/pattern-videos/01-neon-hud.mp4
 ```
 
 256 色への変換は、Remotion に同梱の FFmpeg (`palettegen` / `paletteuse`) で行う。グラデーションに段が少し出るが、比べるには足りる。段が気になるパターン (シンセウェーブの空、グラスの背景) は、原寸の PNG も PR に添えて見てもらう。
