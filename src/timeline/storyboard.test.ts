@@ -11,8 +11,8 @@ describe("手書きのストーリーボード (fixtures/storyboard) から Shor
   const dir = join(process.cwd(), "fixtures", "storyboard");
   const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 
-  it("性質の違う 3 題材がある", () => {
-    expect(files).toHaveLength(3);
+  it("性質の違う題材 (分散学習・CI・認証・CrowdGPT) がある", () => {
+    expect(files).toHaveLength(4);
   });
 
   it.each(files)("%s: 警告なしで通り、仕組みの図が手順ごとの効果音のイベントを出す", (file) => {

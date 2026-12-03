@@ -6,7 +6,7 @@ import { textWidth } from "./subtitle.js";
 // 仕組みの図の配置 (純粋な計算)。ものの数・組・手順の関係 (誰が中心か) から、配置を 3 通りから選ぶ。
 // 座標は領域の左上を (0, 0) とし、ものの円とラベルは領域の中に収める。
 
-/** 中心 + 周り / 左から右の流れ / 上下の層 */
+/** 中心 + 周り / 流れ (縦 1 本か Z) / 上下の層 */
 export type MechanismLayoutKind = "hub" | "flow" | "layers";
 
 export interface MechanismLayout {
@@ -32,6 +32,10 @@ const LABEL_MIN = 22;
 /** 中心とみなす、手順の中での割合の下限 */
 export const HUB_SHARE_MIN = 0.8;
 const HUB_ACTORS_MIN = 4;
+/** 流れの配置で、縦 1 本に並べる数の上限と、その間隔の上限 (px) */
+const COLUMN_MAX = 4;
+const COLUMN_GAP_MAX = 330;
+const Z_GAP_MAX = 400;
 
 /** ものの間で運ぶ動き (処理・比べる・光らせるなど、ものの中で完結する動きは含めない) */
 const TRANSFER_VERBS: ReadonlySet<string> = new Set([
@@ -61,7 +65,7 @@ function linkShares(actors: readonly MechanismActor[], steps: readonly Mechanism
  * - 1 つのものが、つながりを持つ手順のほとんど (8 割以上) に出て、ものが 4 つ以上で、
  *   ほかのものが同じ組 (または組なし): 中心 + 周り
  * - 組 (`group`) が 2 種類以上: 上下の層 (組ごとに 1 段)
- * - それ以外: 左から右の流れ
+ * - それ以外: 流れ (上から下の縦 1 本。5 つ以上は Z)
  */
 export function chooseMechanismLayout(
   actors: readonly MechanismActor[],
@@ -173,27 +177,29 @@ function placers(
     };
   }
 
-  // flow: 3 つまでは右下がりの階段、4 つ以上は、左から右を行ごとに折り返す (蛇行)
+  // flow: 縦の画面は、上から下の縦 1 本が基本 (4 つまで)。5 つ以上は Z (左→右、次の段の左へ斜めに戻る)
   const order = appearanceOrder(actors, steps);
   return (m) => {
     const { x0, x1, y0, y1 } = span(m);
     const out: Pt[] = new Array<Pt>(n);
-    if (n <= 3) {
+    const cx = (x0 + x1) / 2;
+    if (n <= COLUMN_MAX) {
+      // 間隔は広げすぎず、上下の中央にまとめる
+      const gap = Math.min(COLUMN_GAP_MAX, n === 1 ? 0 : (y1 - y0) / (n - 1));
+      const top = (y0 + y1) / 2 - (gap * (n - 1)) / 2;
       order.forEach((i, k) => {
-        const t = n === 1 ? 0.5 : k / (n - 1);
-        out[i] = { x: x0 + (x1 - x0) * (0.12 + 0.76 * t), y: y0 + (y1 - y0) * (0.2 + 0.6 * t) };
+        out[i] = { x: cx, y: top + gap * k };
       });
       return out;
     }
-    const cols = n === 4 ? 2 : 3;
-    const rows = Math.ceil(n / cols);
+    const rows = Math.ceil(n / 2);
+    const gap = Math.min(Z_GAP_MAX, (y1 - y0) / (rows - 1));
+    const top = (y0 + y1) / 2 - (gap * (rows - 1)) / 2;
     order.forEach((i, k) => {
-      const row = Math.floor(k / cols);
-      const col = k % cols;
-      const c = row % 2 === 0 ? col : cols - 1 - col;
+      const col = k % 2;
       out[i] = {
-        x: x0 + ((x1 - x0) * (c + 0.5)) / cols,
-        y: rows === 1 ? (y0 + y1) / 2 : y0 + ((y1 - y0) * (row + 0.5)) / rows,
+        x: x0 + (x1 - x0) * (col === 0 ? 0.24 : 0.76),
+        y: top + gap * Math.floor(k / 2),
       };
     });
     return out;

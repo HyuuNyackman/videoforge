@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "storyboard/crowdgpt",
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "sections": [
+    {
+      "id": "aa",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "aa-l1",
+          "speaker": "narrator",
+          "text": "これは動作確認のための文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "仕組み",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "クラウドジーピーティーは、オープンソースのプロジェクトです。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "個人のピーシーのジーピーユーを持ち寄って、ひとつのモデルを学習します。"
+        },
+        {
+          "id": "s2-l3",
+          "speaker": "narrator",
+          "text": "サーバーが仕事を配り、3台ずつの組が、同じデータを学習。"
+        },
+        {
+          "id": "s2-l4",
+          "speaker": "narrator",
+          "text": "戻ってきた3つの差分を比べて、外れたものを捨て、残りを全体のモデルにまとめます。"
+        },
+        {
+          "id": "s2-l5",
+          "speaker": "narrator",
+          "text": "今のモデルは、約6億5800万パラメータ。"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "role": "overview",
+      "heading": "規模",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s3-l1",
+          "speaker": "narrator",
+          "text": "モデルのパラメータの数は、6 億 5800 万にのぼります。"
+        }
+      ]
+    },
+    {
+      "id": "ad",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ad-l1",
+          "speaker": "narrator",
+          "text": "動作確認のための文を、もう 1 つ置いています。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "データセンターなしで、エーアイを育てる。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "みんなのピーシーで、エーアイは育つのか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "server",
+            "label": "データセンター"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "laptop",
+            "label": "手元のPC"
+          },
+          {
+            "icon": "smartphone",
+            "label": "スマホ"
+          },
+          {
+            "icon": "gpu",
+            "label": "ゲーム用PC"
+          }
+        ],
+        "title": "CrowdGPT",
+        "caption": "データセンター\nなしで AI を育てる",
+        "highlights": ["なしで AI を育てる"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "mechanism",
+        "actors": [
+          {
+            "id": "srv",
+            "icon": "server",
+            "label": "サーバー",
+            "group": 0
+          },
+          {
+            "id": "pc1",
+            "icon": "laptop",
+            "label": "PC1",
+            "group": 1
+          },
+          {
+            "id": "pc2",
+            "icon": "monitor",
+            "label": "PC2",
+            "group": 1
+          },
+          {
+            "id": "pc3",
+            "icon": "smartphone",
+            "label": "スマホ",
+            "group": 1
+          },
+          {
+            "id": "pc4",
+            "icon": "gpu",
+            "label": "ゲームPC",
+            "group": 1
+          }
+        ],
+        "steps": [
+          {
+            "verb": "highlight",
+            "targets": "pc1,pc2,pc3,pc4",
+            "lineId": "s2-l2"
+          },
+          {
+            "verb": "broadcast",
+            "from": "srv",
+            "targets": "pc1,pc2,pc3,pc4",
+            "item": "仕事",
+            "lineId": "s2-l3"
+          },
+          {
+            "verb": "gather",
+            "targets": "pc1,pc2,pc3,pc4",
+            "to": "srv",
+            "item": "差分",
+            "lineId": "s2-l4"
+          },
+          {
+            "verb": "compare",
+            "targets": "pc1,pc2,pc3,pc4",
+            "lineId": "s2-l4"
+          },
+          {
+            "verb": "reject",
+            "from": "pc4",
+            "lineId": "s2-l4"
+          },
+          {
+            "verb": "merge",
+            "targets": "pc1,pc2,pc3",
+            "to": "srv",
+            "lineId": "s2-l4"
+          }
+        ],
+        "caption": "オープンソースの\nプロジェクト",
+        "highlights": ["オープンソース"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "mechanism",
+        "actors": [],
+        "steps": [],
+        "caption": "個人のPCの GPU を\n持ち寄って学習",
+        "highlights": ["持ち寄って"]
+      },
+      {
+        "lineId": "s2-l3",
+        "component": "mechanism",
+        "actors": [],
+        "steps": [],
+        "caption": "サーバーが仕事を配り\n3 台ずつの組が学習",
+        "highlights": ["3 台ずつの組"]
+      },
+      {
+        "lineId": "s2-l4",
+        "component": "mechanism",
+        "actors": [],
+        "steps": [],
+        "caption": "差分を比べて\n外れ値は捨てる",
+        "highlights": ["外れ値は捨てる"]
+      },
+      {
+        "lineId": "s2-l5",
+        "component": "counter",
+        "value": 658000000,
+        "unit": "パラメータ",
+        "chips": ["CUDA", "ROCm", "MPS"],
+        "caption": "約 6 億 5,800 万\nパラメータ",
+        "highlights": ["6 億 5,800 万"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "みんなのPCで、AIは育つのか?",
+        "caption": "みんなのPCで\nAI は育つのか",
+        "highlights": ["AI は育つのか"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "世界中のパソコンで AI を育てる試み",
+    "shortsTitle": "世界中のパソコンで AI を育てる試み (Shorts)",
+    "summary": "仕組みの場面の確認用の、手書きのストーリーボードです。",
+    "tags": ["サンプル"]
+  }
+}

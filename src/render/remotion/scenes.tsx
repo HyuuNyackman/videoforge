@@ -8,6 +8,7 @@ import {
   REJECT_AT,
   REJECT_REACH,
   TITLE_GLITCH_FRAMES,
+  X_HOLD_FRAMES,
   counterTiming,
   hookTiming,
   networkTiming,
@@ -17,6 +18,7 @@ import { textWidth } from "../subtitle.js";
 import { Icon } from "./icons.js";
 import { C, FLOW_COLORS, GROUP_COLORS, alpha, boxGlow } from "./neon.js";
 import {
+  Bloom,
   CenterText,
   Chip,
   Flow,
@@ -73,10 +75,16 @@ function GlitchTitle({
 }) {
   if (local < 0) return null;
   const frame = local;
-  const glitching = local < TITLE_GLITCH_FRAMES || (local > 70 && local % 90 < 5);
+  const glitching = local < TITLE_GLITCH_FRAMES || (local > 30 && local % 48 < 4);
   const r = (seed: string) => random(`${seed}-${frame}`);
-  const size = fitSize(text, rect.width - 120, 150 * scale);
-  const split = glitching ? 6 + r("s") * 18 : 3;
+  // 題の字は太いので、英数字は 0.75 em、そのほかは 1.05 em として、枠に収まる大きさにする
+  const em = [...text].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) < 0x80 ? 0.75 : 1.05), 0);
+  const size = Math.max(
+    40,
+    Math.min(210 * scale, Math.floor((rect.width - 100) / Math.max(1, em))),
+  );
+  const split = glitching ? 8 + r("s") * 24 : 4;
+  const breathe = 0.5 + 0.5 * Math.sin(local / 7);
   const show = local < TITLE_GLITCH_FRAMES ? (r("v") > 0.35 ? 1 : 0.15) : 1;
   const bands = glitching
     ? [0, 1, 2].map((i) => ({
@@ -110,12 +118,18 @@ function GlitchTitle({
         height: rect.height,
         opacity: show,
         boxSizing: "border-box",
-        border: `2px solid ${alpha(C.cyan, 0.5)}`,
+        border: `3px solid ${alpha(C.cyan, 0.7 + 0.3 * breathe)}`,
         background: alpha(C.bg, 0.82),
-        boxShadow: `0 0 40px ${alpha(C.cyan, 0.25)}`,
+        boxShadow: `0 0 ${50 + 40 * breathe}px ${alpha(C.cyan, 0.45)}, inset 0 0 40px ${alpha(C.magenta, 0.2)}`,
         overflow: "hidden",
       }}
     >
+      <Bloom
+        at={{ x: rect.width / 2, y: rect.height / 2 }}
+        radius={rect.width * 0.55}
+        color={C.cyan}
+        strength={0.35 + 0.15 * breathe}
+      />
       {layer(C.magenta, split, { mixBlendMode: "screen" })}
       {layer(C.cyan, -split, { mixBlendMode: "screen" })}
       <div
@@ -133,7 +147,7 @@ function GlitchTitle({
           color={C.text}
           weight={900}
           spacing="0.02em"
-          glow={1.2}
+          glow={1.8 + 0.5 * breathe}
         />
       </div>
       {bands.map((b, i) => (
@@ -222,7 +236,8 @@ export function HookScene({ visual, area, n }: SceneProps<Hook>) {
         const rect = L.removed[i]!;
         const crossAt = t.cross[i] ?? 0;
         const x = springAt(frame, fps, crossAt, 8, 260);
-        const out = prog(frame, crossAt + 14, crossAt + 30, easeOut);
+        // × が付いてから 1.5 秒以上は残し、そのあとで消える
+        const out = prog(frame, crossAt + X_HOLD_FRAMES, crossAt + X_HOLD_FRAMES + 14, easeOut);
         const shake = frame >= crossAt && out < 1 ? Math.sin(frame * 2.4) * 6 * (1 - out) : 0;
         const crossed = x > 0.1;
         const col = crossed ? C.muted : C.cyan;
@@ -405,7 +420,6 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
               count={t.particles[j] ?? 1}
               gap={t.particleGap}
               size={7}
-              bend={reverse(j) ? 26 : 0}
               {...(rejected ? { bounce: { reach: REJECT_REACH, at: REJECT_AT } } : {})}
             />
           );
@@ -699,7 +713,7 @@ export function OutroScene({ visual, area, n }: SceneProps<Outro>) {
           {ring.map((p, i) => {
             const at = t.lit[i] ?? 0;
             const draw = prog(frame, at, at + 14, easeOut);
-            const end = pointOn(p, center, draw, i % 2 === 0 ? 22 : -22);
+            const end = pointOn(p, center, draw);
             return (
               <g key={i}>
                 <line
@@ -720,7 +734,6 @@ export function OutroScene({ visual, area, n }: SceneProps<Outro>) {
                   count={3}
                   gap={16}
                   size={5}
-                  bend={i % 2 === 0 ? 22 : -22}
                 />
               </g>
             );

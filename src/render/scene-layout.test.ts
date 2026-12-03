@@ -31,9 +31,19 @@ describe("場面の配置", () => {
     );
   });
 
+  it("題は領域の真ん中に大きく置き、古いものは上、新しいものは下になる", () => {
+    const layout = hookLayout(W, H, 1, 4, true);
+    const title = layout.title!;
+    expect(title.y + title.height / 2).toBeCloseTo(H / 2, 3);
+    expect(title.width).toBe(W);
+    expect(title.height).toBeGreaterThanOrEqual(240);
+    for (const r of layout.removed) expect(r.y + r.height).toBeLessThan(title.y);
+    for (const r of layout.lit) expect(r.y).toBeGreaterThan(title.y + title.height);
+  });
+
   it("領域が低いと、つかみは縮む", () => {
     expect(hookLayout(W, 600, 3, 6, true).scale).toBeLessThan(1);
-    expect(hookLayout(W, 1400, 3, 6, true).scale).toBe(1);
+    expect(hookLayout(W, 1600, 3, 6, true).scale).toBe(1);
   });
 
   it.each([2, 3, 5, 7])("つながり (節点 %i) は、ラベルを含めて領域に収まる", (count) => {

@@ -3,6 +3,8 @@ import type { RenderVisual, Timeline } from "./schema.js";
 import {
   counterTiming,
   hasScenes,
+  X_HOLD_FRAMES,
+  TITLE_SHOW_FRAMES,
   hookTiming,
   networkTiming,
   sceneEvents,
@@ -44,6 +46,18 @@ describe("場面の動きの時刻", () => {
     expect(Math.max(...t.cross)).toBeLessThan(t.lit[0]!);
     expect(t.title).toBeGreaterThan(t.lit[2]!);
     expect(sorted(t.lit)).toBe(true);
+  });
+
+  it("× は付いてから 1.5 秒以上残り、題は 2.5 秒ほど見せる (文が十分長いとき)", () => {
+    expect(X_HOLD_FRAMES / 30).toBeGreaterThanOrEqual(1.5);
+    expect(TITLE_SHOW_FRAMES / 30).toBeGreaterThanOrEqual(2.5);
+    for (const n of [150, 200, 300]) {
+      const t = hookTiming(hook, n);
+      expect(n - t.title!).toBeGreaterThanOrEqual(TITLE_SHOW_FRAMES);
+    }
+    // 文が短くても、題は新しいものが灯ってから出る
+    const short = hookTiming(hook, 80);
+    expect(short.title).toBeGreaterThan(short.lit[0]!);
   });
 
   it("つながりは、節点が現れてから流れ、弾く・合わせるは流れのあと", () => {

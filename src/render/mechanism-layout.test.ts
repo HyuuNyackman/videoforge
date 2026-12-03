@@ -36,7 +36,7 @@ describe("配置の型の選び方", () => {
     expect(chooseMechanismLayout(AUTH.actors, AUTH.steps).kind).toBe("layers");
   });
 
-  it("組がなく、順につながるなら、左から右の流れ", () => {
+  it("組がなく、順につながるなら、流れ", () => {
     expect(chooseMechanismLayout(PIPELINE.actors, PIPELINE.steps).kind).toBe("flow");
   });
 
@@ -124,10 +124,29 @@ describe("配置の計算", () => {
     expect(auth!.y).toBe(api!.y);
   });
 
-  it("流れの配置では、手順に出る順に左から右へ並ぶ (3 つ以下)", () => {
-    const layout = mechanismLayout(actors(3), chain(3), W, H);
-    expect(layout.positions[0]!.x).toBeLessThan(layout.positions[1]!.x);
-    expect(layout.positions[1]!.x).toBeLessThan(layout.positions[2]!.x);
+  it("流れの配置では、4 つまでは手順に出る順に、上から下の縦 1 本に並ぶ", () => {
+    for (const n of [2, 3, 4]) {
+      const layout = mechanismLayout(actors(n), chain(n), W, H);
+      layout.positions.forEach((p, i) => {
+        expect(p.x).toBeCloseTo(layout.positions[0]!.x, 5);
+        if (i > 0) expect(p.y).toBeGreaterThan(layout.positions[i - 1]!.y);
+      });
+    }
+  });
+
+  it("流れの配置で 5 つ以上は Z: 段の中は左から右、次の段は左へ戻る (蛇行しない)", () => {
+    for (const n of [5, 6]) {
+      const layout = mechanismLayout(actors(n), chain(n), W, H);
+      const p = layout.positions;
+      for (let k = 0; k + 1 < n; k += 2) expect(p[k]!.x).toBeLessThan(p[k + 1]!.x);
+      for (let k = 1; k + 1 < n; k += 2) {
+        expect(p[k + 1]!.x).toBeLessThan(p[k]!.x);
+        expect(p[k + 1]!.y).toBeGreaterThan(p[k]!.y);
+      }
+      // 段ごとに、左の列・右の列がそろっている
+      expect(p[2]!.x).toBeCloseTo(p[0]!.x, 5);
+      if (n === 6) expect(p[5]!.x).toBeCloseTo(p[1]!.x, 5);
+    }
   });
 });
 
