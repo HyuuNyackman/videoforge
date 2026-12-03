@@ -7,27 +7,27 @@ import { emptyDictionary, mockClient, topic } from "./testing.js";
 const good = JSON.stringify(fixtureScript(topic.key));
 const invalid = JSON.stringify({ schemaVersion: 1 });
 
+const rejected = () =>
+  new LlmError("Gemini: HTTP 400 too many states", { status: 400, schemaRejected: true });
+
+function wrapped(replies: (string | Error)[]) {
+  const seen: LlmRequest[] = [];
+  const inner = mockClient("gemini", replies);
+  const original = inner.generateJson.bind(inner);
+  inner.generateJson = async (request) => {
+    seen.push(request);
+    return original(request);
+  };
+  const usage = new LlmUsage(16);
+  const client = withRetry(inner, {
+    policy: { retryWaitMs: 0, rounds: 1, roundGapMs: 0 },
+    usage,
+    sleep: async () => {},
+  });
+  return { client, seen, usage };
+}
+
 describe("generateScript: スキーマの 400 と JSON モード", () => {
-  const rejected = () =>
-    new LlmError("Gemini: HTTP 400 too many states", { status: 400, schemaRejected: true });
-
-  function wrapped(replies: (string | Error)[]) {
-    const seen: LlmRequest[] = [];
-    const inner = mockClient("gemini", replies);
-    const original = inner.generateJson.bind(inner);
-    inner.generateJson = async (request) => {
-      seen.push(request);
-      return original(request);
-    };
-    const usage = new LlmUsage(16);
-    const client = withRetry(inner, {
-      policy: { retryWaitMs: 0, rounds: 1, roundGapMs: 0 },
-      usage,
-      sleep: async () => {},
-    });
-    return { client, seen, usage };
-  }
-
   it("スキーマの 400 のあと、JSON モードで成功する", async () => {
     const t = wrapped([rejected(), good]);
     const result = await generateScript({
@@ -536,5 +536,47 @@ describe("generateScript: Shorts の字数の目安", () => {
 
   it("つかみは冒頭の 2〜3 秒で題材が分かる一言にする", async () => {
     expect(await promptFor()).toContain("冒頭の 2〜3 秒");
+  });
+});
+
+describe("generateScript: 画面の部品の誤りは台本全体を落とさない", () => {
+  const broken = () => {
+    const script = structuredClone(fixtureScript(topic.key)) as unknown as {
+      sections: { visual: unknown }[];
+    };
+    script.sections[1]!.visual = { component: "compare", left: "A", right: "B" };
+    return JSON.stringify(script);
+  };
+
+  it("1 回目で通り、置き換えを警告に残す (JSON モードも同じ検証を通る)", async () => {
+    const result = await generateScript({
+      clients: [mockClient("gemini", [broken()])],
+      topic,
+      dictionary: emptyDictionary,
+    });
+    expect(result.script.sections[1]!.visual.component).toBe("bullets");
+    expect(result.warnings.some((w) => w.includes("sections.1.visual"))).toBe(true);
+    expect(result.attempts).toBe(1);
+
+    const t = wrapped([rejected(), broken()]);
+    const viaJson = await generateScript({
+      clients: [t.client],
+      topic,
+      dictionary: emptyDictionary,
+    });
+    expect(t.usage.lastForm).toBe("json");
+    expect(viaJson.script.sections[1]!.visual.component).toBe("bullets");
+  });
+
+  it("本体 (語りの欠け) の誤りは、今までどおり失敗にする", async () => {
+    const script = JSON.parse(broken()) as { sections: { lines: unknown }[] };
+    script.sections[0]!.lines = [];
+    await expect(
+      generateScript({
+        clients: [mockClient("gemini", [JSON.stringify(script), JSON.stringify(script)])],
+        topic,
+        dictionary: emptyDictionary,
+      }),
+    ).rejects.toThrow(ScriptGenerationError);
   });
 });
