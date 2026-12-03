@@ -26,7 +26,6 @@ import { NEON_THEME, pickTheme } from "../theme.js";
 import { Caption } from "./caption.js";
 import { C, alpha } from "./neon.js";
 import { SFX_URLS } from "./sfx.js";
-import { MONO_FAMILY } from "./style.js";
 import { SIZES, background, type Layout } from "./style.js";
 import { VisualView } from "./visuals.js";
 
@@ -155,46 +154,6 @@ function Scanlines({ height }: { height: number }) {
         }}
       />
     </AbsoluteFill>
-  );
-}
-
-const HUD_TAGS: Record<string, string> = {
-  hook: "BOOT",
-  network: "LINK",
-  counter: "SCALE",
-  outro: "NETWORK",
-  bullets: "INFO",
-};
-
-/** 画面の上端: 場面の名前と、動画の時刻 */
-function Hud({ timeline, pad, top }: { timeline: Timeline; pad: number; top: number }) {
-  const frame = useCurrentFrame();
-  let tag = "SCAN";
-  for (const segment of timeline.segments) {
-    if (frame >= segmentSpan(segment).from - 6)
-      tag = HUD_TAGS[segment.visual?.component ?? ""] ?? "SCAN";
-  }
-  const sec = (frame / 30).toFixed(1).padStart(4, "0");
-  return (
-    <div
-      style={{
-        position: "absolute",
-        left: pad,
-        right: pad,
-        top,
-        display: "flex",
-        justifyContent: "space-between",
-        fontFamily: MONO_FAMILY,
-        fontSize: 30,
-        letterSpacing: "0.12em",
-        color: C.cyan,
-      }}
-    >
-      <span>
-        SYS // <span style={{ color: C.magenta }}>{tag}</span>
-      </span>
-      <span style={{ color: C.muted }}>T+{sec}s</span>
-    </div>
   );
 }
 
@@ -350,7 +309,6 @@ export function VideoComposition({
         );
       })}
       {neon ? <Scanlines height={CANVAS[layout].height} /> : null}
-      {neon ? <Hud timeline={timeline} pad={s.pad} top={s.pad - 10} /> : null}
       <Progress total={timelineFrames(timeline)} color={theme.accent} />
     </AbsoluteFill>
   );

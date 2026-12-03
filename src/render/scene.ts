@@ -12,13 +12,13 @@ export const QUESTION_MAX = 40;
 export const TITLE_MAX = 16;
 export const POINT_MAX = 40;
 
-export const HOOK_REMOVED_MAX = 3;
-export const HOOK_LIT_MAX = 6;
+export const HOOK_REMOVED_MAX = 2;
+export const HOOK_LIT_MAX = 4;
 export const NETWORK_NODES_MIN = 2;
-export const NETWORK_NODES_MAX = 7;
-export const NETWORK_FLOWS_MAX = 6;
+export const NETWORK_NODES_MAX = 6;
+export const NETWORK_FLOWS_MAX = 4;
 export const NETWORK_GROUP_MAX = 3;
-export const COUNTER_CHIPS_MAX = 5;
+export const COUNTER_CHIPS_MAX = 3;
 export const POINTS_MIN = 2;
 export const POINTS_MAX = 5;
 

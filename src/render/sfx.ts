@@ -1,6 +1,6 @@
 import { FPS, spanFrames } from "./frames.js";
 import type { Sfx, Timeline } from "./schema.js";
-import type { SceneEventKind, TimelineSceneEvent } from "./scene-timing.js";
+import { PARTICLES_MAX, type SceneEventKind, type TimelineSceneEvent } from "./scene-timing.js";
 
 // 場面の動きに合わせて鳴らす効果音。どの時刻にどの音を鳴らすかは、動きのイベントから
 // 純粋な関数で決める。描画の側は、この一覧のとおりに音を重ねるだけ。
@@ -32,10 +32,13 @@ export const DEFAULT_SFX_VOLUME = 0.25;
 /** 語りが鳴っている間の割合の既定。さらに半分に下げる */
 export const DEFAULT_SFX_DUCK = 0.5;
 /** 1 本の動画で鳴らす効果音の数の上限 */
-export const SFX_MAX_CUES = 60;
+export const SFX_MAX_CUES = 30;
 /** 数え上がりのカチカチの間隔 (フレーム) と、1 回の数え上がりで鳴らす数の上限 */
-export const TICK_GAP_FRAMES = 4;
-export const TICK_MAX = 12;
+export const TICK_GAP_FRAMES = 8;
+export const TICK_MAX = 4;
+/** 灯る音を鳴らす数の上限 (場面ごと) と、届く音の数の上限 (流れ 1 本ごと) */
+export const LIT_MAX_PER_SCENE = 3;
+export const ARRIVE_MAX_PER_FLOW = 2;
 
 /** 各効果音の長さ (秒)。ファイルの長さと合わせる (テストで確かめる) */
 export const SFX_SECONDS: Record<SfxName, number> = {
@@ -53,11 +56,11 @@ export const SFX_SECONDS: Record<SfxName, number> = {
 export const SFX_MIN_GAP_SEC: Record<SfxName, number> = {
   swish: 0.25,
   glitch: 0.25,
-  pop: 0.1,
-  ping: 0.25,
-  thud: 0.25,
+  pop: 0.15,
+  ping: 0.6,
+  thud: 0.8,
   chime: 0.25,
-  tick: 0.1,
+  tick: 0.15,
   finale: 0.25,
 };
 
@@ -127,8 +130,20 @@ type Candidate = Omit<SfxCue, "volume">;
 /** 動きのイベントを、鳴らす音の候補にする。数え上がりは、始まりから終わりまでカチカチを並べる */
 function candidates(events: readonly TimelineSceneEvent[]): Candidate[] {
   const out: Candidate[] = [];
+  const lit = new Map<string, number>();
   events.forEach((event, i) => {
     const sound = SOUND_OF[event.kind];
+    if (event.kind === "nodeLit") {
+      const n = lit.get(event.segmentId) ?? 0;
+      lit.set(event.segmentId, n + 1);
+      if (n >= LIT_MAX_PER_SCENE) return;
+    }
+    if (
+      event.kind === "particleArrive" &&
+      (event.index ?? 0) % PARTICLES_MAX >= ARRIVE_MAX_PER_FLOW
+    ) {
+      return;
+    }
     if (sound !== undefined) {
       out.push({ frame: event.frame, sound, kind: event.kind, segmentId: event.segmentId });
     }

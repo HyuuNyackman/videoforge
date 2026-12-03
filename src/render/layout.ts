@@ -77,7 +77,7 @@ export const SUBTITLE_CLEARANCE: Record<PanelKind, number> = {
 export const SCENE_KINDS: readonly PanelKind[] = ["hook", "network", "counter", "outro"];
 export const isSceneKind = (kind: PanelKind): boolean => SCENE_KINDS.includes(kind);
 /** 場面の図の上に取る、画面の上端の表示 (場面の名前と時刻) の高さ (px) */
-export const SCENE_HUD_HEIGHT = 70;
+export const SCENE_HUD_HEIGHT = 0;
 
 /** 字幕を折り返したときの行 */
 export function subtitleRows(text: string, layout: Layout): string[] {
