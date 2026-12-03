@@ -1,6 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chooseBgm, type BgmSettings } from "./bgm.js";
+import { chooseSfx, type SfxSettings } from "./sfx.js";
 import { audioLineIds, RenderInput } from "./schema.js";
 
 /**
@@ -8,8 +9,13 @@ import { audioLineIds, RenderInput } from "./schema.js";
  * 不足があれば、すべて並べたエラーを投げる。
  * `bgm` (設定) を渡すと、BGM はその設定で決める (無効なら、入力に書いてあっても使わない)。
  * 渡さないと、入力の BGM の指定に従う。選んだ曲のファイルは `bgm/` に要る。
+ * `sfx` (設定) も同じで、渡すと効果音はその設定で決める (無効なら、入力に書いてあっても使わない)。
  */
-export async function loadRenderInput(dir: string, bgm?: BgmSettings): Promise<RenderInput> {
+export async function loadRenderInput(
+  dir: string,
+  bgm?: BgmSettings,
+  sfx?: SfxSettings,
+): Promise<RenderInput> {
   let raw: string;
   try {
     raw = await readFile(join(dir, "render-input.json"), "utf8");
@@ -32,6 +38,11 @@ export async function loadRenderInput(dir: string, bgm?: BgmSettings): Promise<R
     const chosen = chooseBgm(bgm, input.topic.title);
     if (chosen) input.bgm = chosen;
     else delete input.bgm;
+  }
+  if (sfx) {
+    const chosen = chooseSfx(sfx);
+    if (chosen) input.sfx = chosen;
+    else delete input.sfx;
   }
 
   const wanted = audioLineIds(input).map((id) => join("audio", `${id}.wav`));

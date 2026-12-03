@@ -1,7 +1,8 @@
 // 手書きの台本 (場面つき) から、本番と同じ経路 (正規化 → タイムライン → 描画) で Shorts を描く。
 // LLM と音声合成は呼ばない。セリフの長さは文字数から決め、音声は無音。
-// 使い方: pnpm exec tsx scripts/shorts-scenes/render.ts <台本の JSON> [--out <ディレクトリ>] [--no-video]
-// 出力: <out>/shorts.mp4 と <out>/stills/<区間>-<位置>.png (場面ごとに途中と終わりの静止画)
+// 使い方: pnpm exec tsx scripts/shorts-scenes/render.ts <台本の JSON> [--out <ディレクトリ>] [--no-video] [--no-sfx]
+// 出力: <out>/shorts.mp4 と <out>/stills/<区間>-<位置>.png (場面ごとに途中と終わりの静止画)、
+//       <out>/sfx.txt (効果音を鳴らす時刻の一覧。音は無音の語りに重なる)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -10,6 +11,13 @@ import { FPS, segmentSpan } from "../../src/render/frames.js";
 import { SHORTS_ID } from "../../src/render/remotion/ids.js";
 import { RenderInput } from "../../src/render/schema.js";
 import { timelineSceneEvents } from "../../src/render/scene-timing.js";
+import {
+  DEFAULT_SFX_DUCK,
+  DEFAULT_SFX_VOLUME,
+  buildSfxCues,
+  describeSfxCues,
+  speechFrameRanges,
+} from "../../src/render/sfx.js";
 import { normalizeScenes } from "../../src/script/scene.js";
 import { silentWav, wavDurationMs } from "../../src/speech/wav.js";
 import { buildShorts } from "../../src/timeline/build.js";
@@ -21,7 +29,11 @@ const MS_PER_CHAR = 200;
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { out: { type: "string" }, "no-video": { type: "boolean", default: false } },
+    options: {
+      out: { type: "string" },
+      "no-video": { type: "boolean", default: false },
+      "no-sfx": { type: "boolean", default: false },
+    },
   });
   const file = positionals[0];
   if (file === undefined) throw new Error("台本の JSON を指定してください");
@@ -50,6 +62,7 @@ async function main(): Promise<void> {
     topic: { kind: "news", title: script.metadata.title, facts: [] },
     landscape: timeline,
     shorts: timeline,
+    ...(values["no-sfx"] ? {} : { sfx: { volume: DEFAULT_SFX_VOLUME, duck: DEFAULT_SFX_DUCK } }),
   });
   const publicDir = join(out, "input");
   await mkdir(join(publicDir, "audio"), { recursive: true });
@@ -65,6 +78,12 @@ async function main(): Promise<void> {
     join(out, "events.json"),
     `${JSON.stringify(timelineSceneEvents(timeline), null, 2)}\n`,
   );
+
+  const cues = buildSfxCues(timelineSceneEvents(timeline), speechFrameRanges(timeline), {
+    enabled: input.sfx !== undefined,
+    ...(input.sfx ?? { volume: 0, duck: 0 }),
+  });
+  await writeFile(join(out, "sfx.txt"), describeSfxCues(cues));
 
   const [{ bundle }, { ensureBrowser, renderMedia, renderStill, selectComposition }] =
     await Promise.all([import("@remotion/bundler"), import("@remotion/renderer")]);

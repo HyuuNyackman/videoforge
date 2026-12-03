@@ -178,6 +178,16 @@ export const Config = z.strictObject({
       message: "enabled のときは files に 1 つ以上のファイルを書いてください",
     })
     .prefault({}),
+  /** 効果音。場面の動き (Shorts) に合わせて鳴らす。既定は有効 */
+  sfx: z
+    .strictObject({
+      enabled: z.boolean().default(true),
+      /** 基準の音量 (0〜1)。語りを 1 としたときの大きさ */
+      volume: z.number().min(0).max(1).default(0.25),
+      /** 語りが鳴っている間に、音量へ掛ける割合 (0〜1) */
+      duck: z.number().min(0).max(1).default(0.5),
+    })
+    .prefault({}),
 });
 export type Config = z.infer<typeof Config>;
 

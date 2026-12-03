@@ -40,9 +40,15 @@ describe("parseConfig", () => {
     const config = parseConfig({ sources: ["hn"] });
     expect(config.youtube.containsSyntheticMedia).toBe(false);
     expect(config.bgm).toEqual({ enabled: false, files: [] });
+    expect(config.sfx).toEqual({ enabled: true, volume: 0.25, duck: 0.5 });
     expect(config.dedupe).toEqual({ publishedDays: 90, selectedDays: 3 });
     expect(config.formats).toEqual(["landscape", "shorts"]);
     expect(config.runsDir).toBe("runs");
+  });
+
+  it("効果音は設定で切れ、音量は 0〜1 に限る", () => {
+    expect(parseConfig({ sources: ["hn"], sfx: { enabled: false } }).sfx.enabled).toBe(false);
+    expect(() => parseConfig({ sources: ["hn"], sfx: { volume: 2 } })).toThrow();
   });
 
   it("書いた値が既定値より優先される", () => {
