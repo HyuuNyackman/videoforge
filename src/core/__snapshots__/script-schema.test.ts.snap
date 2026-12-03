@@ -542,6 +542,135 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
               {
                 "additionalProperties": false,
                 "properties": {
+                  "actors": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "group": {
+                          "maximum": 3,
+                          "minimum": 0,
+                          "type": "integer",
+                        },
+                        "icon": {
+                          "maxLength": 24,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "id": {
+                          "pattern": "^[A-Za-z0-9_-]{1,12}$",
+                          "type": "string",
+                        },
+                        "label": {
+                          "maxLength": 8,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "id",
+                        "icon",
+                        "label",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 6,
+                    "type": "array",
+                  },
+                  "caption": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "component": {
+                    "const": "mechanism",
+                    "type": "string",
+                  },
+                  "highlights": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 2,
+                    "type": "array",
+                  },
+                  "lineId": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "steps": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "from": {
+                          "pattern": "^[A-Za-z0-9_-]{1,12}$",
+                          "type": "string",
+                        },
+                        "item": {
+                          "maxLength": 6,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "lineId": {
+                          "maxLength": 40,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "targets": {
+                          "items": {
+                            "pattern": "^[A-Za-z0-9_-]{1,12}$",
+                            "type": "string",
+                          },
+                          "maxItems": 5,
+                          "minItems": 1,
+                          "type": "array",
+                        },
+                        "to": {
+                          "pattern": "^[A-Za-z0-9_-]{1,12}$",
+                          "type": "string",
+                        },
+                        "verb": {
+                          "enum": [
+                            "send",
+                            "broadcast",
+                            "gather",
+                            "process",
+                            "transform",
+                            "split",
+                            "merge",
+                            "compare",
+                            "reject",
+                            "store",
+                            "repeat",
+                            "highlight",
+                            "appear",
+                            "vanish",
+                          ],
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "verb",
+                        "lineId",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 6,
+                    "type": "array",
+                  },
+                },
+                "required": [
+                  "component",
+                  "actors",
+                  "steps",
+                  "lineId",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
                   "caption": {
                     "maxLength": 60,
                     "minLength": 1,

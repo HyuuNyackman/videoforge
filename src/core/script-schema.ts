@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveMechanisms } from "../render/mechanism.js";
 import { Scene } from "../render/scene.js";
 
 // 台本の JSON スキーマ。LLM にはセリフと画面の部品の選択だけを作らせ、
@@ -172,6 +173,25 @@ export const Script = ScriptShape.superRefine((script, ctx) => {
       path: ["shorts", "sectionIds"],
       message: "Shorts の節は、本編で続いた節を、本編の順に選んでください",
     });
+  }
+
+  // 仕組みの図は、続く文の場面をまとめて、決まりを満たすこと
+  if (script.shorts.scenes !== undefined) {
+    const order = [
+      script.shorts.hook,
+      ...script.sections
+        .filter((section) => script.shorts.sectionIds.includes(section.id))
+        .flatMap((section) => section.lines),
+      script.shorts.outro,
+    ].map((line) => line.id);
+    const scenes = new Map(script.shorts.scenes.map((scene) => [scene.lineId, scene]));
+    for (const run of resolveMechanisms(order, scenes).failed) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["shorts", "scenes"],
+        message: `仕組みの図 (${run.lineIds.join("・")}) が決まりを満たしません: ${run.problem}`,
+      });
+    }
   }
 });
 export type Script = z.infer<typeof Script>;

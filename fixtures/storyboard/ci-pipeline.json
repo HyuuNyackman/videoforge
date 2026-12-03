@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "storyboard/ci-pipeline",
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "sections": [
+    {
+      "id": "aa",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "aa-l1",
+          "speaker": "narrator",
+          "text": "これは動作確認のための文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "仕組み",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "開発者がコードを送ると、リポジトリが CI のサーバーに知らせます。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "サーバーはビルドを行い、テストを走らせます。"
+        },
+        {
+          "id": "s2-l3",
+          "speaker": "narrator",
+          "text": "テストに通ると、成果物が保管され、本番へ届けられます。"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "role": "overview",
+      "heading": "規模",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s3-l1",
+          "speaker": "narrator",
+          "text": "モデルのパラメータの数は、6 億 5800 万にのぼります。"
+        }
+      ]
+    },
+    {
+      "id": "ad",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ad-l1",
+          "speaker": "narrator",
+          "text": "動作確認のための文を、もう 1 つ置いています。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "コードを送るだけで、公開まで勝手に進みます。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの手元でも、試してみませんか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "user",
+            "label": "手作業"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "git-branch",
+            "label": "送るだけ"
+          },
+          {
+            "icon": "check",
+            "label": "自動テスト"
+          },
+          {
+            "icon": "cloud",
+            "label": "自動公開"
+          }
+        ],
+        "title": "CI/CD",
+        "caption": "コードを送るだけで\n公開まで進む",
+        "highlights": ["公開まで進む"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "mechanism",
+        "actors": [
+          {
+            "id": "dev",
+            "icon": "user",
+            "label": "開発者"
+          },
+          {
+            "id": "repo",
+            "icon": "git-branch",
+            "label": "リポジトリ"
+          },
+          {
+            "id": "ci",
+            "icon": "server",
+            "label": "CI"
+          },
+          {
+            "id": "test",
+            "icon": "check",
+            "label": "テスト"
+          },
+          {
+            "id": "reg",
+            "icon": "package",
+            "label": "保管庫"
+          },
+          {
+            "id": "prod",
+            "icon": "cloud",
+            "label": "本番"
+          }
+        ],
+        "steps": [
+          {
+            "verb": "send",
+            "from": "dev",
+            "to": "repo",
+            "item": "コード",
+            "lineId": "s2-l1"
+          },
+          {
+            "verb": "send",
+            "from": "repo",
+            "to": "ci",
+            "item": "知らせ",
+            "lineId": "s2-l1"
+          },
+          {
+            "verb": "process",
+            "from": "ci",
+            "lineId": "s2-l2"
+          },
+          {
+            "verb": "send",
+            "from": "ci",
+            "to": "test",
+            "item": "ビルド",
+            "lineId": "s2-l2"
+          },
+          {
+            "verb": "store",
+            "from": "test",
+            "to": "reg",
+            "item": "成果物",
+            "lineId": "s2-l3"
+          },
+          {
+            "verb": "send",
+            "from": "reg",
+            "to": "prod",
+            "item": "配備",
+            "lineId": "s2-l3"
+          }
+        ],
+        "caption": "コードを送ると\nCI に知らせが届く",
+        "highlights": ["CI"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "mechanism",
+        "actors": [],
+        "steps": [],
+        "caption": "ビルドして\nテストを走らせる",
+        "highlights": ["テスト"]
+      },
+      {
+        "lineId": "s2-l3",
+        "component": "mechanism",
+        "actors": [],
+        "steps": [],
+        "caption": "通れば保管して\n本番へ届ける",
+        "highlights": ["本番"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたの開発にも、取り入れますか?",
+        "caption": "あなたの手元でも\n試してみませんか",
+        "highlights": ["試して"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "コードを送るだけで公開まで進む仕組み",
+    "shortsTitle": "コードを送るだけで公開まで進む仕組み (Shorts)",
+    "summary": "仕組みの場面の確認用の、手書きのストーリーボードです。",
+    "tags": ["サンプル"]
+  }
+}

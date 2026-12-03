@@ -97,6 +97,22 @@ const SOUND_OF: Partial<Record<SceneEventKind, SfxName>> = {
   reject: "thud",
   merge: "chime",
   countEnd: "finale",
+  // 仕組みの手順: 運ぶ動きは着いたときの ping、広がる・分かれる動きは swish、
+  // 合わさる・済む動きは chime・tick、はじく動きは thud
+  stepSend: "ping",
+  stepBroadcast: "swish",
+  stepGather: "ping",
+  stepProcess: "tick",
+  stepTransform: "glitch",
+  stepSplit: "swish",
+  stepMerge: "chime",
+  stepCompare: "pop",
+  stepReject: "thud",
+  stepStore: "pop",
+  stepRepeat: "tick",
+  stepHighlight: "ping",
+  stepAppear: "pop",
+  stepVanish: "swish",
 };
 
 export interface SfxCue {

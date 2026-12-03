@@ -4,6 +4,7 @@ import type { Rect } from "../layout.js";
 import type { RenderVisual, TopicCard } from "../schema.js";
 import { textWidth } from "../subtitle.js";
 import type { Theme } from "../theme.js";
+import { MechanismView } from "./mechanism.js";
 import { CounterScene, HookScene, NetworkScene, OutroScene } from "./scenes.js";
 import { MONO_FAMILY, SIZES, type Layout } from "./style.js";
 
@@ -322,6 +323,8 @@ export function VisualView({ visual, topic, theme, layout, area, frames }: Props
       return <HookScene visual={visual} area={area} n={frames} />;
     case "network":
       return <NetworkScene visual={visual} area={area} n={frames} />;
+    case "mechanism":
+      return <MechanismView visual={visual} area={area} n={frames} />;
     case "counter":
       return <CounterScene visual={visual} area={area} n={frames} />;
     case "outro":
