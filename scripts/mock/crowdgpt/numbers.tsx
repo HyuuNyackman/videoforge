@@ -18,14 +18,12 @@ export function Numbers({ cues }: { cues: Cues }) {
   const count = prog(frame, s5 + 6, at(cues, 5, 0.4), easeOut);
   const value = Math.round(TARGET * count);
   const done = count >= 1;
-  const enter = spring({ frame: frame - (s5 + 2), fps, config: { damping: 14, stiffness: 140 } });
   return (
     <div
       style={{
         position: "absolute",
         inset: 0,
         opacity: show,
-        transform: `scale(${1 + 0.05 * (1 - show)})`,
       }}
     >
       <div
@@ -38,7 +36,6 @@ export function Numbers({ cues }: { cues: Cues }) {
           border: `2px solid ${alpha(C.cyan, 0.5)}`,
           background: alpha(C.bg, 0.75),
           boxShadow: `0 0 36px ${alpha(C.cyan, 0.2)}`,
-          transform: `scale(${0.9 + 0.1 * enter})`,
         }}
       />
       <div
@@ -121,7 +118,6 @@ export function Numbers({ cues }: { cues: Cues }) {
                 boxShadow: `0 0 22px ${alpha(C.cyan, 0.4)}`,
                 textShadow: textGlow(C.cyan, 0.5),
                 opacity: Math.min(1, k),
-                transform: `translateY(${(1 - k) * 40}px) scale(${0.6 + 0.4 * k})`,
               }}
             >
               {name}

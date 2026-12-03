@@ -50,7 +50,6 @@ export function Diagram({ cues }: { cues: Cues }) {
 
   const show = prog(frame, a - 16, a + 2) * (1 - prog(frame, s5 - 10, s5 + 8));
   if (show <= 0) return null;
-  const exitZoom = 1 + 0.18 * easeInOut(prog(frame, s5 - 10, s5 + 8));
 
   const dispatch = (pc: PcInfo) => t3(0.14) + pc.group * 5 + (pc.index % 3) * 3;
   const TRAVEL = 40;
@@ -82,8 +81,6 @@ export function Diagram({ cues }: { cues: Cues }) {
         position: "absolute",
         inset: 0,
         opacity: show,
-        transform: `scale(${exitZoom})`,
-        transformOrigin: "960px 466px",
       }}
     >
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>

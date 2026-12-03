@@ -195,13 +195,13 @@ function Main({ timing }: CrowdProps): ReactNode {
         <DataCenterKill t0={4} kill={(cues.s[0] ?? 0) + 28} gone={(cues.s[0] ?? 0) + 52} />
         <TitleGlitch t0={s2 + 30} out={s3 - 6} text="CrowdGPT" />
         <Diagram cues={cues} />
-        <Numbers cues={cues} />
         {world2 > 0.001 && (
           <AbsoluteFill style={{ opacity: world2 }}>
             <World lightStart={s6 - 14} lightGap={2} linkStart={-9999} hub />
           </AbsoluteFill>
         )}
       </AbsoluteFill>
+      <Numbers cues={cues} />
       <Scanlines />
       <Hud cues={cues} />
       <div style={{ opacity: fadeOut }}>

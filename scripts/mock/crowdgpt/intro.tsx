@@ -36,14 +36,45 @@ export function DataCenterKill({ t0, kill, gone }: { t0: number; kill: number; g
           background: `radial-gradient(circle, ${alpha(x > 0.1 ? C.red : C.cyan, 0.3)} 0%, transparent 65%)`,
         }}
       />
-      <div style={{ position: "absolute", left: -130, top: -130 }}>
-        <Icon
-          name="building2"
-          size={260}
-          color={x > 0.1 ? C.muted : C.cyan}
-          glow
-          strokeWidth={1.5}
-        />
+      {/* サーバーのラックが 3 本並んだ形 (server を縦に 3 段) */}
+      <div
+        style={{
+          position: "absolute",
+          left: -150,
+          top: -135,
+          width: 300,
+          height: 270,
+          display: "flex",
+          justifyContent: "space-between",
+        }}
+      >
+        {[0, 1, 2].map((rack) => (
+          <div
+            key={rack}
+            style={{
+              width: 88,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              border: `3px solid ${x > 0.1 ? C.muted : C.cyan}`,
+              borderRadius: 8,
+              background: alpha(C.bg, 0.6),
+              boxShadow: `0 0 18px ${alpha(x > 0.1 ? C.muted : C.cyan, 0.4)}`,
+            }}
+          >
+            {[0, 1, 2].map((unit) => (
+              <div key={unit} style={{ marginTop: unit === 0 ? 0 : -14 }}>
+                <Icon
+                  name="server"
+                  size={76}
+                  color={x > 0.1 ? C.muted : C.cyan}
+                  strokeWidth={1.6}
+                />
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
       {x > 0.01 && (
         <div style={{ position: "absolute", left: -170, top: -170, transform: `scale(${x})` }}>
@@ -54,7 +85,7 @@ export function DataCenterKill({ t0, kill, gone }: { t0: number; kill: number; g
         style={{
           position: "absolute",
           left: -200,
-          top: 150,
+          top: 168,
           width: 400,
           textAlign: "center",
           fontFamily: MONO,
