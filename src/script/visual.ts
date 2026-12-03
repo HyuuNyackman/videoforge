@@ -65,30 +65,44 @@ function bulletsFromSection(section: Json): string[] {
 
 export interface NormalizedVisuals {
   value: unknown;
-  /** 知らない `component` を `bullets` に置き換えたときの警告 */
+  /** 部品を `bullets` に置き換えたときの警告 */
   warnings: string[];
 }
 
 /**
- * 台本の JSON (検証の前) の、知らない `visual.component` を `bullets` に置き換える。
- * `items` が使えるなら使い、なければ節の本文から箇条書きを作る。検証には落とさず、警告を返す。
+ * 台本の JSON (検証の前) の、画面の部品 (`visual`) の誤りを、`bullets` に置き換える。
+ * 部品がない・知らない `component`・部品ごとの必須の項目の欠けや上限超え、のどれでも、台本全体は落とさない。
+ * `items` が使えるなら使い、なければ節の本文から箇条書きを作る。置き換えたこと (どの節か・理由) を警告で返す。
  */
 export function normalizeVisuals(raw: unknown): NormalizedVisuals {
   const warnings: string[] = [];
   if (!isObject(raw) || !Array.isArray(raw["sections"])) return { value: raw, warnings };
   const sections = raw["sections"].map((section: unknown, index: number) => {
-    if (!isObject(section) || !isObject(section["visual"])) return section;
+    if (!isObject(section)) return section;
+    const at = `sections.${index}.visual`;
     const visual = section["visual"];
-    const component = visual["component"];
-    if (typeof component === "string" && VISUAL_COMPONENTS.includes(component)) return section;
-    const given = Array.isArray(visual["items"])
-      ? (visual["items"] as unknown[]).filter((item): item is string => typeof item === "string")
-      : [];
+    let reason: string;
+    if (!isObject(visual)) {
+      reason = "部品の指定がない";
+    } else {
+      const component = visual["component"];
+      if (typeof component !== "string" || !VISUAL_COMPONENTS.includes(component)) {
+        reason = `知らない component (${JSON.stringify(component)})`;
+      } else {
+        const parsed = Visual.safeParse(visual);
+        if (parsed.success) return section;
+        const issue = parsed.error.issues[0];
+        const path = issue?.path.join(".") ?? "";
+        reason = `${component} の ${path === "" ? "形" : path} が決まりを満たさない (${issue?.message ?? ""})`;
+      }
+    }
+    const given =
+      isObject(visual) && Array.isArray(visual["items"])
+        ? (visual["items"] as unknown[]).filter((item): item is string => typeof item === "string")
+        : [];
     const items =
       given.length >= 2 ? given.slice(0, BULLET_MAX_ITEMS).map(clip) : bulletsFromSection(section);
-    warnings.push(
-      `sections.${index}.visual.component: 知らない値 (${JSON.stringify(component)}) を bullets に置き換えました`,
-    );
+    warnings.push(`${at}: ${reason}ので、bullets に置き換えました`);
     return { ...section, visual: { component: "bullets", items } };
   });
   return { value: { ...raw, sections }, warnings };

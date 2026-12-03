@@ -36,7 +36,7 @@ describe("normalizeVisuals", () => {
   it("知らない component は bullets にし、節の本文から箇条書きを作って警告する", () => {
     const { value, warnings } = normalizeVisuals(withComponent("timeline"));
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain("sections.1.visual.component");
+    expect(warnings[0]).toContain("sections.1.visual");
     expect(warnings[0]).toContain("timeline");
     const parsed = Script.safeParse(value);
     expect(parsed.success).toBe(true);
@@ -60,5 +60,52 @@ describe("normalizeVisuals", () => {
     const { value, warnings } = normalizeVisuals(raw);
     expect(warnings).toEqual([]);
     expect(value).toEqual(raw);
+  });
+});
+
+describe("normalizeVisuals: 部品の形の誤りは台本全体を落とさない", () => {
+  const withVisual = (visual: unknown) => {
+    const script = structuredClone(fixtureScript("k")) as unknown as {
+      sections: { visual?: unknown }[];
+    };
+    script.sections[1]!.visual = visual;
+    return script;
+  };
+  const cases: [string, unknown][] = [
+    ["rows の欠け", { component: "compare", left: "A", right: "B" }],
+    ["rows の行が短い", { component: "compare", left: "A", right: "B", rows: [["x", "y"]] }],
+    ["型の違い", { component: "stat", value: 12, label: "件" }],
+    ["items が配列でない", { component: "bullets", items: "あ" }],
+  ];
+
+  it.each(cases)("%s: 台本は通り、その章だけ bullets になり、理由を警告する", (_name, visual) => {
+    const raw = withVisual(visual);
+    expect(Script.safeParse(raw).success).toBe(false);
+    const { value, warnings } = normalizeVisuals(raw);
+    const parsed = Script.parse(value);
+    expect(parsed.sections[1]!.visual.component).toBe("bullets");
+    expect(parsed.sections[0]).toEqual(fixtureScript("k").sections[0]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("sections.1.visual");
+    expect(warnings[0]).toContain("bullets に置き換えました");
+  });
+
+  it("部品の指定そのものがなくても、通る", () => {
+    const { value, warnings } = normalizeVisuals(withVisual(undefined));
+    expect(Script.safeParse(value).success).toBe(true);
+    expect(warnings[0]).toContain("部品の指定がない");
+  });
+
+  it("本体 (語り・題) の誤りは、今までどおり落ちる", () => {
+    const raw = withVisual({ component: "compare", left: "A", right: "B" }) as unknown as {
+      metadata: { title: unknown };
+    };
+    raw.metadata.title = 123;
+    expect(Script.safeParse(normalizeVisuals(raw).value).success).toBe(false);
+    const noLines = withVisual({ component: "stat", value: "1", label: "a" }) as unknown as {
+      sections: { lines: unknown }[];
+    };
+    noLines.sections[0]!.lines = [];
+    expect(Script.safeParse(normalizeVisuals(noLines).value).success).toBe(false);
   });
 });
