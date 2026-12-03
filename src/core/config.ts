@@ -146,6 +146,13 @@ export const Config = z.strictObject({
       timeoutMs: z.number().int().positive().default(15_000),
     })
     .prefault({}),
+  /** 手元のメモ (待ち行列) から題材の候補にするときの設定 */
+  inbox: z
+    .strictObject({
+      /** 1 回の選定で候補にする URL の数の上限 (足した順に)。公開の情報を取る HTTP の数になる */
+      maxCandidates: z.number().int().positive().max(50).default(10),
+    })
+    .prefault({}),
   /** 描画のテーマの id (描画の側が持つテーマから選ぶ) */
   theme: z.string().min(1).default("dark"),
   /** BGM。既定は無し */

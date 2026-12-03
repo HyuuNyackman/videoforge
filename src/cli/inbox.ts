@@ -1,0 +1,88 @@
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { addNotes, InboxCryptoError, scanInbox, type InboxStore } from "../inbox/index.js";
+import { inboxStoreFromEnv } from "../select/index.js";
+import { toDateString } from "../state/index.js";
+
+export const INBOX_USAGE = `手元のメモ (題材の候補):
+  vf inbox push --vault <vault のパス> [--inbox <Inbox のディレクトリ名>] [--dry-run]
+    <vault>/<Inbox> (既定は Inbox) の .md から、題 (# 見出し) と URL だけを取り出し、
+    暗号化して state ブランチの待ち行列に足す。本文のほかの文は読まず、持たない。
+    環境変数 VF_INBOX_KEY (base64 の 32 バイト) と、state の置き場 (STATE_REMOTE など) が要る。`;
+
+export interface InboxCommandArgs {
+  action: string | undefined;
+  vault: string | undefined;
+  inbox: string | undefined;
+  dryRun: boolean;
+}
+
+export interface InboxCommandDeps {
+  env: Record<string, string | undefined>;
+  now: () => Date;
+  log: (message: string) => void;
+  /** 待ち行列の置き場を差し替える (テスト用) */
+  store?: Pick<InboxStore, "update"> | undefined;
+}
+
+/**
+ * `vf inbox push`。メモの題・URL・ファイル名はログに出さず、数だけ出す。
+ * 終了コードを返す。
+ */
+export async function runInboxCommand(
+  args: InboxCommandArgs,
+  deps: InboxCommandDeps,
+): Promise<number> {
+  const { log } = deps;
+  if (args.action !== "push") {
+    log(`不明な inbox のコマンドです\n\n${INBOX_USAGE}`);
+    return 2;
+  }
+  if (!args.vault) {
+    log(`inbox push には --vault が要ります\n\n${INBOX_USAGE}`);
+    return 2;
+  }
+  const dir = join(args.vault, args.inbox ?? "Inbox");
+  try {
+    if (!(await stat(dir)).isDirectory()) throw new Error("not a directory");
+  } catch {
+    log("エラー: Inbox のディレクトリが見つかりません (--vault と --inbox を確かめてください)");
+    return 1;
+  }
+
+  let store = deps.store;
+  if (!store && !args.dryRun) {
+    if (!deps.env.VF_INBOX_KEY?.trim()) {
+      log("エラー: VF_INBOX_KEY がありません (鍵の作り方は README を見てください)");
+      return 1;
+    }
+    try {
+      store = inboxStoreFromEnv(deps.env);
+    } catch (error) {
+      if (!(error instanceof InboxCryptoError)) throw error;
+      log(`エラー: ${error.message}`);
+      return 1;
+    }
+    if (!store) {
+      log("エラー: state の置き場がありません (STATE_REMOTE か GITHUB_REPOSITORY と GITHUB_TOKEN)");
+      return 1;
+    }
+  }
+
+  const scan = await scanInbox(dir);
+  log(
+    `Inbox: ${scan.total} 件を読み、URL のあるメモ ${scan.notes.length} 件 (URL なし ${scan.withoutUrl} 件、読めない ${scan.unreadable} 件)`,
+  );
+  if (args.dryRun || !store) {
+    log("dry-run なので、待ち行列には足しません");
+    return 0;
+  }
+  let added = 0;
+  await store.update((queue) => {
+    // 競合で呼び直されるので、毎回数え直す
+    added = addNotes(queue, scan.notes, toDateString(deps.now()));
+    return added > 0;
+  });
+  log(`待ち行列に ${added} 件を足しました (すでにあるものは足し直しません)`);
+  return 0;
+}

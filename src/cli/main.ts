@@ -4,6 +4,8 @@ import { parseArgs } from "node:util";
 import { applyFormatsOverride, loadConfig } from "../core/config.js";
 import { buildRunId, jstDate } from "../core/run-id.js";
 import { Topic } from "../core/types.js";
+import { INBOX_USAGE, runInboxCommand } from "./inbox.js";
+import type { InboxStore } from "../inbox/index.js";
 import { DICT_USAGE, runDictCommand } from "./dict.js";
 import {
   OPS_USAGE,
@@ -57,6 +59,8 @@ export interface CliEnv {
   github?: GitHubApi;
   /** archive の置き場所を差し替える (テスト用) */
   archive?: Pick<ArchiveStore, "push">;
+  /** 手元のメモの待ち行列を差し替える (テスト用)。なければ環境変数から作る */
+  inbox?: Pick<InboxStore, "read" | "update">;
 }
 
 const USAGE = `使い方:
@@ -74,6 +78,8 @@ const USAGE = `使い方:
   --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)
 
 ${OPS_USAGE}
+
+${INBOX_USAGE}
 
 ${DICT_USAGE}
 
@@ -124,6 +130,8 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         manifest: { type: "boolean", default: false },
         stage: { type: "string" },
         "error-kind": { type: "string" },
+        vault: { type: "string" },
+        inbox: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -159,6 +167,17 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         now,
         log,
       });
+    }
+    if (command === "inbox" && rest.length === 1) {
+      return await runInboxCommand(
+        {
+          action: rest[0],
+          vault: values.vault,
+          inbox: values.inbox,
+          dryRun: values["dry-run"] || env.DRY_RUN === "true",
+        },
+        { env, now, log, store: cli.inbox },
+      );
     }
     if (command === "archive" && rest.length === 1) {
       return await runArchiveCommand(
@@ -254,6 +273,7 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
       chooser,
       usage: llmUsage,
       store,
+      inboxStore: cli.inbox,
       ...(cli.fetch ? { fetch: cli.fetch } : {}),
       ...(givenRunId === undefined && command === "generate"
         ? { runIdFor: (topicKey: string) => buildRunId(now(), topicKey) }

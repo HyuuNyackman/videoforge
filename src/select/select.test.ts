@@ -264,3 +264,62 @@ describe("点数", () => {
     expect(balanced.candidate.kind).toBe("article");
   });
 });
+
+describe("手元のメモの候補", () => {
+  const memo = (name: string) =>
+    article(`https://memo.example/${name}`, {
+      title: "公開の題",
+      publishedAt: "2026-06-01T00:00:00Z",
+    });
+  const news = ["a", "b", "c", "d", "e", "f"].map((n, i) => repo(n, 1000 - i * 100));
+
+  it("点数が低くても、LLM に渡す候補に枠が空き、あとは点数の順", async () => {
+    let seen: readonly Candidate[] = [];
+    const chooser: TopicChooser = {
+      id: "m",
+      choose: async (req) => {
+        seen = req.candidates;
+        return { key: req.candidates[0]!.key, reason: "r" };
+      },
+    };
+    const memos = [memo("1"), memo("2"), memo("3")];
+    await selectTopic(
+      input({
+        candidates: [...news, ...memos],
+        chooser,
+        reserved: new Set(memos.map((m) => m.key)),
+      }),
+    );
+    expect(seen).toHaveLength(5);
+    expect(seen.filter((c) => c.sourceId === "rss")).toHaveLength(2);
+    expect(seen.filter((c) => c.sourceId !== "rss").map((c) => c.key)).toEqual([
+      "github:o/a",
+      "github:o/b",
+      "github:o/c",
+    ]);
+  });
+
+  it("枠がなければ、メモの候補を無条件には優先しない", async () => {
+    const result = await selectTopic(input({ candidates: [...news, memo("1")] }));
+    expect(result.key).toBe("github:o/a");
+  });
+
+  it("選ばれなかったメモの候補のキー (URL) を、ログに出さない", async () => {
+    const lines: string[] = [];
+    const chooser: TopicChooser = {
+      id: "m",
+      choose: async () => {
+        throw new Error(`失敗 ${memo("1").key}`);
+      },
+    };
+    await selectTopic(
+      input({
+        candidates: [repo("a", 10), memo("1")],
+        chooser,
+        reserved: new Set([memo("1").key]),
+        log: (m) => lines.push(m),
+      }),
+    );
+    expect(lines.join("\n")).not.toContain("memo.example");
+  });
+});

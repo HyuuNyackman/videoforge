@@ -16,6 +16,7 @@ import type { TopicChooser } from "./model.js";
 import { selectTopic } from "./select.js";
 import type { VetConfig } from "./vet.js";
 import type { RepoFacts } from "../sources/index.js";
+import type { InboxCandidates } from "../inbox/index.js";
 
 export const CANDIDATES_FILE = "candidates.json";
 export const TOPIC_FILE = "topic.json";
@@ -44,6 +45,11 @@ export interface SelectDeps {
    * 指定すると、`selected` はこの関数の ID で記録し、同じ日の `selected` は除外に使わない。
    */
   runIdFor?: (topicKey: string) => string;
+  /**
+   * 手元のメモから作った候補。選ぶときだけ読み、`candidates.json` には書かない
+   * (メモの URL を、実行の成果物に残さないため)。鍵がないときなどは undefined を返す。
+   */
+  inbox?: (ctx: StageContext) => Promise<InboxCandidates | undefined>;
 }
 
 function sourceContext(deps: SelectDeps, ctx: StageContext): SourceContext {
@@ -98,8 +104,21 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
         .array(Candidate)
         .parse(JSON.parse(await readFile(join(ctx.runDir, CANDIDATES_FILE), "utf8")));
       const history = (await deps.readHistory?.()) ?? [];
+      let inbox: InboxCandidates | undefined;
+      try {
+        inbox = await deps.inbox?.(ctx);
+      } catch (error) {
+        // 理由には、メモの題・URL が入らない。メモの候補なしで続ける
+        ctx.log(
+          `警告: メモの候補を読めなかったので、ニュースだけで続けます: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+      if (inbox) ctx.log(`select: メモの候補 ${inbox.candidates.length} 件を加えます`);
       const picked = await selectTopic({
-        candidates,
+        reserved: new Set(inbox?.candidates.map((c) => c.key) ?? []),
+        candidates: [...candidates, ...(inbox?.candidates ?? [])],
         history,
         exclude: await deps.loadExclude(),
         dedupe: ctx.config.dedupe,
@@ -155,6 +174,15 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
           date: toDateString(now),
         }),
       );
+      try {
+        await inbox?.markUsed(picked.candidate.key, toDateString(now));
+      } catch (error) {
+        ctx.log(
+          `警告: メモを「使った」にできませんでした: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
       return outcome();
     },
   };
