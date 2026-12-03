@@ -146,7 +146,6 @@ describe("Gemini のスキーマの 400 と JSON モード", () => {
       .catch((e: unknown) => e);
     expect(rejected).toBeInstanceOf(LlmError);
     expect((rejected as LlmError).schemaRejected).toBe(true);
-    expect((rejected as LlmError).retryable).toBe(false);
     const other: unknown = await createGeminiClient({
       apiKey: "k",
       fetch: reply({ error: { message: "API key not valid" } }, 400),
@@ -181,35 +180,46 @@ describe("llmClientsFromEnv", () => {
   const ids = (clients: { id: string; model: string }[]) =>
     clients.map((client) => `${client.id}:${client.model}`);
 
-  it("既定は 4 Hydrogen → 3.8 Flash → 3.6 Flash → 3.5 Flash Lite の 4 つを 2 周で、Groq はない", () => {
-    const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g", GROQ_API_KEY: "q" });
-    const round = [
+  it("既定は Gemini 4 Hydrogen → Gemini 3.8 Flash → Claude Haiku 5.5 の 3 つを 1 周だけで、Groq はない", () => {
+    const clients = llmClientsFromEnv({
+      GEMINI_API_KEY: "g",
+      ANTHROPIC_API_KEY: "a",
+      GROQ_API_KEY: "q",
+    });
+    expect(ids(clients)).toEqual([
       "gemini:gemini-4-hydrogen",
       "gemini:gemini-3.8-flash",
-      "gemini:gemini-3.6-flash",
-      "gemini:gemini-3.5-flash-lite",
-    ];
-    expect(ids(clients)).toEqual([...round, ...round]);
-    expect(ids(clients).some((id) => id.startsWith("groq"))).toBe(false);
+      "claude:claude-haiku-5-5",
+    ]);
   });
 
   it("設定でモデルの順番を変えられる", () => {
     const clients = llmClientsFromEnv(
       { GEMINI_API_KEY: "g" },
-      {
-        settings: {
-          geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"],
-          retry: { retryWaitMs: 1, rounds: 1, roundGapMs: 1 },
-        },
-      },
+      { settings: { modelOrder: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] } },
     );
     expect(ids(clients)).toEqual(["gemini:gemini-3.1-flash-lite", "gemini:gemini-3.8-flash"]);
   });
 
-  it("キーがなければ空で、理由をログに出す", () => {
+  it("ANTHROPIC_API_KEY がなければ Claude を飛ばし、警告を出す。Gemini は残る", () => {
+    const log = vi.fn();
+    const clients = llmClientsFromEnv({ GEMINI_API_KEY: "g" }, { log });
+    expect(ids(clients)).toEqual(["gemini:gemini-4-hydrogen", "gemini:gemini-3.8-flash"]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("ANTHROPIC_API_KEY"));
+  });
+
+  it("GEMINI_API_KEY がなければ Gemini を飛ばし、Claude だけが残る", () => {
+    const log = vi.fn();
+    const clients = llmClientsFromEnv({ ANTHROPIC_API_KEY: "a" }, { log });
+    expect(ids(clients)).toEqual(["claude:claude-haiku-5-5"]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("GEMINI_API_KEY"));
+  });
+
+  it("どちらのキーもなければ空で、理由をログに出す", () => {
     const log = vi.fn();
     expect(llmClientsFromEnv({}, { log })).toEqual([]);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("GEMINI_API_KEY"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("ANTHROPIC_API_KEY"));
   });
 
   it("Hydrogen の thinking は既定で low、モデルごとの設定で変えられる", async () => {
@@ -228,7 +238,7 @@ describe("llmClientsFromEnv", () => {
       {
         fetch,
         settings: {
-          geminiModels: ["gemini-3.8-flash"],
+          modelOrder: ["gemini-3.8-flash"],
           models: { "gemini-3.8-flash": { thinkingLevel: "medium" } },
         },
       },
@@ -246,7 +256,7 @@ describe("llmClientsFromEnv", () => {
     });
     const [client] = llmClientsFromEnv(
       { GEMINI_API_KEY: "g" },
-      { fetch, settings: { geminiModels: ["gemini-3.6-flash"] } },
+      { fetch, settings: { modelOrder: ["gemini-3.8-flash"], models: {} } },
     );
     await client!.generateJson(request);
     const body = JSON.parse(
@@ -265,7 +275,7 @@ describe("llmClientsFromEnv", () => {
       {
         fetch,
         settings: {
-          geminiModels: ["gemini-4-hydrogen", "gemini-3.8-flash"],
+          modelOrder: ["gemini-4-hydrogen", "gemini-3.8-flash"],
           models: { "gemini-4-hydrogen": { timeoutMs: 12_345 } },
         },
       },

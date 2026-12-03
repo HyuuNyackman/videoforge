@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LlmError, LlmUsage, withRetry } from "../llm/index.js";
+import { LlmError, LlmUsage, withLimits } from "../llm/index.js";
 import { DEFAULT_MAX_CALLS_PER_MODEL, DEFAULT_MAX_CALLS_PER_RUN } from "../llm/models.js";
 import { QuotaExhaustedError, ScriptGenerationError } from "./generate.js";
 import { generateStagedScript } from "./pipeline.js";
@@ -51,46 +51,43 @@ describe("generateStagedScript", () => {
     expect(review).toContain("<draft>");
   });
 
-  it("構成の節がそろわないと、問題を添えて作り直す", async () => {
+  it("構成の節がそろわないと、次のモデルへ回り、問題を添えて頼む", async () => {
     const broken = structuredClone(stagedOutline);
     broken.sections[3]!.beat = "how"; // example が欠ける
-    const client = stagedClient("gemini", {
-      ...replies,
-      outline: [JSON.stringify(broken), JSON.stringify(stagedOutline)],
-    });
-    const result = await run([client]);
-    const prompts = client.seen.filter((r) => r.schemaName === "outline").map((r) => r.prompt);
+    const first = stagedClient("a", { ...replies, outline: [JSON.stringify(broken)] });
+    const second = stagedClient("b", replies);
+    const result = await run([first, second]);
+    const prompts = [...first.seen, ...second.seen]
+      .filter((r) => r.schemaName === "outline")
+      .map((r) => r.prompt);
     expect(prompts).toHaveLength(2);
     expect(prompts[0]).not.toContain("前回の出力の問題");
     expect(prompts[1]).toContain("節の型は、この順に");
+    expect(first.seen.filter((r) => r.schemaName === "outline")).toHaveLength(1);
     expect(result.stageAttempts.outline).toBe(2);
     expect(result.outline).toEqual(stagedOutline);
   });
 
-  it("材料にない種類を出典にした事実の一覧は作り直しになる", async () => {
+  it("材料にない種類を出典にした事実の一覧は、次のモデルへ回る", async () => {
     const bad = {
       facts: stagedFacts.facts.map((fact, i) => (i === 0 ? { ...fact, source: "release" } : fact)),
     };
-    const client = stagedClient("gemini", {
-      ...replies,
-      facts: [JSON.stringify(bad), JSON.stringify(stagedFacts)],
-    });
-    await run([client]);
-    const prompts = client.seen.filter((r) => r.schemaName === "facts").map((r) => r.prompt);
-    expect(prompts[1]).toContain("材料にない種類 (release)");
+    const first = stagedClient("a", { ...replies, facts: [JSON.stringify(bad)] });
+    const second = stagedClient("b", replies);
+    await run([first, second]);
+    const prompts = second.seen.filter((r) => r.schemaName === "facts").map((r) => r.prompt);
+    expect(prompts[0]).toContain("材料にない種類 (release)");
   });
 
-  it("書いた台本の節が構成と合わないと作り直す", async () => {
+  it("書いた台本の節が構成と合わないと、次のモデルへ回る", async () => {
     const short = stagedScript(topic.key);
     short.sections = short.sections.slice(0, 4);
     short.shorts.sectionIds = ["s3", "s4"];
-    const client = stagedClient("gemini", {
-      ...replies,
-      script: [JSON.stringify(short), JSON.stringify(stagedScript(topic.key))],
-    });
-    const result = await run([client]);
-    const prompts = client.seen.filter((r) => r.schemaName === "script").map((r) => r.prompt);
-    expect(prompts[1]).toContain("節の並びが構成と違います");
+    const first = stagedClient("a", { ...replies, script: [JSON.stringify(short)] });
+    const second = stagedClient("b", replies);
+    const result = await run([first, second]);
+    const prompts = second.seen.filter((r) => r.schemaName === "script").map((r) => r.prompt);
+    expect(prompts[0]).toContain("節の並びが構成と違います");
     expect(result.stageAttempts.write).toBe(2);
   });
 
@@ -142,21 +139,22 @@ describe("generateStagedScript", () => {
       expect(result.ungroundedNumbers).toEqual(["5000"]);
     });
 
-    it("見直しの台本が検査 (写し・侮辱の語) に落ちたら作り直し、通ったものを使う", async () => {
+    it("見直しの台本が検査 (写し・侮辱の語) に落ちたら次のモデルへ回り、通ったものを使う", async () => {
       const insulting = stagedScript(topic.key);
       insulting.sections[2]!.lines[0]!.text = "作者は無能なので使えません。";
       const good = stagedScript(topic.key);
       good.sections[2]!.lines[0]!.text = "向かない場面もあります。";
-      const client = stagedClient("gemini", {
+      const first = stagedClient("a", {
         ...replies,
-        review: [
-          JSON.stringify({ findings: [], script: insulting }),
-          JSON.stringify({ findings: [], script: good }),
-        ],
+        review: [JSON.stringify({ findings: [], script: insulting })],
       });
-      const result = await run([client], { policy: { insultTerms: ["無能"] } });
-      const prompts = client.seen.filter((r) => r.schemaName === "review").map((r) => r.prompt);
-      expect(prompts[1]).toContain("無能");
+      const second = stagedClient("b", {
+        ...replies,
+        review: [JSON.stringify({ findings: [], script: good })],
+      });
+      const result = await run([first, second], { policy: { insultTerms: ["無能"] } });
+      const prompts = second.seen.filter((r) => r.schemaName === "review").map((r) => r.prompt);
+      expect(prompts[0]).toContain("無能");
       expect(result.script.sections[2]!.lines[0]!.text).toBe("向かない場面もあります。");
       expect(result.stageAttempts.review).toBe(2);
     });
@@ -210,11 +208,7 @@ describe("generateStagedScript", () => {
     const bad = "{}";
     const wrapped = (usage: LlmUsage, client = stagedClient("gemini", replies)) => ({
       client,
-      wrapper: withRetry(client, {
-        policy: { retryWaitMs: 0, rounds: 1, roundGapMs: 0 },
-        usage,
-        sleep: async () => {},
-      }),
+      wrapper: withLimits(client, { usage }),
     });
 
     it("順調なら 4 回。選定の 1 回を足しても、回数の上限の中に収まる", async () => {
@@ -225,24 +219,20 @@ describe("generateStagedScript", () => {
       expect(usage.calls + 1).toBeLessThanOrEqual(DEFAULT_MAX_CALLS_PER_RUN);
     });
 
-    it("4 つの段階がすべて 1 回ずつ作り直しになっても、1 つのモデルの上限 (8 回) に収まる", async () => {
+    it("最初のモデルの出力が検査に落ちたら、次のモデルで続け、落ちたモデルは後の段階で呼ばない", async () => {
       const usage = new LlmUsage(DEFAULT_MAX_CALLS_PER_RUN, undefined, DEFAULT_MAX_CALLS_PER_MODEL);
-      const client = stagedClient("gemini", {
-        facts: [bad, replies.facts[0]!],
-        outline: [bad, replies.outline[0]!],
-        script: [bad, replies.script[0]!],
-        review: [bad, replies.review[0]!],
-      });
-      const { wrapper } = wrapped(usage, client);
-      const result = await run([wrapper]);
-      expect(result.attempts).toBe(8);
-      expect(usage.calls).toBe(8);
-      expect(usage.callsFor("gemini-model")).toBeLessThanOrEqual(DEFAULT_MAX_CALLS_PER_MODEL);
+      const first = wrapped(usage, stagedClient("a", { facts: [bad] }));
+      const second = wrapped(usage, stagedClient("b", replies));
+      const result = await run([first.wrapper, second.wrapper]);
+      expect(first.client.calls).toBe(1);
+      expect(second.client.calls).toBe(4);
+      expect(result.attempts).toBe(5);
+      expect(usage.calls).toBe(5);
       expect(result.review.applied).toBe(true);
     });
 
-    it("実行の上限の見積もり: 選定 1 回 + 4 段階の作り直しを含む最大 8 回が、上限に収まる", () => {
-      expect(1 + 4 * 2).toBeLessThanOrEqual(DEFAULT_MAX_CALLS_PER_RUN);
+    it("実行の上限の見積もり: 選定 1 回 + 4 段階が 3 つのモデルを 1 回ずつ回る最大 15 回が、上限に収まる", () => {
+      expect(1 + 4 * 3).toBeLessThanOrEqual(DEFAULT_MAX_CALLS_PER_RUN);
     });
 
     it("上限に達して見直しを呼べなくなっても、下書きで終わる", async () => {

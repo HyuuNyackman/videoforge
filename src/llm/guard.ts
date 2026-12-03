@@ -1,21 +1,18 @@
 import { DEFAULT_MAX_CALLS_PER_MODEL, DEFAULT_MAX_TOTAL_MS } from "./models.js";
-import { isWorthWaiting } from "./quota.js";
-import {
-  LlmError,
-  type LlmClient,
-  type LlmRequest,
-  type ResponseMode,
-  type RetryPolicy,
-} from "./types.js";
+import { LlmError, type LlmClient, type LlmRequest, type ResponseMode } from "./types.js";
 
-/** 1 回の実行で LLM を何回呼び、何回やり直したか。選定と台本で 1 つを共有する。 */
+/** 1 回の実行で LLM を何回呼んだか、何トークン使ったか。選定と台本で 1 つを共有する。 */
 export class LlmUsage {
   calls = 0;
-  retries = 0;
   /** 成功した回数 */
   successes = 0;
   /** 最後に成功したモデル */
   lastModel: string | undefined;
+  /** 成功したモデルの記録 (成功のたびに足す。段階ごとに切り出す) */
+  readonly successLog: string[] = [];
+  /** Claude が返した入力・出力のトークン数の合計 */
+  inputTokens = 0;
+  outputTokens = 0;
   /** 最後に成功した形 (簡単なスキーマか JSON モードか) */
   lastForm: ResponseMode | undefined;
   /** スキーマが API に断られて、JSON モードに落とした回数 */
@@ -38,6 +35,12 @@ export class LlmUsage {
     /** 1 つのモデルを呼ぶ回数の上限 */
     readonly maxCallsPerModel: number = DEFAULT_MAX_CALLS_PER_MODEL,
   ) {}
+
+  /** トークン数を足す (API がトークン数を返すモデルだけ) */
+  addTokens(inputTokens: number, outputTokens: number): void {
+    this.inputTokens += inputTokens;
+    this.outputTokens += outputTokens;
+  }
 
   /** そのモデルを、この実行で何回呼んだか */
   callsFor(model: string): number {
@@ -67,17 +70,21 @@ export class LlmUsage {
   /** 今の値。段階の前後で引いて、その段階の分を出す */
   snapshot(): {
     calls: number;
-    retries: number;
     successes: number;
     jsonModeFallbacks: number;
     exhaustedLogLength: number;
+    successLogLength: number;
+    inputTokens: number;
+    outputTokens: number;
   } {
     return {
       exhaustedLogLength: this.exhaustedLog.length,
+      successLogLength: this.successLog.length,
       calls: this.calls,
-      retries: this.retries,
       successes: this.successes,
       jsonModeFallbacks: this.jsonModeFallbacks,
+      inputTokens: this.inputTokens,
+      outputTokens: this.outputTokens,
     };
   }
 }
@@ -88,13 +95,17 @@ export function llmSince(
   before: ReturnType<LlmUsage["snapshot"]> | undefined,
 ):
   | {
+      /** この段階で最後に成功したモデル */
       model?: string;
+      /** この段階で成功したモデル (呼び出しの順。同じモデルは 1 つにまとめる) */
+      models?: string[];
+      /** Claude が返したトークン数 (使ったときだけ) */
+      tokens?: { input: number; output: number };
       schemaForm?: ResponseMode;
       jsonModeFallbacks?: number;
       /** 1 日の枠を使い切り、この段階で飛ばした (または使い切りを見つけた) モデル */
       quotaExhausted?: string[];
       calls: number;
-      retries: number;
     }
   | undefined {
   if (!usage || !before) return undefined;
@@ -103,36 +114,35 @@ export function llmSince(
   if (calls === 0 && exhausted.length === 0) return undefined;
   const succeeded = usage.successes > before.successes;
   const model = succeeded ? usage.lastModel : undefined;
+  const models = [...new Set(usage.successLog.slice(before.successLogLength))];
+  const input = usage.inputTokens - before.inputTokens;
+  const output = usage.outputTokens - before.outputTokens;
   const fallbacks = usage.jsonModeFallbacks - before.jsonModeFallbacks;
   return {
     ...(model ? { model } : {}),
+    ...(models.length > 0 ? { models } : {}),
+    ...(input > 0 || output > 0 ? { tokens: { input, output } } : {}),
     ...(succeeded && usage.lastForm ? { schemaForm: usage.lastForm } : {}),
     ...(fallbacks > 0 ? { jsonModeFallbacks: fallbacks } : {}),
     ...(exhausted.length > 0 ? { quotaExhausted: exhausted } : {}),
     calls,
-    retries: usage.retries - before.retries,
   };
 }
 
-export interface RetryOptions {
-  policy: RetryPolicy;
+export interface LimitOptions {
   usage: LlmUsage;
-  /** テストでは時間を進めるものに差し替える */
-  sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   log?: (message: string) => void;
 }
 
-const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** 使い切りで飛ばしたことを表す、やり直せない失敗 */
+/** 使い切りで飛ばしたことを表す失敗 */
 function quotaSkipped(label: string): LlmError {
   return new LlmError(`${label}: 1 日の無料枠を使い切っているので、この実行では使いません`, {
     quota: "exhausted",
   });
 }
 
-/** 時間の上限に達したことを表す、やり直せない失敗 */
+/** 時間の上限に達したことを表す失敗 */
 function budgetError(label: string, usage: LlmUsage): LlmError {
   return new LlmError(
     `${label}: LLM に使える時間の合計の上限 (${Math.round(usage.maxTotalMs / 1000)} 秒) に達したので止めます`,
@@ -140,18 +150,14 @@ function budgetError(label: string, usage: LlmUsage): LlmError {
 }
 
 /**
- * クライアントを包み、一時的な失敗 (503・1 分あたりの 429・タイムアウト・接続の失敗) のとき、
- * 同じモデルで `retryWaitMs` だけ待って 1 回だけやり直す。それでもだめなら投げて、呼ぶ側が次のモデルへ回る。
- * 429 は本文で見分ける。1 日の枠の使い切りは、やり直さず投げて、そのモデルをこの実行では使わない (2 周目も飛ばす)。
- * 1 分あたりの上限は、応答の `retryDelay` があればその分だけ、なければ `retryWaitMs` 待って 1 回やり直す。
- * 直らない失敗 (400 など) はやり直さず、すぐ投げる。
- * スキーマが API に断られたとき (`schemaRejected`) は、待たずに、同じモデルへ JSON モードで 1 回だけ送り直す。
- * これはやり直しの回数に数えない。同じスキーマ名は、次からは最初から JSON モードで送る。
- * 呼ぶ回数と、使う時間の合計は `usage` の上限まで。超えるときは投げる。
+ * クライアントを包み、1 回の実行の上限 (呼ぶ回数・モデルごとの回数・使う時間の合計) を守らせ、使った回数と時間を数える。
+ * 失敗しても、同じモデルでやり直さず待たずに投げる。次のモデルへ回すのは呼ぶ側。
+ * 429 は本文で見分け、1 日の枠の使い切りは、そのモデルをこの実行では呼ばない (API を呼ばず、回数にも数えない)。
+ * スキーマが API に断られたとき (`schemaRejected`) だけは、同じモデルへ JSON モードで 1 回送り直す
+ * (別の形の要求で、回数には数える)。同じスキーマ名は、次からは最初から JSON モードで送る。
  */
-export function withRetry(client: LlmClient, options: RetryOptions): LlmClient {
-  const { policy, usage } = options;
-  const sleep = options.sleep ?? realSleep;
+export function withLimits(client: LlmClient, options: LimitOptions): LlmClient {
+  const { usage } = options;
   const now = options.now ?? Date.now;
   const log = options.log ?? (() => {});
   const label = `${client.id}:${client.model}`;
@@ -170,7 +176,7 @@ export function withRetry(client: LlmClient, options: RetryOptions): LlmClient {
       let current: LlmRequest = jsonOnly.has(request.schemaName)
         ? { ...request, responseMode: "json" }
         : request;
-      for (let attempt = 0; ; attempt++) {
+      for (;;) {
         if (usage.remainingMs() <= 0) throw budgetError(label, usage);
         const reserved = usage.reserve(client.model);
         if (reserved === "run-limit") {
@@ -189,6 +195,7 @@ export function withRetry(client: LlmClient, options: RetryOptions): LlmClient {
           usage.elapsedMs += now() - startedAt;
           usage.successes++;
           usage.lastModel = client.model;
+          usage.successLog.push(client.model);
           usage.lastForm = current.responseMode ?? "schema";
           return text;
         } catch (error) {
@@ -204,74 +211,17 @@ export function withRetry(client: LlmClient, options: RetryOptions): LlmClient {
             usage.jsonModeFallbacks++;
             jsonOnly.add(request.schemaName);
             current = { ...request, responseMode: "json" };
-            attempt--;
             continue;
           }
           if (error instanceof LlmError && error.quota === "exhausted") {
             usage.markExhausted(client.model);
             log(
-              `llm: ${label} は 1 日の無料枠を使い切りました。この実行では、このモデルをやり直さず、2 周目でも使いません`,
-            );
-            throw error;
-          }
-          if (!(error instanceof LlmError) || !error.retryable) throw error;
-          const status = error.status ? { status: error.status } : {};
-          if (attempt >= 1) {
-            throw new LlmError(`${error.message} (1 回やり直しても直りませんでした)`, {
-              cause: error,
-              retryable: false,
-              ...status,
-            });
-          }
-          // 1 分あたりの上限で、応答が待ち時間を示したときは、その分だけ待つ
-          const waitMs = error.retryDelayMs ?? policy.retryWaitMs;
-          if (!isWorthWaiting(waitMs) || waitMs >= usage.remainingMs()) {
-            throw new LlmError(
-              `${error.message} (LLM に使える時間の合計の上限を超えるので、やり直しません)`,
-              { cause: error, retryable: false, ...status },
+              `llm: ${label} は 1 日の無料枠を使い切りました。この実行では、このモデルを使いません`,
             );
           }
-          log(
-            `llm: ${label} が一時的に失敗しました (${error.message})。${Math.round(waitMs / 1000)} 秒待ってやり直します`,
-          );
-          usage.retries++;
-          const waitStart = now();
-          await sleep(waitMs);
-          usage.elapsedMs += now() - waitStart;
+          throw error;
         }
       }
-    },
-  };
-}
-
-/**
- * 2 周目以降の最初のモデルを包む。最初の呼び出しの前に、周の間の待ち (`roundGapMs`) を入れる。
- * 待ちが残りの時間に収まらないときは、待たずに投げる。
- */
-export function withRoundGap(client: LlmClient, options: RetryOptions): LlmClient {
-  const { policy, usage } = options;
-  const sleep = options.sleep ?? realSleep;
-  const now = options.now ?? Date.now;
-  const log = options.log ?? (() => {});
-  const label = `${client.id}:${client.model}`;
-  return {
-    id: client.id,
-    model: client.model,
-    async generateJson(request: LlmRequest): Promise<string> {
-      if (usage.exhaustedModels.has(client.model)) {
-        // 使い切ったモデルのために周の間を待たない
-        usage.markExhausted(client.model);
-        log(`llm: ${label} は 1 日の無料枠を使い切っているので、この実行では使いません`);
-        throw quotaSkipped(label);
-      }
-      if (policy.roundGapMs >= usage.remainingMs()) throw budgetError(label, usage);
-      log(
-        `llm: すべてのモデルが失敗したので、${Math.round(policy.roundGapMs / 1000)} 秒待ってもう一周します`,
-      );
-      const waitStart = now();
-      await sleep(policy.roundGapMs);
-      usage.elapsedMs += now() - waitStart;
-      return client.generateJson(request);
     },
   };
 }

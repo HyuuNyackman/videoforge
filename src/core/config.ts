@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import {
-  DEFAULT_GEMINI_MODELS,
+  DEFAULT_MODEL_ORDER,
   DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MODEL_SETTINGS,
   DEFAULT_MAX_TOTAL_MS,
-  DEFAULT_RETRY_POLICY,
+  providerOf,
 } from "../llm/models.js";
 
 /** 設定の値が足りない、または型が違うときのエラー。 */
@@ -48,38 +48,34 @@ export const Config = z.strictObject({
   llm: z
     .strictObject({
       /**
-       * 使う Gemini のモデルの API 名を、使う順に並べる。一時的な失敗は同じモデルで待ってやり直し、
-       * それでもだめなとき (と、400 などの直らない失敗) は次のモデルへ回る。無料枠の回数はモデルごとに別。
+       * 使うモデルの API 名を、使う順に並べる。名前の頭 (`gemini-`・`claude-`) で提供元を決める。
+       * 各モデルは 1 回の呼び出しにつき 1 度だけ試し、失敗したら次へ回る (同じモデルでのやり直し・待ち・周回はしない)。
+       * キーがない提供元のモデルは飛ばす。Gemini の無料枠の回数は、モデルごとに別。
        */
-      geminiModels: z
+      modelOrder: z
         .array(z.string().min(1))
         .min(1)
         .refine((models) => new Set(models).size === models.length, "同じモデルを 2 回書けません")
-        .default([...DEFAULT_GEMINI_MODELS]),
-      /** モデルごとの thinking の水準とタイムアウト。書いていないモデルは、モデルの既定と全体の既定 */
+        .refine(
+          (models) => models.every((model) => providerOf(model) !== undefined),
+          "モデル名は gemini- か claude- で始めてください",
+        )
+        .default([...DEFAULT_MODEL_ORDER]),
+      /** モデルごとの thinking (Gemini)・effort (Claude) とタイムアウト。書いていないモデルは、モデルの既定と全体の既定 */
       models: z
         .record(
           z.string().min(1),
           z.strictObject({
-            /** thinking の水準 (`low`・`medium`・`high` など。モデルが対応するもの) */
+            /** Gemini の thinking の水準 (`low`・`medium`・`high` など。モデルが対応するもの) */
             thinkingLevel: z.string().min(1).optional(),
+            /** Claude の effort (`output_config.effort`) */
+            effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
             /** 1 回の呼び出しを待つ上限 (ミリ秒) */
             timeoutMs: z.number().int().positive().optional(),
           }),
         )
         .default({ ...DEFAULT_MODEL_SETTINGS }),
-      /** 一時的な失敗 (503・429・タイムアウト・接続の失敗) のやり直し */
-      retry: z
-        .strictObject({
-          /** 同じモデルでやり直す前に 1 回だけ待つ時間 (ミリ秒) */
-          retryWaitMs: z.number().int().nonnegative().default(DEFAULT_RETRY_POLICY.retryWaitMs),
-          /** モデルを順に試す周の数。すべてだめなら、間を空けてもう一周する */
-          rounds: z.number().int().positive().default(DEFAULT_RETRY_POLICY.rounds),
-          /** 周と周の間に待つ時間 (ミリ秒) */
-          roundGapMs: z.number().int().nonnegative().default(DEFAULT_RETRY_POLICY.roundGapMs),
-        })
-        .prefault({}),
-      /** 1 回の実行で LLM を API に実際に送る回数の上限 (やり直しを含む)。無料枠は 1 日にモデルごと 20 回 */
+      /** 1 回の実行で LLM を API に実際に送る回数の上限。Gemini の無料枠は 1 日にモデルごと 20 回 */
       maxCallsPerRun: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_RUN),
       /** 1 回の実行で、1 つのモデルを呼ぶ回数の上限 */
       maxCallsPerModel: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_MODEL),

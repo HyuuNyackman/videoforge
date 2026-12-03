@@ -12,11 +12,20 @@ export const StageRecord = z.object({
   finishedAt: z.iso.datetime({ offset: true }),
   /** dry-run で動かした記録。本番の実行では「終わった」と数えない */
   dryRun: z.boolean(),
-  /** LLM を使った段階の記録。成功したモデルと、呼んだ回数・やり直した回数 */
+  /** LLM を使った段階の記録。書いたモデルと、呼んだ回数、Claude のトークン数 */
   llm: z
     .object({
-      /** 成功したモデル。1 回も成功しなかったときは省く */
+      /** 最後に成功したモデル。1 回も成功しなかったときは省く */
       model: z.string().min(1).optional(),
+      /** この段階で成功したモデル (呼び出しの順)。台本の段階は、モデルが途中で替わることがある */
+      models: z.array(z.string().min(1)).min(1).optional(),
+      /** Claude が返した入力・出力のトークン数。Claude を呼ばなかった段階は省く */
+      tokens: z
+        .object({
+          input: z.number().int().nonnegative(),
+          output: z.number().int().nonnegative(),
+        })
+        .optional(),
       /** 成功した形。`schema` は簡単にしたスキーマ、`json` は JSON モード */
       schemaForm: z.enum(["schema", "json"]).optional(),
       /** スキーマが API に断られて JSON モードに落とした回数。なければ省く */
@@ -24,7 +33,6 @@ export const StageRecord = z.object({
       /** 1 日の無料枠を使い切り、この段階で飛ばした (または使い切りを見つけた) モデル。なければ省く */
       quotaExhausted: z.array(z.string().min(1)).min(1).optional(),
       calls: z.number().int().nonnegative(),
-      retries: z.number().int().nonnegative(),
     })
     .optional(),
 });

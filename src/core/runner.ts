@@ -22,7 +22,15 @@ export interface StageContext {
  */
 /** 段階が `manifest.json` に残したい情報 */
 export interface StageOutcome {
-  llm?: { model?: string; calls: number; retries: number };
+  llm?: {
+    model?: string;
+    models?: string[];
+    tokens?: { input: number; output: number };
+    schemaForm?: "schema" | "json";
+    jsonModeFallbacks?: number;
+    quotaExhausted?: string[];
+    calls: number;
+  };
 }
 
 export interface StageDefinition {

@@ -1,43 +1,41 @@
+import { createClaudeClient } from "./claude.js";
 import { createGeminiClient } from "./gemini.js";
+import { LlmUsage, withLimits } from "./guard.js";
 import {
-  DEFAULT_GEMINI_MODELS,
   DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MAX_TOTAL_MS,
+  DEFAULT_MODEL_ORDER,
   DEFAULT_MODEL_SETTINGS,
-  DEFAULT_RETRY_POLICY,
+  estimateClaudeCostUsd,
+  providerOf,
 } from "./models.js";
-import { LlmUsage, withRetry, withRoundGap } from "./retry.js";
 import type { FetchFn, LlmClient, LlmSettings } from "./types.js";
 
 export interface LlmClientOptions {
-  /** 設定の `llm`。省くと既定 (モデルの順・thinking・タイムアウト・やり直し) */
+  /** 設定の `llm`。省くと既定 (モデルの順・thinking・effort・タイムアウト) */
   settings?: Partial<LlmSettings>;
   /** 呼んだ回数を数える。選定と台本で同じものを渡すと、上限を共有する。省くと、この呼び出しだけの上限 */
   usage?: LlmUsage;
+  /** Gemini の呼び出しに使う `fetch` (テストで差し替える) */
   fetch?: FetchFn;
-  sleep?: (ms: number) => Promise<void>;
+  /** Claude の呼び出しに使う `fetch` (テストで差し替える) */
+  claudeFetch?: FetchFn;
   now?: () => number;
   log?: (message: string) => void;
 }
 
 /**
  * 環境変数のキーから、使えるクライアントを使う順に作る。
- * Gemini は `geminiModels` の順に 1 モデル 1 クライアント。無料枠の回数がモデルごとに別なので、
- * 一時的な失敗は同じモデルで 1 回だけ待ってやり直し、だめなら次のモデルへ回る。
- * すべてだめなら、同じ並びを `retry.rounds` の周の数だけ繰り返す (返す配列は、その周の分を並べたもの)。
- * キーがないときは作らない (空の配列)。
+ * `modelOrder` (既定は Gemini 4 Hydrogen → Gemini 3.8 Flash → Claude Haiku 5.5) の順に、1 モデル 1 クライアント。
+ * 各クライアントは 1 回の呼び出しにつき 1 度だけ試す。失敗したら、呼ぶ側が次のクライアントへ回す。
+ * キーがない提供元のモデルは飛ばして、警告を出す。1 つも作れないときは空の配列。
  */
 export function llmClientsFromEnv(
   env: Record<string, string | undefined>,
   options: LlmClientOptions = {},
 ): LlmClient[] {
-  if (!env.GEMINI_API_KEY) {
-    options.log?.("GEMINI_API_KEY がないので Gemini は使いません");
-    return [];
-  }
   const settings = options.settings ?? {};
-  const retry = settings.retry ?? DEFAULT_RETRY_POLICY;
   const usage =
     options.usage ??
     new LlmUsage(
@@ -46,31 +44,63 @@ export function llmClientsFromEnv(
       settings.maxCallsPerModel ?? DEFAULT_MAX_CALLS_PER_MODEL,
     );
   const modelSettings = settings.models ?? DEFAULT_MODEL_SETTINGS;
-  const wrapOptions = {
-    policy: retry,
+  const limitOptions = {
     usage,
-    ...(options.sleep ? { sleep: options.sleep } : {}),
     ...(options.now ? { now: options.now } : {}),
     ...(options.log ? { log: options.log } : {}),
   };
-  const round = (settings.geminiModels ?? DEFAULT_GEMINI_MODELS).map((model) =>
-    withRetry(
-      createGeminiClient({
-        apiKey: env.GEMINI_API_KEY!,
-        model,
-        thinkingLevel: modelSettings[model]?.thinkingLevel,
-        timeoutMs: modelSettings[model]?.timeoutMs,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
-      }),
-      wrapOptions,
-    ),
-  );
-  // 周の数だけ同じ並びを繰り返す。2 周目以降の最初のモデルには、周の間の待ちを付ける
+  const warned = new Set<string>();
+  const warnOnce = (message: string) => {
+    if (warned.has(message)) return;
+    warned.add(message);
+    options.log?.(message);
+  };
   const clients: LlmClient[] = [];
-  for (let r = 0; r < retry.rounds; r++) {
-    round.forEach((client, i) =>
-      clients.push(r > 0 && i === 0 ? withRoundGap(client, wrapOptions) : client),
-    );
+  for (const model of settings.modelOrder ?? DEFAULT_MODEL_ORDER) {
+    const provider = providerOf(model);
+    if (provider === "gemini") {
+      if (!env.GEMINI_API_KEY) {
+        warnOnce("警告: GEMINI_API_KEY がないので Gemini は使いません");
+        continue;
+      }
+      clients.push(
+        withLimits(
+          createGeminiClient({
+            apiKey: env.GEMINI_API_KEY,
+            model,
+            thinkingLevel: modelSettings[model]?.thinkingLevel,
+            timeoutMs: modelSettings[model]?.timeoutMs,
+            ...(options.fetch ? { fetch: options.fetch } : {}),
+          }),
+          limitOptions,
+        ),
+      );
+    } else if (provider === "anthropic") {
+      if (!env.ANTHROPIC_API_KEY) {
+        warnOnce("警告: ANTHROPIC_API_KEY がないので Claude は使いません");
+        continue;
+      }
+      clients.push(
+        withLimits(
+          createClaudeClient({
+            apiKey: env.ANTHROPIC_API_KEY,
+            model,
+            effort: modelSettings[model]?.effort,
+            timeoutMs: modelSettings[model]?.timeoutMs,
+            onUsage: ({ inputTokens, outputTokens }) => {
+              usage.addTokens(inputTokens, outputTokens);
+              options.log?.(
+                `llm: claude:${model} の使用量 入力 ${inputTokens} / 出力 ${outputTokens} トークン (概算 $${estimateClaudeCostUsd(inputTokens, outputTokens).toFixed(4)})`,
+              );
+            },
+            ...(options.claudeFetch ? { fetch: options.claudeFetch } : {}),
+          }),
+          limitOptions,
+        ),
+      );
+    } else {
+      warnOnce(`警告: 提供元が分からないモデルは使いません: ${model}`);
+    }
   }
   return clients;
 }

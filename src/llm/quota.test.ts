@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { classifyQuota429, createGeminiClient, LlmError, parseRetryDelay } from "./index.js";
+import { classifyQuota429, createGeminiClient, LlmError } from "./index.js";
 
 const body = (details: unknown[]) =>
   JSON.stringify({
@@ -28,12 +28,12 @@ describe("classifyQuota429", () => {
     ).toEqual({ kind: "exhausted" });
   });
 
-  it("1 分あたりは rate で、retryDelay をミリ秒で返す", () => {
+  it("1 分あたりは rate", () => {
     expect(
       classifyQuota429(
         body([failure("GenerateRequestsPerMinutePerProjectPerModel-FreeTier"), retryInfo("28s")]),
       ),
-    ).toEqual({ kind: "rate", retryDelayMs: 28_000 });
+    ).toEqual({ kind: "rate" });
     expect(
       classifyQuota429(body([failure("GenerateContentInputTokensPerModelPerMinute-FreeTier")])),
     ).toEqual({ kind: "rate" });
@@ -52,15 +52,6 @@ describe("classifyQuota429", () => {
   });
 });
 
-describe("parseRetryDelay", () => {
-  it("秒の文字列だけを読む", () => {
-    expect(parseRetryDelay("28s")).toBe(28_000);
-    expect(parseRetryDelay("0.5s")).toBe(500);
-    expect(parseRetryDelay("28")).toBeUndefined();
-    expect(parseRetryDelay(28)).toBeUndefined();
-  });
-});
-
 describe("Gemini の 429", () => {
   const request = { system: "s", prompt: "p", jsonSchema: {}, schemaName: "x" };
   const call = async (text: string) => {
@@ -70,17 +61,12 @@ describe("Gemini の 429", () => {
       .catch((e: unknown) => e as LlmError);
   };
 
-  it("1 日の使い切りはやり直せない失敗、1 分あたりはやり直せる失敗になる", async () => {
+  it("1 日の使い切りと 1 分あたりの上限を見分ける", async () => {
     const daily = await call(body([failure("GenerateRequestsPerDayPerProjectPerModel-FreeTier")]));
-    expect(daily).toMatchObject({ status: 429, quota: "exhausted", retryable: false });
+    expect(daily).toMatchObject({ status: 429, quota: "exhausted" });
     const perMinute = await call(
       body([failure("GenerateRequestsPerMinutePerProjectPerModel-FreeTier"), retryInfo("7s")]),
     );
-    expect(perMinute).toMatchObject({
-      status: 429,
-      quota: "rate",
-      retryable: true,
-      retryDelayMs: 7000,
-    });
+    expect(perMinute).toMatchObject({ status: 429, quota: "rate" });
   });
 });

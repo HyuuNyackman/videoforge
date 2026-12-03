@@ -52,17 +52,20 @@ export const DRAFT_FILE = "script.draft.json";
 export const REVIEW_FILE = "script.review.json";
 
 export interface ScriptStageDeps {
-  /** `GEMINI_API_KEY` を読む。dry-run では読まない */
+  /** `GEMINI_API_KEY`・`ANTHROPIC_API_KEY` を読む。dry-run では読まない */
   env: Record<string, string | undefined>;
   dictionaryPath?: string;
   /** 台本の検査の設定のファイル。省くと `config/script-policy.json` */
   policyPath?: string;
+  /** Gemini の呼び出しに使う `fetch`。テストで差し替える */
   fetch?: FetchFn;
-  /** 設定の `llm` (モデルの順・thinking・タイムアウト・やり直し)。省くと既定 */
+  /** Claude の呼び出しに使う `fetch`。テストで差し替える */
+  claudeFetch?: FetchFn;
+  /** 設定の `llm` (モデルの順・thinking・effort・タイムアウト)。省くと既定 */
   llm?: Partial<LlmSettings>;
   /** 選定と共有する、LLM を呼んだ回数の記録。省くと台本だけで数える */
   usage?: LlmUsage;
-  /** やり直しの待ち。テストで時間を進めるときに差し替える */
+  /** 記事のページを取るときの待ち。テストで時間を進めるときに差し替える */
   sleep?: (ms: number) => Promise<void>;
   /** 記事の本文を取る HTTP の呼び出し。省くと `fetch`。テストで差し替える */
   articleFetch?: typeof fetch;
@@ -86,11 +89,11 @@ function clientsForRun(
     log,
     ...(deps.llm ? { settings: deps.llm } : {}),
     usage,
-    ...(deps.sleep ? { sleep: deps.sleep } : {}),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
+    ...(deps.claudeFetch ? { claudeFetch: deps.claudeFetch } : {}),
   });
   if (clients.length === 0) {
-    throw new ScriptGenerationError("GEMINI_API_KEY が要ります");
+    throw new ScriptGenerationError("GEMINI_API_KEY か ANTHROPIC_API_KEY が要ります");
   }
   return clients;
 }

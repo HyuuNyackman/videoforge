@@ -1,6 +1,6 @@
 import { LLM_TIMEOUT_MS } from "./models.js";
 import { classifyQuota429 } from "./quota.js";
-import { isRetryableStatus, LlmError, type FetchFn } from "./types.js";
+import { LlmError, type FetchFn } from "./types.js";
 
 /** JSON を POST して JSON を受け取る。失敗は `LlmError` (キーは本文にもメッセージにも含めない)。 */
 export async function postJson(
@@ -20,7 +20,7 @@ export async function postJson(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    throw new LlmError(`${label}: 通信に失敗しました`, { cause: error, retryable: true });
+    throw new LlmError(`${label}: 通信に失敗しました`, { cause: error });
   }
   const text = await response.text();
   if (!response.ok) {
@@ -28,9 +28,7 @@ export async function postJson(
     const quota = response.status === 429 ? classifyQuota429(text) : undefined;
     throw new LlmError(`${label}: HTTP ${response.status} ${text.slice(0, 200)}`, {
       status: response.status,
-      retryable: quota ? quota.kind === "rate" : isRetryableStatus(response.status),
       ...(quota ? { quota: quota.kind } : {}),
-      ...(quota?.retryDelayMs !== undefined ? { retryDelayMs: quota.retryDelayMs } : {}),
     });
   }
   try {

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { fixtureScript } from "./fixture.js";
 import { generateScript, QuotaExhaustedError, ScriptGenerationError } from "./generate.js";
-import { LlmError, LlmUsage, llmClientsFromEnv, withRetry, type LlmRequest } from "../llm/index.js";
+import {
+  LlmError,
+  LlmUsage,
+  llmClientsFromEnv,
+  withLimits,
+  type LlmRequest,
+} from "../llm/index.js";
 import { emptyDictionary, mockClient, topic } from "./testing.js";
 
 const good = JSON.stringify(fixtureScript(topic.key));
@@ -19,11 +25,7 @@ function wrapped(replies: (string | Error)[]) {
     return original(request);
   };
   const usage = new LlmUsage(16);
-  const client = withRetry(inner, {
-    policy: { retryWaitMs: 0, rounds: 1, roundGapMs: 0 },
-    usage,
-    sleep: async () => {},
-  });
+  const client = withLimits(inner, { usage });
   return { client, seen, usage };
 }
 
@@ -40,16 +42,17 @@ describe("generateScript: スキーマの 400 と JSON モード", () => {
     expect(t.usage.lastForm).toBe("json");
   });
 
-  it("JSON モードの出力が Zod に落ちたら、作り直す (最初から JSON モードで送る)", async () => {
-    const t = wrapped([rejected(), invalid, good]);
+  it("JSON モードの出力が Zod に落ちたら、同じモデルでは作り直さず、次のモデルへ回る", async () => {
+    const t = wrapped([rejected(), invalid]);
+    const next = mockClient("next", [good]);
     const result = await generateScript({
-      clients: [t.client],
+      clients: [t.client, next],
       topic,
       dictionary: emptyDictionary,
     });
+    expect(result.client).toBe("next");
     expect(result.attempts).toBe(2);
-    expect(t.seen.map((r) => r.responseMode)).toEqual([undefined, "json", "json"]);
-    expect(t.seen[2]!.prompt).toContain("前回の出力の問題");
+    expect(t.seen.map((r) => r.responseMode)).toEqual([undefined, "json"]);
   });
 });
 
@@ -63,7 +66,7 @@ describe("generateScript", () => {
     expect(result.report.proposals).toEqual([{ surface: "Zod", reading: "ゾッド" }]);
   });
 
-  it("検証に落ちたら 1 回だけ作り直す", async () => {
+  it("検証に落ちたら、同じモデルでは作り直さず、次のモデルへ回る", async () => {
     const gemini = mockClient("gemini", [invalid, good]);
     const groq = mockClient("groq", [good]);
     const result = await generateScript({
@@ -71,22 +74,9 @@ describe("generateScript", () => {
       topic,
       dictionary: emptyDictionary,
     });
-    expect(result.client).toBe("gemini");
-    expect(gemini.calls).toBe(2);
-    expect(groq.calls).toBe(0);
-  });
-
-  it("1 つ目が作り直しても落ちたら、2 つ目のモデルへ回る", async () => {
-    const gemini = mockClient("gemini", [invalid, "not json", good]);
-    const groq = mockClient("groq", [good]);
-    const result = await generateScript({
-      clients: [gemini, groq],
-      topic,
-      dictionary: emptyDictionary,
-    });
-    expect(gemini.calls).toBe(2);
+    expect(gemini.calls).toBe(1);
     expect(result.client).toBe("groq");
-    expect(result.attempts).toBe(3);
+    expect(result.attempts).toBe(2);
   });
 
   it("通信の失敗は作り直さず、すぐ次へ回る", async () => {
@@ -101,23 +91,27 @@ describe("generateScript", () => {
     expect(result.client).toBe("groq");
   });
 
-  it("写しの検査に落ちた台本は作り直しになり、問題がプロンプトに入る", async () => {
+  it("写しの検査に落ちた台本は次のモデルへ回り、問題がそのプロンプトに入る", async () => {
     const copiedText = "これは写しの文です。".repeat(4);
     const copied = fixtureScript(topic.key);
     copied.sections[1]!.lines[0]!.text = copiedText;
     const prompts: string[] = [];
-    const gemini = mockClient("gemini", [JSON.stringify(copied), good]);
-    const original = gemini.generateJson.bind(gemini);
-    gemini.generateJson = async (request) => {
-      prompts.push(request.prompt);
-      return original(request);
-    };
+    const gemini = mockClient("gemini", [JSON.stringify(copied)]);
+    const next = mockClient("next", [good]);
+    for (const client of [gemini, next]) {
+      const original = client.generateJson.bind(client);
+      client.generateJson = async (request) => {
+        prompts.push(request.prompt);
+        return original(request);
+      };
+    }
     await generateScript({
-      clients: [gemini],
+      clients: [gemini, next],
       topic: { ...topic, excerpt: copiedText },
       dictionary: emptyDictionary,
     });
-    expect(gemini.calls).toBe(2);
+    expect(gemini.calls).toBe(1);
+    expect(next.calls).toBe(1);
     expect(prompts[0]).not.toContain("前回の出力の問題");
     expect(prompts[1]).toContain("30 字以上同じ文字列");
   });
@@ -144,23 +138,26 @@ describe("generateScript", () => {
     expect(prompts[1]).toContain("1 文は 30 字ほどまでにする");
   });
 
-  it("侮辱の語がある台本は作り直しになり、問題がプロンプトに入る", async () => {
+  it("侮辱の語がある台本は次のモデルへ回り、問題がそのプロンプトに入る", async () => {
     const insulting = fixtureScript(topic.key);
     insulting.sections[1]!.lines[0]!.text = "作者は無能なので、これは使うべきではありません。";
     const prompts: string[] = [];
-    const gemini = mockClient("gemini", [JSON.stringify(insulting), good]);
-    const original = gemini.generateJson.bind(gemini);
-    gemini.generateJson = async (request) => {
-      prompts.push(request.prompt);
-      return original(request);
-    };
+    const gemini = mockClient("gemini", [JSON.stringify(insulting)]);
+    const next = mockClient("next", [good]);
+    for (const client of [gemini, next]) {
+      const original = client.generateJson.bind(client);
+      client.generateJson = async (request) => {
+        prompts.push(request.prompt);
+        return original(request);
+      };
+    }
     const result = await generateScript({
-      clients: [gemini],
+      clients: [gemini, next],
       topic,
       dictionary: emptyDictionary,
       policy: { insultTerms: ["無能"] },
     });
-    expect(gemini.calls).toBe(2);
+    expect(gemini.calls).toBe(1);
     expect(result.attempts).toBe(2);
     expect(prompts[1]).toContain("無能");
   });
@@ -180,7 +177,7 @@ describe("generateScript", () => {
   });
 
   it("全部のクライアントが落ちたら ScriptGenerationError", async () => {
-    const a = mockClient("gemini", [invalid, invalid]);
+    const a = mockClient("gemini", [invalid]);
     const b = mockClient("groq", [new LlmError("HTTP 500")]);
     await expect(
       generateScript({ clients: [a, b], topic, dictionary: emptyDictionary }),
@@ -216,9 +213,19 @@ describe("generateScript", () => {
     expect(prompts[0]).not.toContain("ピーエヌピーエム");
   });
 
-  describe("Gemini のモデルの切り替え (fetch のモック)", () => {
+  describe("モデルの切り替え (fetch のモック)", () => {
     const geminiBody = (text: string) => ({
       candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
+    });
+    const claudeBody = (text: string) => ({
+      id: "msg_1",
+      type: "message",
+      role: "assistant",
+      model: "claude-haiku-5-5",
+      content: [{ type: "text", text }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 5 },
     });
     /** 1 分あたりの上限の 429 の本文 */
     const perMinute = JSON.stringify({
@@ -246,8 +253,25 @@ describe("generateScript", () => {
       };
       return { fetch, called };
     };
+    /** Claude の呼び出し。`status` が 200 なら成功 */
+    const fakeClaude = (status: number) => {
+      const called: string[] = [];
+      const claudeFetch = async () => {
+        called.push("claude-haiku-5-5");
+        return new Response(
+          JSON.stringify(
+            status === 200
+              ? claudeBody(good)
+              : { type: "error", error: { type: "api_error", message: "x" } },
+          ),
+          { status, headers: { "content-type": "application/json" } },
+        );
+      };
+      return { claudeFetch, called };
+    };
+    const env = { GEMINI_API_KEY: "k", ANTHROPIC_API_KEY: "a" };
 
-    it("本文が読めない 429 は使い切りとして、やり直さず次のモデルへ回る", async () => {
+    it("本文が読めない 429 は使い切りとして、次のモデルへ回る", async () => {
       const fetch = async (url: string) => {
         const model = /models\/([^:]+):/.exec(url)?.[1] ?? "";
         called.push(model);
@@ -256,47 +280,52 @@ describe("generateScript", () => {
           : new Response("{}", { status: 429 });
       };
       const called: string[] = [];
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
+      const clients = llmClientsFromEnv(env, { fetch });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
       expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
       expect(result.model).toBe("gemini-3.8-flash");
     });
 
-    it("1 つ目のモデルが 1 分あたりの 429 のままなら、やり直してから 2 つ目のモデルで成功する", async () => {
+    it("1 つ目のモデルが 1 分あたりの 429 でも、待たずに 1 回だけ呼んで 2 つ目のモデルで成功する", async () => {
       const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 429, "gemini-3.8-flash": 200 });
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
+      const clients = llmClientsFromEnv(env, { fetch });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      expect(called).toEqual([...Array(2).fill("gemini-4-hydrogen"), "gemini-3.8-flash"]);
+      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
       expect(result.client).toBe("gemini");
       expect(result.model).toBe("gemini-3.8-flash");
     });
 
-    it("5xx はやり直してから次のモデルへ回る (4 つ目のモデルまで)", async () => {
-      const { fetch, called } = fakeFetch({ "gemini-3.5-flash-lite": 200 });
-      const geminiModels = [
-        "gemini-4-hydrogen",
-        "gemini-3.8-flash",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash-lite",
-      ];
-      const clients = llmClientsFromEnv(
-        { GEMINI_API_KEY: "k" },
-        { fetch, sleep: async () => {}, settings: { geminiModels } },
-      );
+    it("Gemini の 2 つが 503 なら、順に 1 回ずつ呼んで、最後の Claude で成功する", async () => {
+      const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 503, "gemini-3.8-flash": 503 });
+      const claude = fakeClaude(200);
+      const clients = llmClientsFromEnv(env, { fetch, claudeFetch: claude.claudeFetch });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      // 5xx はそれぞれ 1 回 + 1 回やり直してから次へ回る
-      expect(called).toEqual([
-        ...Array(2).fill("gemini-4-hydrogen"),
-        ...Array(2).fill("gemini-3.8-flash"),
-        ...Array(2).fill("gemini-3.6-flash"),
-        "gemini-3.5-flash-lite",
-      ]);
-      expect(result.model).toBe("gemini-3.5-flash-lite");
+      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
+      expect(claude.called).toEqual(["claude-haiku-5-5"]);
+      expect(result.client).toBe("claude");
+      expect(result.model).toBe("claude-haiku-5-5");
     });
 
-    it("4 つともやり直しても失敗したら、モデル名と理由を並べて止まる", async () => {
+    it("Gemini の出力が検査に落ちたら、次のモデルへ進み、順どおり 1 回ずつ呼ぶ", async () => {
+      const called: string[] = [];
+      const fetch = async (url: string) => {
+        const model = /models\/([^:]+):/.exec(url)?.[1] ?? "";
+        called.push(model);
+        return new Response(
+          JSON.stringify(geminiBody(model === "gemini-3.8-flash" ? good : invalid)),
+          { status: 200 },
+        );
+      };
+      const clients = llmClientsFromEnv(env, { fetch });
+      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
+      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
+      expect(result.model).toBe("gemini-3.8-flash");
+    });
+
+    it("3 つとも失敗したら、モデル名と理由を並べて止まり、各モデルを 1 回しか呼ばない", async () => {
       const { fetch, called } = fakeFetch({});
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
+      const claude = fakeClaude(529);
+      const clients = llmClientsFromEnv(env, { fetch, claudeFetch: claude.claudeFetch });
       const error: unknown = await generateScript({
         clients,
         topic,
@@ -304,73 +333,33 @@ describe("generateScript", () => {
       }).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ScriptGenerationError);
       const message = (error as Error).message;
-      for (const model of [
-        "gemini-4-hydrogen",
-        "gemini-3.8-flash",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash-lite",
-      ]) {
+      for (const model of ["gemini-4-hydrogen", "gemini-3.8-flash", "claude-haiku-5-5"]) {
         expect(message).toContain(model);
       }
-      expect(message).toContain("4 個のモデルがすべて失敗");
+      expect(message).toContain("3 個のモデルがすべて失敗");
       expect(message).not.toContain("GROQ");
-      // 500 はやり直す。1 周で 1 モデル 2 回ずつ、2 周で 16 回。実行の上限 (16 回) に収まる
-      expect(called).toHaveLength(16);
+      expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
+      expect(claude.called).toHaveLength(1);
     });
 
-    it("400 はやり直さず次のモデルへ回る", async () => {
+    it("ANTHROPIC_API_KEY がなければ、Claude を呼ばずに Gemini の 2 つだけで止まる", async () => {
+      const { fetch, called } = fakeFetch({});
+      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch });
+      const error: unknown = await generateScript({
+        clients,
+        topic,
+        dictionary: emptyDictionary,
+      }).catch((e: unknown) => e);
+      expect((error as Error).message).toContain("2 個のモデルがすべて失敗");
+      expect(called).toHaveLength(2);
+    });
+
+    it("400 は次のモデルへ回る", async () => {
       const { fetch, called } = fakeFetch({ "gemini-4-hydrogen": 400, "gemini-3.8-flash": 200 });
-      const clients = llmClientsFromEnv({ GEMINI_API_KEY: "k" }, { fetch, sleep: async () => {} });
+      const clients = llmClientsFromEnv(env, { fetch });
       const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
       expect(called).toEqual(["gemini-4-hydrogen", "gemini-3.8-flash"]);
       expect(result.model).toBe("gemini-3.8-flash");
-    });
-
-    it("503 は待って同じモデルで成功する", async () => {
-      const calls: string[] = [];
-      const sleeps: number[] = [];
-      const fetch = async (url: string) => {
-        calls.push(/models\/([^:]+):/.exec(url)?.[1] ?? "");
-        return calls.length < 2
-          ? new Response("{}", { status: 503 })
-          : new Response(JSON.stringify(geminiBody(good)), { status: 200 });
-      };
-      const clients = llmClientsFromEnv(
-        { GEMINI_API_KEY: "k" },
-        { fetch, sleep: async (ms) => void sleeps.push(ms) },
-      );
-      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      expect(calls).toEqual(Array(2).fill("gemini-4-hydrogen"));
-      expect(sleeps).toEqual([15_000]);
-      expect(result.model).toBe("gemini-4-hydrogen");
-    });
-
-    it("4 つすべて 503 でも、一周目が終わってから 60 秒待ってもう一周すると成功する", async () => {
-      const calls: string[] = [];
-      const sleeps: number[] = [];
-      const fetch = async (url: string) => {
-        calls.push(/models\/([^:]+):/.exec(url)?.[1] ?? "");
-        // 一周目 (4 モデル × 2 回 = 8 回) は 503、二周目の最初の呼び出しで成功
-        return calls.length <= 8
-          ? new Response("{}", { status: 503 })
-          : new Response(JSON.stringify(geminiBody(good)), { status: 200 });
-      };
-      const clients = llmClientsFromEnv(
-        { GEMINI_API_KEY: "k" },
-        { fetch, sleep: async (ms) => void sleeps.push(ms) },
-      );
-      const result = await generateScript({ clients, topic, dictionary: emptyDictionary });
-      expect(calls).toHaveLength(9);
-      expect(calls.slice(0, 8)).toEqual(
-        [
-          "gemini-4-hydrogen",
-          "gemini-3.8-flash",
-          "gemini-3.6-flash",
-          "gemini-3.5-flash-lite",
-        ].flatMap((m) => [m, m]),
-      );
-      expect(sleeps).toEqual([15_000, 15_000, 15_000, 15_000, 60_000]);
-      expect(result.model).toBe("gemini-4-hydrogen");
     });
 
     it("LLM に使う時間の合計の上限を超えたら、以降は呼ばずに止まる", async () => {
@@ -381,23 +370,22 @@ describe("generateScript", () => {
         clock += 60_000; // 1 回の呼び出しに 60 秒かかる
         return new Response("{}", { status: 503 });
       };
-      const clients = llmClientsFromEnv(
-        { GEMINI_API_KEY: "k" },
-        {
-          fetch,
-          now: () => clock,
-          sleep: async (ms) => void (clock += ms),
-          settings: { maxTotalMs: 100_000 },
-        },
-      );
+      const claude = fakeClaude(200);
+      const clients = llmClientsFromEnv(env, {
+        fetch,
+        claudeFetch: claude.claudeFetch,
+        now: () => clock,
+        settings: { maxTotalMs: 100_000 },
+      });
       const error: unknown = await generateScript({
         clients,
         topic,
         dictionary: emptyDictionary,
       }).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ScriptGenerationError);
-      // 1 つ目のモデルの 2 回 (60 秒 + 待ち 15 秒 + 60 秒) で上限を超え、残りは呼ばない
+      // 2 つのモデル (60 秒 + 60 秒) で上限を超え、Claude は呼ばない
       expect(calls).toHaveLength(2);
+      expect(claude.called).toEqual([]);
       expect((error as Error).message).toContain("時間の合計の上限");
     });
   });
@@ -474,11 +462,11 @@ describe("generateScript: 無料枠の使い切り", () => {
     expect(error).not.toBeInstanceOf(QuotaExhaustedError);
   });
 
-  it("使い切りのモデルは 2 周目でも呼ばない (実際のクライアントの包み方で)", async () => {
+  it("使い切りのモデルは、次の段階でも呼ばない (実際のクライアントの包み方で)", async () => {
     let aCalls = 0;
     const usage = new LlmUsage(24);
     const wrap = (model: string, reply: () => Promise<string>) =>
-      withRetry(
+      withLimits(
         {
           id: "gemini",
           model,
@@ -487,18 +475,15 @@ describe("generateScript: 無料枠の使い切り", () => {
             return reply();
           },
         },
-        { policy: { retryWaitMs: 0, rounds: 2, roundGapMs: 0 }, usage, sleep: async () => {} },
+        { usage },
       );
     const a = wrap("a", async () => {
       throw exhaustedError();
     });
     const b = wrap("b", async () => invalid);
-    const error: unknown = await generateScript({
-      clients: [a, b, a, b],
-      topic,
-      dictionary: emptyDictionary,
-    }).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ScriptGenerationError);
+    for (let stage = 0; stage < 2; stage++) {
+      await generateScript({ clients: [a, b], topic, dictionary: emptyDictionary }).catch(() => {});
+    }
     expect(aCalls).toBe(1);
     expect(usage.exhaustedModels.has("a")).toBe(true);
   });
