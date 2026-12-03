@@ -4,17 +4,12 @@
   "runsDir": "runs",
   "dedupe": { "publishedDays": 90, "selectedDays": 3 },
   "llm": {
-    "geminiModels": [
-      "gemini-4-hydrogen",
-      "gemini-3.8-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash-lite"
-    ],
+    "modelOrder": ["gemini-4-hydrogen", "gemini-3.8-flash", "claude-haiku-5-5"],
     "models": {
-      "gemini-4-hydrogen": { "thinkingLevel": "low", "timeoutMs": 90000 }
+      "gemini-4-hydrogen": { "thinkingLevel": "low", "timeoutMs": 90000 },
+      "claude-haiku-5-5": { "effort": "medium" }
     },
-    "retry": { "retryWaitMs": 15000, "rounds": 2, "roundGapMs": 60000 },
-    "maxCallsPerRun": 24,
+    "maxCallsPerRun": 18,
     "maxCallsPerModel": 8,
     "maxTotalMs": 1500000
   },

@@ -1,5 +1,5 @@
 import { postJson } from "./http.js";
-import { DEFAULT_GEMINI_MODELS, GEMINI_ENDPOINT } from "./models.js";
+import { DEFAULT_MODEL_ORDER, GEMINI_ENDPOINT } from "./models.js";
 import { describeJsonShape } from "./schema.js";
 import { LlmError, type FetchFn, type LlmClient, type LlmRequest } from "./types.js";
 
@@ -39,7 +39,7 @@ function markSchemaRejected(error: unknown): unknown {
  * ページで確かめた日: 2026-12-01)。
  */
 export function createGeminiClient(options: GeminiOptions): LlmClient {
-  const model = options.model ?? DEFAULT_GEMINI_MODELS[0]!;
+  const model = options.model ?? DEFAULT_MODEL_ORDER[0]!;
   const fetchFn = options.fetch ?? fetch;
   return {
     id: "gemini",

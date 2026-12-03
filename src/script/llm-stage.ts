@@ -44,8 +44,8 @@ export interface LlmStageResult<T> {
 }
 
 /**
- * LLM に 1 つの段階を任せる。クライアントごとに、検証に落ちたら 1 回だけ作り直し、
- * それでも駄目か、通信の失敗なら、次のクライアントへ回す。
+ * LLM に 1 つの段階を任せる。クライアントを順に 1 回ずつ試し、通信の失敗か、出力が検証に落ちたら、
+ * 次のクライアントへ回す (同じクライアントでは作り直さない)。検証に落ちた問題は、次のクライアントへ伝える。
  * 全部だめなら、使い切りだけが理由なら `QuotaExhaustedError`、そうでなければ `ScriptGenerationError`。
  */
 export async function runLlmStage<T>(options: LlmStageOptions<T>): Promise<LlmStageResult<T>> {
@@ -55,28 +55,29 @@ export async function runLlmStage<T>(options: LlmStageOptions<T>): Promise<LlmSt
   /** 1 日の無料枠を使い切って、使えなかったモデル */
   const exhausted = new Set<string>();
   let attempts = 0;
+  /** 直前のクライアントの出力が検証に落ちた問題 */
+  let problems: string[] | undefined;
 
   for (const [clientIndex, client] of clients.entries()) {
     const label = `${client.id}:${client.model}`;
-    let problems: string[] | undefined;
-    for (let round = 0; round < 2; round++) {
+    let text: string;
+    try {
+      text = await client.generateJson(options.request(problems));
       attempts++;
-      let text: string;
-      try {
-        text = await client.generateJson(options.request(problems));
-      } catch (error) {
-        if (!(error instanceof LlmError)) throw error;
-        if (error.quota === "exhausted") exhausted.add(label);
-        log(`${logName}: ${label} の呼び出しに失敗しました: ${error.message}`);
-        failures.push(`${label}: ${error.message}`);
-        break;
-      }
-      const result = options.validate(text);
-      if (result.ok) return { value: result.value, clientIndex, client, attempts };
-      problems = result.problems;
-      log(`${logName}: ${label} の出力が通りませんでした (${round + 1} 回目): ${problems[0]}`);
-      if (round === 1) failures.push(`${label}: ${problems.slice(0, 3).join(" / ")}`);
+    } catch (error) {
+      if (!(error instanceof LlmError)) throw error;
+      // 回数の上限や使い切りで API を呼ばなかったものは、呼んだ回数に数えない
+      if (error.quota === "exhausted") exhausted.add(label);
+      else attempts++;
+      log(`${logName}: ${label} の呼び出しに失敗しました: ${error.message}`);
+      failures.push(`${label}: ${error.message}`);
+      continue;
     }
+    const result = options.validate(text);
+    if (result.ok) return { value: result.value, clientIndex, client, attempts };
+    problems = result.problems;
+    log(`${logName}: ${label} の出力が通りませんでした: ${problems[0]}`);
+    failures.push(`${label}: ${problems.slice(0, 3).join(" / ")}`);
   }
   const models = new Set(clients.map((c) => `${c.id}:${c.model}`));
   if (models.size > 0 && exhausted.size === models.size) {

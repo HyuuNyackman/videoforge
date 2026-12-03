@@ -61,47 +61,48 @@ describe("parseConfig", () => {
     expect(config.youtube.containsSyntheticMedia).toBe(true);
   });
 
-  it("Gemini のモデルの順番は、既定が 4 つ (Hydrogen → 3.8 → 3.6 → 3.5 Lite) で、設定で変えられる", () => {
-    expect(parseConfig({ sources: ["hn"] }).llm.geminiModels).toEqual([
+  it("モデルの順番は、既定が Gemini 4 Hydrogen → Gemini 3.8 Flash → Claude Haiku 5.5 で、設定で変えられる", () => {
+    expect(parseConfig({ sources: ["hn"] }).llm.modelOrder).toEqual([
       "gemini-4-hydrogen",
       "gemini-3.8-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash-lite",
+      "claude-haiku-5-5",
     ]);
     const config = parseConfig({
       sources: ["hn"],
-      llm: { geminiModels: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] },
+      llm: { modelOrder: ["gemini-3.1-flash-lite", "gemini-3.8-flash"] },
     });
-    expect(config.llm.geminiModels).toEqual(["gemini-3.1-flash-lite", "gemini-3.8-flash"]);
+    expect(config.llm.modelOrder).toEqual(["gemini-3.1-flash-lite", "gemini-3.8-flash"]);
   });
 
-  it("LLM のやり直し・回数の上限・モデルごとの設定の既定と上書き", () => {
+  it("LLM の回数の上限・モデルごとの設定の既定と上書き。やり直しの設定は受け付けない", () => {
     const { llm } = parseConfig({ sources: ["hn"] });
-    expect(llm.retry).toEqual({ retryWaitMs: 15_000, rounds: 2, roundGapMs: 60_000 });
     expect(llm.maxTotalMs).toBe(25 * 60_000);
-    expect(llm.maxCallsPerRun).toBe(24);
+    expect(llm.maxCallsPerRun).toBe(18);
     expect(llm.maxCallsPerModel).toBe(8);
     expect(llm.models["gemini-4-hydrogen"]).toEqual({ thinkingLevel: "low", timeoutMs: 90_000 });
+    expect(llm.models["claude-haiku-5-5"]).toEqual({ effort: "medium" });
     const custom = parseConfig({
       sources: ["hn"],
       llm: {
-        retry: { retryWaitMs: 1000, rounds: 3 },
         maxCallsPerRun: 5,
         models: { "gemini-3.8-flash": { timeoutMs: 30_000 } },
       },
     }).llm;
-    expect(custom.retry).toEqual({ retryWaitMs: 1000, rounds: 3, roundGapMs: 60_000 });
     expect(custom.maxTotalMs).toBe(25 * 60_000);
     expect(custom.maxCallsPerRun).toBe(5);
     expect(custom.models["gemini-3.8-flash"]).toEqual({ timeoutMs: 30_000 });
+    expect(() => parseConfig({ sources: ["hn"], llm: { retry: { rounds: 2 } } })).toThrow();
   });
 
-  it("Gemini のモデルの順番が空・重複ならエラー", () => {
-    expect(() => parseConfig({ sources: ["hn"], llm: { geminiModels: [] } })).toThrow(
-      /llm\.geminiModels/,
+  it("モデルの順番が空・重複・提供元が不明ならエラー", () => {
+    expect(() => parseConfig({ sources: ["hn"], llm: { modelOrder: [] } })).toThrow(
+      /llm\.modelOrder/,
     );
-    expect(() => parseConfig({ sources: ["hn"], llm: { geminiModels: ["a", "a"] } })).toThrow(
-      /llm\.geminiModels/,
+    expect(() =>
+      parseConfig({ sources: ["hn"], llm: { modelOrder: ["gemini-a", "gemini-a"] } }),
+    ).toThrow(/llm\.modelOrder/);
+    expect(() => parseConfig({ sources: ["hn"], llm: { modelOrder: ["gpt-x"] } })).toThrow(
+      /llm\.modelOrder/,
     );
   });
 

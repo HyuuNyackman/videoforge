@@ -71,7 +71,7 @@
 | --- | --- | --- |
 | 起動 | cron `17 19 * * *` (UTC) = 毎日 04:17 (日本時間)。手動 (`workflow_dispatch`) も可 | cron `47 9 * * *` (UTC) = 毎日 18:47 (日本時間)。cron の遅れを見込み、19:00 ごろに上がるよう少し早める。手動も可 |
 | 中身 | collect〜render。生成物を artifact `video-<runId>` (保持 3 日) に置く | その日の生成物を取り、横 → Shorts の順に非公開で上げ、履歴を記録 |
-| Secrets | `GEMINI_API_KEY`、`GROQ_API_KEY` | YouTube の 3 つ (Environment `youtube`) |
+| Secrets | `GEMINI_API_KEY`、`ANTHROPIC_API_KEY`、`GROQ_API_KEY` | YouTube の 3 つ (Environment `youtube`) |
 
 - **受け渡し**: publish は、GitHub の API で「generate のワークフローの、今日 (日本時間) の成功した実行」を探し、その artifact を取る (`actions/download-artifact` の `run-id` と `github-token`。publish のジョブに `actions: read` を付ける)。描画を公開のリポジトリに分けるとき (§9) は、受け渡しを Cloudflare R2 に替える。
 - **生成が 19:00 に間に合わないとき**:
@@ -125,7 +125,7 @@ interface Publisher {
 ```
 
 - **ソース**: GitHub Search (+ 星の前日差)、RSS、HN の 3 つから始める (§5)。`Candidate` に `kind` (`repo` / `article` / `product` / `news`) を持たせ、描画の部品 (リポジトリのカード、記事のカード) を `kind` と台本の `visual` で選ぶ。
-- **台本の LLM**: `ScriptModel` を並べた「予備の連鎖」で呼ぶ。1 つのモデルで「スキーマの検証の失敗 → エラーを足して 1 回だけ作り直し」、それでも駄目なら次へ。順は Gemini (3.x 系 Flash) → Gemini (別の 3.x のモデル) → Groq (`gpt-oss-120b`)。モデル名は設定の定数。
+- **台本の LLM**: `ScriptModel` を並べた「予備の連鎖」で呼ぶ。各モデルは 1 回ずつだけ試し、失敗か検証の失敗なら次へ回る。順は Gemini 4 Hydrogen → Gemini 3.8 Flash → Claude Haiku 5.5。モデル名は設定。詳細は [ADR 0005](../adr/0005-llm-order-claude-fallback.md)。
 - **音声**: 既定は VOICEVOX ENGINE の HTTP API ([ADR 0002](../adr/0002-speech-engine.md))。VOICEVOX と AivisSpeech は API が互換なので、1 つの「VOICEVOX 互換」のアダプターを、ベースの URL・クレジットの規則を変えて使う。読みは §3.4 の辞書で直す。台本の `speaker` から声 (エンジン・話者・スタイル) への対応は設定に置き、LLM には声を選ばせない。エンジンと声は、§3.3 の道具で持ち主が試聴してから選ぶ (§14)。
 - **描画**: Remotion ([ADR 0001](../adr/0001-language-and-rendering.md))。PoC で遅ければ「Remotion の静止画 + FFmpeg 直」の `Renderer` に替える (§11)。
 - **投稿**: `YouTubePublisher` と `DryRunPublisher` (動画とメタデータを `runs/` に書くだけ)。本番の投稿は publish のワークフローで、`DRY_RUN` でないときだけ。

@@ -255,8 +255,8 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const dryRun = values["dry-run"] || env.DRY_RUN === "true";
     const store = cli.store ?? stateStoreFromEnv(env);
     const loadHistory = historyLoader(store);
-    // 選定と台本は、設定の順に Gemini のモデルを使う。一時的な失敗は待ってやり直す。
-    // 呼ぶ回数の上限は、選定と台本で共有する。dry-run とキーなしでは使わない
+    // 選定と台本は、設定の順にモデルを 1 回ずつ試す (Gemini の無料枠を先に、最後に Claude)。失敗したら次のモデルへ回る。
+    // 呼ぶ回数の上限は、選定と台本で共有する。dry-run では使わない
     const llmUsage = new LlmUsage(
       config.llm.maxCallsPerRun,
       config.llm.maxTotalMs,

@@ -18,32 +18,29 @@ pnpm format:check
 
 ### LLM のキーとモデルの切り替え
 
-題材の選定と台本は Gemini を使います。必要なキーは `GEMINI_API_KEY` だけです。
+題材の選定と台本は、Gemini の無料枠を先に使い、混雑などで使えないときだけ、有料の Claude Haiku に落とします。キーは `GEMINI_API_KEY` と `ANTHROPIC_API_KEY` です。どちらかがなければ、その提供元のモデルを飛ばして、警告を出します。
 
-- Gemini は、`config/videoforge.json` の `llm.geminiModels` に書いた順にモデルを試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` の 4 つです。無料枠の回数はモデルごとに別です。
-- 503・1 分あたりの 429・タイムアウト・接続の失敗は、周回でやり直します。1 つのモデルでは、`llm.retry.retryWaitMs` (既定 15 秒) だけ待って同じモデルで 1 回だけやり直し、だめなら次のモデルへ回ります。4 つすべてがだめなら、`llm.retry.roundGapMs` (既定 60 秒) 待って、もう一周します。周の数は `llm.retry.rounds` (既定 2)。400 など直らないエラーは、やり直さず次のモデルへ回ります。
-- 選定と台本を合わせて LLM に使う時間 (呼び出しと待ちの合計) は、`llm.maxTotalMs` (既定 25 分) までです。超えたら、以降の呼び出しとやり直しはせず止まります (選定は点数の 1 位に戻り、台本は失敗します)。生成の `prepare` ジョブの上限 (40 分) に収まる値にしてください。
-- thinking の水準とタイムアウトは、モデルごとに `llm.models` で決めます。既定では、`gemini-4-hydrogen` を `thinkingLevel: "low"`・90 秒にしています。台本は JSON スキーマの出力で、深い推論は要らないためです。
-- 429 は、応答の本文 (`details` の `QuotaFailure` の `quotaId`、`RetryInfo` の `retryDelay`) を見て、1 日の枠の使い切りと、1 分あたりの上限を見分けます。見分けられないときは、使い切りとして扱います。
-  - 使い切り: そのモデルは、その実行ではやり直さず、2 周目でも呼ばずに飛ばします。飛ばしたモデルは、ログと `manifest.json` の `llm.quotaExhausted` に残ります。
-  - 1 分あたりの上限: `retryDelay` があればその分だけ (90 秒まで)、なければ `llm.retry.retryWaitMs` 待って 1 回だけやり直します。
-  - すべてのモデルが使い切りのときは、「Gemini の無料枠を使い切った。太平洋時間の 0 時 (日本時間の 17 時。夏時間の間は 16 時) 以降に再実行する」で止まります。通知には `--kind quota-exhausted` か `--error-kind gemini_quota_exhausted` を渡すと、この文が本文に入ります。
-- 1 回の実行で LLM を API に実際に送る回数 (やり直しを含む。題材の選定と台本の合計。使い切りで飛ばしたモデルは数えません) は `llm.maxCallsPerRun` までです。既定は 24 回です。台本は 4 つの段階 (下の「台本の作り方」) に分けるので、順調なら選定 1 回 + 台本 4 回の 5 回で済みます。どの段階も 1 回ずつ作り直しになっても 9 回で、一時的な失敗のやり直しが全部の呼び出しに付いても 18 回なので、24 回に収まります。1 つのモデルを呼ぶ回数は `llm.maxCallsPerModel` (既定 8 回) までです。無料枠は 1 日にモデルごと 20 回なので、1 つのモデルに集まっても 12 回が残り、その日のうちに手で 1 回やり直せます。台本の段階は、前の段階で成功したモデルから続けます (落ちたモデルを呼び直しません)。順調なら 1 つのモデルに 5 回が集まり、全段階が作り直しになって 9 回目になるときは、次のモデルへ回ります。
+- `config/videoforge.json` の `llm.modelOrder` に書いた順に、モデルを **1 回ずつ**試します。既定は `gemini-4-hydrogen` → `gemini-3.8-flash` → `claude-haiku-5-5` の 3 つです。提供元はモデル名の頭 (`gemini-`・`claude-`) で決めます。選定と台本の全段階で、同じ順を使います。
+- 同じモデルでのやり直し・待ち・周回はしません。503・429・タイムアウト・接続の失敗・400 のどれでも、また出力が検証 (Zod など) に落ちたときも、次のモデルへ進みます。検証に落ちた問題は、次のモデルのプロンプトに添えます。台本の段階は、前の段階で成功したモデルから続けます (落ちたモデルを呼び直しません)。
+- 選定と台本を合わせて LLM に使う時間 (呼び出しの合計) は、`llm.maxTotalMs` (既定 25 分) までです。超えたら、以降の呼び出しはせず止まります (選定は点数の 1 位に戻り、台本は失敗します)。生成の `prepare` ジョブの上限 (40 分) に収まる値にしてください。
+- Gemini の thinking の水準、Claude の effort、タイムアウトは、モデルごとに `llm.models` で決めます。既定では、`gemini-4-hydrogen` を `thinkingLevel: "low"`・90 秒、`claude-haiku-5-5` を `effort: "medium"` にしています。台本は JSON スキーマの出力で、深い推論は要らないためです。
+- Gemini の 429 は、応答の本文 (`details` の `QuotaFailure` の `quotaId`) を見て、1 日の枠の使い切りと、1 分あたりの上限を見分けます。見分けられないときは、使い切りとして扱います。使い切ったモデルは、その実行では API を呼ばずに飛ばします。飛ばしたモデルは、ログと `manifest.json` の `llm.quotaExhausted` に残ります。Gemini がすべて使い切りで、Claude も使えない (キーがない・失敗した) ときは、「Gemini の無料枠を使い切った。太平洋時間の 0 時 (日本時間の 17 時。夏時間の間は 16 時) 以降に再実行する」で止まります。通知には `--kind quota-exhausted` か `--error-kind gemini_quota_exhausted` を渡すと、この文が本文に入ります。
+- 1 回の実行で LLM を API に実際に送る回数 (題材の選定と台本の合計。使い切りで飛ばしたモデルは数えません) は `llm.maxCallsPerRun` までです。既定は 18 回です。台本は 4 つの段階 (下の「台本の作り方」) に分けるので、順調なら選定 1 回 + 台本 4 回の 5 回で済みます。どの呼び出しも 3 つのモデルを順に回っても 5 × 3 = 15 回で、スキーマを断られた Gemini の JSON モードへの送り直しの余裕を足して 18 回です。1 つのモデルを呼ぶ回数は `llm.maxCallsPerModel` (既定 8 回) までです。Gemini の無料枠は 1 日にモデルごと 20 回なので、1 つのモデルに集まっても 12 回が残り、その日のうちに手で 1 回やり直せます。
+- Claude は公式の SDK (`@anthropic-ai/sdk`) で呼びます。SDK の自動のやり直しは 0 回にして、順の制御はこちらで行います。構造化出力は `output_config.format`、thinking は Haiku 5.5 の既定の adaptive のまま、深さは `output_config.effort` で決めます (`thinking.budget_tokens` と `temperature` などは、このモデルではエラーになるので送りません)。`max_tokens` は 16000 です。`stop_reason` が `max_tokens` や `refusal` のときは失敗として、次のモデルへ進みます。単価 (入力 $0.10・出力 $0.50 / 100 万トークン。入力が 100K トークンを超える呼び出しは $0.50・$2.50) は `src/llm/models.ts` にあり、ログに概算の費用を出します。
 - 台本の `sections[].visual.component` は、スキーマの `enum` で縛り、JSON モードのプロンプトにも使える値の一覧を入れます。それでも知らない値が返ったら、検証には落とさず `bullets` に置き換えて (`items` が使えなければ、その節の本文から箇条書きを作る)、ログに警告を出し、`script.check.json` の `warnings` に残します。
-- 台本がスキーマの検証に落ちたときは、同じモデルで 1 回だけ作り直してから次へ回ります。
 - API に渡すスキーマは簡単にします。型と必須の項目だけを残し、長さ・個数・パターン・長い `enum`・説明は外します (`src/llm/schema.ts`)。外した制約は、受け取ったあとに Zod で検証します。
-- 「スキーマが複雑すぎる」という 400 (`too many states`) が返ったときは、待たずに、同じモデルへスキーマを渡さず JSON の出力だけを指定する形 (JSON モード) で 1 回だけ送り直します。形の説明はプロンプトに入れ、出力は Zod で検証します。この送り直しは、やり直しの回数には数えません。呼ぶ回数 (`llm.maxCallsPerRun`) には数えます。
-- どのモデルで成功したか、何回呼んで何回やり直したかは、ログと実行の `manifest.json` (段階ごとの `llm`) に残ります。どの形で成功したかは `schemaForm` (`schema` は簡単にしたスキーマ、`json` は JSON モード)、JSON モードに落とした回数は `jsonModeFallbacks` です。
+- 「スキーマが複雑すぎる」という 400 (`too many states`) が返ったときは、待たずに、同じモデルへスキーマを渡さず JSON の出力だけを指定する形 (JSON モード) で 1 回だけ送り直します。形の説明はプロンプトに入れ、出力は Zod で検証します。これは別の形の要求で、呼ぶ回数 (`llm.maxCallsPerRun`) には数えます。
+- 段階ごとの `llm` (ログと実行の `manifest.json`) に、書いたモデル (`model` は最後に成功したもの、`models` はその段階で成功したもの全部)、呼んだ回数 (`calls`)、Claude の入出力のトークン数 (`tokens.input`・`tokens.output`) が残ります。どの形で成功したかは `schemaForm` (`schema` は簡単にしたスキーマ、`json` は JSON モード)、JSON モードに落とした回数は `jsonModeFallbacks` です。
 - すべてのモデルが失敗したときは、モデルごとの理由を並べて止まります。
 
 #### 簡単にしたスキーマが通るかを、本物の API で確かめる
 
-モデルごとにスキーマの受け付け方が違うので、`geminiModels` のモデルを変えたときや、台本のスキーマ (`src/core/script-schema.ts`) を変えたときは、手元で 1 回ずつ確かめます。CI では本物の API を呼びません。
+モデルごとにスキーマの受け付け方が違うので、`llm.modelOrder` のモデルを変えたときや、台本のスキーマ (`src/core/script-schema.ts`) を変えたときは、手元で 1 回ずつ確かめます。CI では本物の API を呼びません。
 
-1. `.env` に `GEMINI_API_KEY` を入れます。
-2. 4 つのモデル (`gemini-4-hydrogen`、`gemini-3.8-flash`、`gemini-3.6-flash`、`gemini-3.5-flash-lite`) を、1 つずつ先頭にして、台本を作ります。`llm.geminiModels` を 1 つだけにした設定ファイルを用意し、`pnpm vf generate --config <その設定> --run-id llm-check-<モデル名> --to script` で、台本の段階まで動かします。そのモデルだけが使われます。無料枠を使うので、モデルごとに 1 回だけにします。
-3. 実行の `manifest.json` の `stages.script.llm` を見ます。`model` が確かめたモデルで、`schemaForm` が `schema` なら、簡単にしたスキーマが通っています。`json` や `jsonModeFallbacks` が出ていたら、そのモデルはスキーマを断っています (JSON モードで成功はしています)。ログの `スキーマを受け付けませんでした` でも分かります。
-4. 503 やタイムアウトで失敗したときは、そのモデルのスキーマの確認にはなりません。時間をおいてやり直します。
+1. `.env` に `GEMINI_API_KEY` と `ANTHROPIC_API_KEY` を入れます。
+2. 3 つのモデル (`gemini-4-hydrogen`、`gemini-3.8-flash`、`claude-haiku-5-5`) を、1 つずつだけにして、台本を作ります。`llm.modelOrder` を 1 つだけにした設定ファイルを用意し、`pnpm vf generate --config <その設定> --run-id llm-check-<モデル名> --to script` で、台本の段階まで動かします。そのモデルだけが使われます。Gemini は無料枠、Claude は有料なので、モデルごとに 1 回だけにします。
+3. 実行の `manifest.json` の `stages.script.llm` を見ます。`model` が確かめたモデルで、`schemaForm` が `schema` なら、簡単にしたスキーマが通っています (Claude は `tokens` も出ます)。`json` や `jsonModeFallbacks` が出ていたら、そのモデルはスキーマを断っています (JSON モードで成功はしています)。ログの `スキーマを受け付けませんでした` でも分かります。
+4. 503・529 やタイムアウトで失敗したときは、そのモデルのスキーマの確認にはなりません。時間をおいてやり直します。
 
 ### 題材の足切り
 

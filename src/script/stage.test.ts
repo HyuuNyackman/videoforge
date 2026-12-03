@@ -88,42 +88,54 @@ describe("createScriptStage", () => {
     });
   });
 
-  it("成功したモデルと、呼んだ回数・やり直した回数を manifest に残す", async () => {
+  it("書いたモデルと、呼んだ回数、Claude のトークン数を manifest に残す", async () => {
     const { runDir, dictionaryPath, config } = await setup();
     const replies = Object.values(happyReplies(topic.key)).map((r) => r[0]!);
-    // 段階の順 (事実・構成・台本・見直し) に返す
-    let n = 0;
+    // Gemini の 2 つは 503 と 400 で落ち、最後の Claude が 4 つの段階 (事実・構成・台本・見直し) を書く
+    let gemini = 0;
     const fetch = async (url: string) => {
-      n++;
-      if (n === 1) return new Response("{}", { status: 503 });
-      if (n === 2) return new Response("{}", { status: 400 });
+      gemini++;
       void url;
-      const text = replies[n - 3]!;
+      return new Response("{}", { status: gemini === 1 ? 503 : 400 });
+    };
+    let claude = 0;
+    const claudeFetch = async () => {
+      const text = replies[claude++]!;
       return new Response(
         JSON.stringify({
-          candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-haiku-5-5",
+          content: [{ type: "text", text }],
+          stop_reason: "end_turn",
+          stop_sequence: null,
+          usage: { input_tokens: 1000, output_tokens: 200 },
         }),
+        { headers: { "content-type": "application/json" } },
       );
     };
     const stage = createScriptStage({
-      env: { GEMINI_API_KEY: "k" },
+      env: { GEMINI_API_KEY: "k", ANTHROPIC_API_KEY: "a" },
       dictionaryPath,
       fetch,
-      sleep: async () => {},
+      claudeFetch,
     });
     await runStages({
       stages: [stage],
       to: "script",
       ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
     });
-    // 1 つ目のモデル: 503 → やり直して 400 → 次のモデルへ。事実が通ったモデルで、構成・台本・見直しも続ける
+    // Gemini の 2 つは 1 回ずつ。事実が通った Claude で、構成・台本・見直しも続ける
     const record = (await readManifest(runDir))?.stages.script;
     expect(record?.llm).toEqual({
-      model: "gemini-3.8-flash",
+      model: "claude-haiku-5-5",
+      models: ["claude-haiku-5-5"],
+      tokens: { input: 4000, output: 800 },
       schemaForm: "schema",
       calls: 6,
-      retries: 1,
     });
+    expect(gemini).toBe(2);
   });
 
   it("キーがなければ、本番の実行は分かる言葉で失敗する", async () => {
@@ -135,7 +147,7 @@ describe("createScriptStage", () => {
         to: "script",
         ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
       }),
-    ).rejects.toThrow(/GEMINI_API_KEY/);
+    ).rejects.toThrow(/GEMINI_API_KEY か ANTHROPIC_API_KEY/);
   });
 
   describe("記事の本文", () => {

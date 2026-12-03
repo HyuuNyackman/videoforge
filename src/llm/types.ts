@@ -23,83 +23,62 @@ export type ResponseMode = "schema" | "json";
  * 通信の失敗・HTTP のエラー・途中で切れた出力は `LlmError` を投げる。
  */
 export interface LlmClient {
-  /** ログに出す名前 (`gemini`) */
+  /** ログに出す名前 (`gemini`・`claude`) */
   readonly id: string;
   readonly model: string;
   generateJson(request: LlmRequest): Promise<string>;
 }
 
-/** 429 の種類 */
+/** 429 の種類。`exhausted` は 1 日の枠の使い切り (その実行では、そのモデルを使わない)、`rate` は 1 分あたりなどの上限 */
 export type QuotaKind = "exhausted" | "rate";
 
 export class LlmError extends Error {
   override name = "LlmError";
-  /** 待ってやり直せば通るかもしれない失敗 (503・429・タイムアウト・接続の失敗) か */
-  readonly retryable: boolean;
   /** HTTP のステータス (応答があったときだけ) */
   readonly status: number | undefined;
   /** スキーマが複雑すぎるなどで、API がスキーマを受け付けなかった (JSON モードなら通るかもしれない) か */
   readonly schemaRejected: boolean;
-  /**
-   * 429 の種類。`exhausted` は 1 日の枠の使い切り (その実行では、そのモデルを使わない)、
-   * `rate` は 1 分あたりなどの上限 (待てば通る)。429 以外は省く。
-   */
+  /** 429 の種類。`exhausted` のモデルは、その実行では呼ばない。429 以外は省く */
   readonly quota: QuotaKind | undefined;
-  /** 429 の応答が示した待ち時間 (ミリ秒)。`rate` のときだけ */
-  readonly retryDelayMs: number | undefined;
 
   constructor(
     message: string,
     options: ErrorOptions & {
-      retryable?: boolean;
       status?: number;
       schemaRejected?: boolean;
       quota?: QuotaKind;
-      retryDelayMs?: number;
     } = {},
   ) {
     super(message, options);
-    this.retryable = options.retryable ?? false;
     this.status = options.status;
     this.schemaRejected = options.schemaRejected ?? false;
     this.quota = options.quota;
-    this.retryDelayMs = options.retryDelayMs;
   }
 }
 
-/** HTTP のステータスのうち、待ってやり直す価値があるもの (要求の時間切れ・上限・サーバー側の失敗) */
-export function isRetryableStatus(status: number): boolean {
-  return status === 408 || status === 429 || status >= 500;
-}
+/** Claude の effort (`output_config.effort`) */
+export type ClaudeEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** モデルごとの設定 */
 export interface ModelSettings {
   /** Gemini の thinking の水準 (`low` など)。省くとモデルの既定 */
   thinkingLevel?: string | undefined;
+  /** Claude の effort。省くとモデルの既定 (`medium`) */
+  effort?: ClaudeEffort | undefined;
   /** 1 回の呼び出しを待つ上限 (ミリ秒)。省くと既定 */
   timeoutMs?: number | undefined;
 }
 
-/** 一時的な失敗のやり直しの設定 */
-export interface RetryPolicy {
-  /** 1 つのモデルで一時的に失敗したとき、同じモデルでやり直す前に 1 回だけ待つ時間 (ミリ秒) */
-  retryWaitMs: number;
-  /** モデルを順に試す周の数。すべてのモデルがだめなら、間を空けてもう一周する */
-  rounds: number;
-  /** 周と周の間に待つ時間 (ミリ秒) */
-  roundGapMs: number;
-}
-
 /** LLM の設定 (`config/videoforge.json` の `llm`) */
 export interface LlmSettings {
-  geminiModels: readonly string[];
+  /** 使うモデルの API 名を、使う順に並べる。名前の頭 (`gemini-`・`claude-`) で提供元を決める */
+  modelOrder: readonly string[];
   models: Readonly<Record<string, ModelSettings>>;
-  retry: RetryPolicy;
-  /** 1 回の実行で LLM を呼ぶ回数の上限 (やり直しを含む。API を実際に呼んだ回数) */
+  /** 1 回の実行で LLM を呼ぶ回数の上限 (API を実際に呼んだ回数) */
   maxCallsPerRun: number;
   /** 1 回の実行で、1 つのモデルを呼ぶ回数の上限。1 日の無料枠 (モデルごと) を使い切らないための歯止め */
   maxCallsPerModel: number;
-  /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒。呼び出しと待ちを含む) */
+  /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒) */
   maxTotalMs: number;
 }
 
