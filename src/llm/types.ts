@@ -78,6 +78,8 @@ export interface LlmSettings {
   /** 段ごとのモデルの順。書いていない段は `modelOrder` を使う */
   stageModelOrder: Readonly<Partial<Record<LlmStage, readonly string[]>>>;
   models: Readonly<Record<string, ModelSettings>>;
+  /** 段ごとに、モデルの設定 (`models`) を上書きする。書いていない段は `models` のまま */
+  stageModels: Readonly<Partial<Record<LlmStage, Readonly<Record<string, ModelSettings>>>>>;
   /** 1 回の実行で LLM を呼ぶ回数の上限 (API を実際に呼んだ回数) */
   maxCallsPerRun: number;
   /** 1 回の実行で、1 つのモデルを呼ぶ回数の上限。1 日の無料枠 (モデルごと) を使い切らないための歯止め */

@@ -7,6 +7,7 @@ import {
   DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MODEL_SETTINGS,
+  DEFAULT_STAGE_MODEL_SETTINGS,
   DEFAULT_MAX_TOTAL_MS,
   providerOf,
 } from "../llm/models.js";
@@ -18,6 +19,16 @@ export class ConfigError extends Error {
 
 /** `articleBody.maxChars` に書ける最大の値 (台本の材料に入れるときの上限も、これ) */
 export const ARTICLE_BODY_MAX_CHARS_LIMIT = 30_000;
+
+/** モデルごとの thinking (Gemini)・effort (Claude)・タイムアウト */
+const ModelSettings = z.strictObject({
+  /** Gemini の thinking の水準 (`low`・`medium`・`high` など。モデルが対応するもの) */
+  thinkingLevel: z.string().min(1).optional(),
+  /** Claude の effort (`output_config.effort`) */
+  effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
+  /** 1 回の呼び出しを待つ上限 (ミリ秒) */
+  timeoutMs: z.number().int().positive().optional(),
+});
 
 /** モデルの API 名を使う順に並べたもの。空・重複・提供元が分からない名前は受け付けない */
 const ModelOrder = z
@@ -73,19 +84,14 @@ export const Config = z.strictObject({
         .partialRecord(z.enum(LLM_STAGES), ModelOrder)
         .default(() => ({ write: [...DEFAULT_WRITE_MODEL_ORDER] })),
       /** モデルごとの thinking (Gemini)・effort (Claude) とタイムアウト。書いていないモデルは、モデルの既定と全体の既定 */
-      models: z
-        .record(
-          z.string().min(1),
-          z.strictObject({
-            /** Gemini の thinking の水準 (`low`・`medium`・`high` など。モデルが対応するもの) */
-            thinkingLevel: z.string().min(1).optional(),
-            /** Claude の effort (`output_config.effort`) */
-            effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
-            /** 1 回の呼び出しを待つ上限 (ミリ秒) */
-            timeoutMs: z.number().int().positive().optional(),
-          }),
-        )
-        .default({ ...DEFAULT_MODEL_SETTINGS }),
+      models: z.record(z.string().min(1), ModelSettings).default({ ...DEFAULT_MODEL_SETTINGS }),
+      /**
+       * 段ごとに、モデルの設定 (`models`) を上書きする。段 → モデル → 設定。書いた項目だけ上書きし、
+       * 書いていない項目は `models` の値のまま。既定は、文を書く段の Gemini 4 Hydrogen の thinking を `high`、タイムアウトを 180 秒にする。
+       */
+      stageModels: z
+        .partialRecord(z.enum(LLM_STAGES), z.record(z.string().min(1), ModelSettings))
+        .default(() => structuredClone(DEFAULT_STAGE_MODEL_SETTINGS)),
       /** 1 回の実行で LLM を API に実際に送る回数の上限。Gemini の無料枠は 1 日にモデルごと 20 回 */
       maxCallsPerRun: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_RUN),
       /** 1 回の実行で、1 つのモデルを呼ぶ回数の上限 */

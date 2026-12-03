@@ -8,12 +8,13 @@ import {
   DEFAULT_MODEL_ORDER,
   DEFAULT_MODEL_SETTINGS,
   DEFAULT_STAGE_MODEL_ORDER,
+  DEFAULT_STAGE_MODEL_SETTINGS,
   LLM_STAGES,
   type LlmStage,
   estimateClaudeCostUsd,
   providerOf,
 } from "./models.js";
-import type { FetchFn, LlmClient, LlmSettings } from "./types.js";
+import type { FetchFn, LlmClient, LlmSettings, ModelSettings } from "./types.js";
 
 export interface LlmClientOptions {
   /** 設定の `llm`。省くと既定 (モデルの順・thinking・effort・タイムアウト) */
@@ -62,6 +63,12 @@ export function llmStageClientsFromEnv(
       settings.maxCallsPerModel ?? DEFAULT_MAX_CALLS_PER_MODEL,
     );
   const modelSettings = settings.models ?? DEFAULT_MODEL_SETTINGS;
+  const stageModelSettings = settings.stageModels ?? DEFAULT_STAGE_MODEL_SETTINGS;
+  /** モデルの設定に、段の上書きを重ねる (段が書いた項目だけ置き換える) */
+  const settingsFor = (model: string, stage?: LlmStage): ModelSettings => ({
+    ...modelSettings[model],
+    ...(stage ? stageModelSettings[stage]?.[model] : undefined),
+  });
   const limitOptions = {
     usage,
     ...(options.now ? { now: options.now } : {}),
@@ -73,15 +80,19 @@ export function llmStageClientsFromEnv(
     warned.add(message);
     options.log?.(message);
   };
-  /** モデルごとに 1 つだけ作る。作れなければ `undefined` (警告は 1 回だけ) */
+  /**
+   * 同じモデルと同じ設定なら 1 つだけ作る (段をまたいで共有する)。段の上書きで設定が違えば、別に作る。
+   * 作れなければ `undefined` (警告は 1 回だけ)。回数の上限と使い切りは、モデルの名前ごとに数えるので、別々に作っても共有される。
+   */
   const built = new Map<string, LlmClient | undefined>();
-  const build = (model: string): LlmClient | undefined => {
-    if (built.has(model)) return built.get(model);
-    const client = create(model);
-    built.set(model, client);
+  const build = (model: string, modelConfig: ModelSettings): LlmClient | undefined => {
+    const key = `${model}\n${JSON.stringify(modelConfig)}`;
+    if (built.has(key)) return built.get(key);
+    const client = create(model, modelConfig);
+    built.set(key, client);
     return client;
   };
-  const create = (model: string): LlmClient | undefined => {
+  const create = (model: string, modelConfig: ModelSettings): LlmClient | undefined => {
     const provider = providerOf(model);
     if (provider === "gemini") {
       if (!env.GEMINI_API_KEY) {
@@ -92,8 +103,8 @@ export function llmStageClientsFromEnv(
         createGeminiClient({
           apiKey: env.GEMINI_API_KEY,
           model,
-          thinkingLevel: modelSettings[model]?.thinkingLevel,
-          timeoutMs: modelSettings[model]?.timeoutMs,
+          thinkingLevel: modelConfig.thinkingLevel,
+          timeoutMs: modelConfig.timeoutMs,
           ...(options.fetch ? { fetch: options.fetch } : {}),
         }),
         limitOptions,
@@ -108,8 +119,8 @@ export function llmStageClientsFromEnv(
         createClaudeClient({
           apiKey: env.ANTHROPIC_API_KEY,
           model,
-          effort: modelSettings[model]?.effort,
-          timeoutMs: modelSettings[model]?.timeoutMs,
+          effort: modelConfig.effort,
+          timeoutMs: modelConfig.timeoutMs,
           onUsage: ({ inputTokens, outputTokens }) => {
             usage.addTokens(inputTokens, outputTokens);
             const cost = estimateClaudeCostUsd(model, inputTokens, outputTokens);
@@ -125,8 +136,10 @@ export function llmStageClientsFromEnv(
     warnOnce(`警告: 提供元が分からないモデルは使いません: ${model}`);
     return undefined;
   };
-  const clientsFor = (order: readonly string[]): LlmClient[] =>
-    order.map(build).filter((client): client is LlmClient => client !== undefined);
+  const clientsFor = (order: readonly string[], stage?: LlmStage): LlmClient[] =>
+    order
+      .map((model) => build(model, settingsFor(model, stage)))
+      .filter((client): client is LlmClient => client !== undefined);
 
   const result: LlmStageClients = {
     default: clientsFor(settings.modelOrder ?? DEFAULT_MODEL_ORDER),
@@ -135,7 +148,7 @@ export function llmStageClientsFromEnv(
   const stageOrder = settings.stageModelOrder ?? DEFAULT_STAGE_MODEL_ORDER;
   for (const stage of LLM_STAGES) {
     const order = stageOrder[stage];
-    if (order) result.stages[stage] = clientsFor(order);
+    if (order) result.stages[stage] = clientsFor(order, stage);
   }
   return result;
 }

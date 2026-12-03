@@ -13,6 +13,9 @@
       "claude-haiku-5-5": { "effort": "medium" },
       "claude-sonnet-5-5": { "effort": "medium" }
     },
+    "stageModels": {
+      "write": { "gemini-4-hydrogen": { "thinkingLevel": "high", "timeoutMs": 180000 } }
+    },
     "maxCallsPerRun": 20,
     "maxCallsPerModel": 8,
     "maxTotalMs": 1500000
