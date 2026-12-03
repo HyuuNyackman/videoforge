@@ -154,6 +154,8 @@ export const Config = z.strictObject({
     .strictObject({
       /** 1 文の長さの目安 (字数)。長い文は聞き取りにくいので、これを超えるときは 2 文に割るようプロンプトで伝える */
       sentenceChars: z.number().int().positive().default(40),
+      /** 画面のテロップの字数の上限 (空白と改行を除く)。語りの要点を、これ以内に縮めて出す */
+      captionChars: z.number().int().positive().default(24),
     })
     .prefault({}),
   /** 手元のメモ (待ち行列) から題材の候補にするときの設定 */

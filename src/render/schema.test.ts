@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audioLineIds, RenderInput } from "./schema.js";
+import { audioLineIds, RenderInput, RenderVisual } from "./schema.js";
 
 const line = (id: string, startMs: number, durationMs = 1000) => ({
   id,
@@ -110,5 +110,83 @@ describe("RenderInput", () => {
     const reuse = valid();
     reuse.shorts.segments[0]!.lines[0]!.id = "s1-l1";
     expect(RenderInput.safeParse(reuse).success).toBe(true);
+  });
+});
+
+describe("場面の型の部品と、テロップ", () => {
+  const item = { icon: "server", label: "サーバー" };
+  const samples: Record<string, unknown> = {
+    hook: { component: "hook", removed: [item], lit: [item], title: "名前" },
+    network: {
+      component: "network",
+      nodes: [item, item],
+      flows: [{ from: 0, to: 1, label: "データ", kind: "data" }],
+      reject: true,
+      merge: true,
+    },
+    counter: { component: "counter", value: 12.5, unit: "倍", chips: ["a", "b"] },
+    outro: { component: "outro", question: "どうですか?" },
+  };
+
+  it.each(Object.entries(samples))("%s の例は通る", (_name, sample) => {
+    expect(RenderVisual.safeParse(sample).success).toBe(true);
+  });
+
+  it.each([
+    [
+      "節点が多すぎる",
+      { ...(samples["network"] as object), nodes: Array.from({ length: 8 }, () => item) },
+    ],
+    [
+      "チップが多すぎる",
+      { ...(samples["counter"] as object), chips: ["a", "b", "c", "d", "e", "f"] },
+    ],
+    [
+      "ラベルが長すぎる",
+      { ...(samples["hook"] as object), lit: [{ icon: "x", label: "あ".repeat(11) }] },
+    ],
+    ["灯るものがない", { ...(samples["hook"] as object), lit: [] }],
+    ["問いが長すぎる", { component: "outro", question: "あ".repeat(41) }],
+    ["数が有限でない", { ...(samples["counter"] as object), value: Number.POSITIVE_INFINITY }],
+  ])("上限を超えると通らない: %s", (_name, bad) => {
+    expect(RenderVisual.safeParse(bad).success).toBe(false);
+  });
+
+  it("セリフにテロップと光らせる語を持て、字幕の帯は切り替えられる", () => {
+    const base = {
+      schemaVersion: 1,
+      theme: "auto",
+      topic: { kind: "news", title: "t", facts: [] },
+      landscape: {
+        durationMs: 1000,
+        segments: [
+          {
+            id: "a",
+            visual: samples["outro"],
+            startMs: 0,
+            durationMs: 1000,
+            lines: [
+              {
+                id: "l",
+                text: "語り",
+                caption: "要点\n光る",
+                highlights: ["光る"],
+                startMs: 0,
+                durationMs: 1000,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    expect(RenderInput.safeParse(base).success).toBe(true);
+    expect(RenderInput.safeParse({ ...base, subtitles: false }).success).toBe(true);
+    const three = structuredClone(base);
+    (three.landscape.segments[0]!.lines[0] as { highlights: string[] }).highlights = [
+      "a",
+      "b",
+      "c",
+    ];
+    expect(RenderInput.safeParse(three).success).toBe(false);
   });
 });

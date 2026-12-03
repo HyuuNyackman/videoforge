@@ -56,6 +56,18 @@ export const THEMES: readonly Theme[] = [
   },
 ];
 
+/** Shorts の場面 (ネオン HUD) の見た目。設定の選択肢 (`THEMES`) には入れず、場面があるときだけ使う */
+export const NEON_THEME: Theme = {
+  id: "neon",
+  backgroundFrom: "#0d1640",
+  backgroundTo: "#05060f",
+  panel: "rgba(10, 18, 44, 0.78)",
+  text: "#eef7ff",
+  muted: "#8fa3c8",
+  accent: "#00e5ff",
+  onAccent: "#05060f",
+};
+
 /** 設定で「題材のキーで決める」を表す id。 */
 export const AUTO_THEME = "auto";
 

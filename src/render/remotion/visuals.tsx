@@ -4,6 +4,7 @@ import type { Rect } from "../layout.js";
 import type { RenderVisual, TopicCard } from "../schema.js";
 import { textWidth } from "../subtitle.js";
 import type { Theme } from "../theme.js";
+import { CounterScene, HookScene, NetworkScene, OutroScene } from "./scenes.js";
 import { MONO_FAMILY, SIZES, type Layout } from "./style.js";
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
   layout: Layout;
   /** 部品を置ける領域。部品は、この中に収まるよう字の大きさを決める */
   area: Rect;
+  /** その区間の語りの長さ (フレーム)。場面の動きの時刻の元 */
+  frames: number;
 }
 
 /** 字の大きさの候補 (大きい順)。`from` から `to` まで `step` ずつ */
@@ -80,7 +83,7 @@ const KIND_LABEL: Record<TopicCard["kind"], string> = {
 };
 
 /** 題材のカード。題と説明を、領域の高さに収まるよう字を小さくし、収まらない説明は行を省く */
-function TopicCardView({ topic, theme, layout, area }: Omit<Props, "visual">) {
+function TopicCardView({ topic, theme, layout, area }: Omit<Props, "visual" | "frames">) {
   const s = SIZES[layout];
   const padding = 48;
   const inner = area.width - padding * 2 - PANEL_BORDER;
@@ -305,7 +308,7 @@ function CompareView({
 }
 
 /** 画面の指定 (`RenderVisual`) の種類ごとの部品。指定がなければ題材のカード。 */
-export function VisualView({ visual, topic, theme, layout, area }: Props) {
+export function VisualView({ visual, topic, theme, layout, area, frames }: Props) {
   const s = SIZES[layout];
   if (
     visual === undefined ||
@@ -315,6 +318,14 @@ export function VisualView({ visual, topic, theme, layout, area }: Props) {
     return <TopicCardView topic={topic} theme={theme} layout={layout} area={area} />;
   }
   switch (visual.component) {
+    case "hook":
+      return <HookScene visual={visual} area={area} n={frames} />;
+    case "network":
+      return <NetworkScene visual={visual} area={area} n={frames} />;
+    case "counter":
+      return <CounterScene visual={visual} area={area} n={frames} />;
+    case "outro":
+      return <OutroScene visual={visual} area={area} n={frames} />;
     case "title": {
       const subRows = visual.sub === undefined ? [] : wrapToWidth(visual.sub, area.width, s.body);
       const subHeight = subRows.length === 0 ? 0 : 24 + subRows.length * s.body * 1.4;

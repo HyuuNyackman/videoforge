@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import {
   AbsoluteFill,
   Html5Audio,
@@ -6,9 +7,11 @@ import {
   staticFile,
   useCurrentFrame,
 } from "remotion";
+import { captionBandHeight, maxCaptionRows } from "../caption-layout.js";
 import { lineSpanInSegment, segmentSpan, timelineFrames } from "../frames.js";
 import {
   HEADING_LINE_HEIGHT,
+  CANVAS,
   SUBTITLE_LINE_HEIGHT,
   panelKind,
   segmentLayout,
@@ -16,8 +19,12 @@ import {
   type Rect,
 } from "../layout.js";
 import type { Bgm, RenderInput, Timeline } from "../schema.js";
+import { hasScenes } from "../scene-timing.js";
 import { sanitizeRenderInput } from "../text.js";
-import { pickTheme } from "../theme.js";
+import { NEON_THEME, pickTheme } from "../theme.js";
+import { Caption } from "./caption.js";
+import { C, alpha } from "./neon.js";
+import { MONO_FAMILY } from "./style.js";
 import { SIZES, background, type Layout } from "./style.js";
 import { VisualView } from "./visuals.js";
 
@@ -89,6 +96,88 @@ function Background({ bgm }: { bgm: Bgm }) {
   return <Html5Audio src={staticFile(`bgm/${bgm.file}`)} volume={bgm.volume} loop />;
 }
 
+/** 場面の背景: 中央が明るい暗い青 */
+function Backdrop() {
+  return (
+    <AbsoluteFill
+      style={{
+        background: `radial-gradient(ellipse 85% 62% at 50% 40%, ${C.glow} 0%, ${C.bg} 100%)`,
+      }}
+    />
+  );
+}
+
+/** 走査線と、ゆっくり流れる明るい帯、周辺の暗がり */
+function Scanlines({ height }: { height: number }) {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      <AbsoluteFill
+        style={{
+          background:
+            "repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 4px)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          width: "100%",
+          height: 220,
+          top: ((frame * 7) % (height + 500)) - 300,
+          background: `linear-gradient(180deg, transparent, ${alpha(C.cyan, 0.05)}, transparent)`,
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          background:
+            "radial-gradient(ellipse 85% 80% at 50% 50%, transparent 55%, rgba(0,0,8,0.65) 100%)",
+        }}
+      />
+    </AbsoluteFill>
+  );
+}
+
+const HUD_TAGS: Record<string, string> = {
+  hook: "BOOT",
+  network: "LINK",
+  counter: "SCALE",
+  outro: "NETWORK",
+  bullets: "INFO",
+};
+
+/** 画面の上端: 場面の名前と、動画の時刻 */
+function Hud({ timeline, pad, top }: { timeline: Timeline; pad: number; top: number }) {
+  const frame = useCurrentFrame();
+  let tag = "SCAN";
+  for (const segment of timeline.segments) {
+    if (frame >= segmentSpan(segment).from - 6)
+      tag = HUD_TAGS[segment.visual?.component ?? ""] ?? "SCAN";
+  }
+  const sec = (frame / 30).toFixed(1).padStart(4, "0");
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: pad,
+        right: pad,
+        top,
+        display: "flex",
+        justifyContent: "space-between",
+        fontFamily: MONO_FAMILY,
+        fontSize: 30,
+        letterSpacing: "0.12em",
+        color: C.cyan,
+      }}
+    >
+      <span>
+        SYS // <span style={{ color: C.magenta }}>{tag}</span>
+      </span>
+      <span style={{ color: C.muted }}>T+{sec}s</span>
+    </div>
+  );
+}
+
 function Progress({ total, color }: { total: number; color: string }) {
   const frame = useCurrentFrame();
   return (
@@ -113,13 +202,30 @@ export function VideoComposition({
   const input = sanitizeRenderInput(rawInput);
   const layout: Layout = format === "landscape" ? "landscape" : "portrait";
   const timeline = timelineOf(input, format);
-  const theme = pickTheme(input.theme, input.topic.title);
+  // 場面の型を使う Shorts は、ネオン HUD の見た目にする
+  const neon = format === "shorts" && hasScenes(timeline);
+  const theme = neon ? NEON_THEME : pickTheme(input.theme, input.topic.title);
   const s = SIZES[layout];
+  const showText = input.subtitles !== false;
+  const captions = timeline.segments.flatMap((segment) =>
+    segment.lines.flatMap((line) => (line.caption === undefined ? [] : [line.caption])),
+  );
+  const bandHeight =
+    captions.length === 0
+      ? undefined
+      : captionBandHeight(maxCaptionRows(captions, CANVAS[layout].width - s.pad * 2));
   return (
     <AbsoluteFill style={background(theme)}>
+      {neon ? <Backdrop /> : null}
       {input.bgm ? <Background bgm={input.bgm} /> : null}
-      {timeline.segments.map((segment) => {
+      {timeline.segments.map((segment, segmentIndex) => {
         const span = segmentSpan(segment);
+        // 場面の Shorts は、次の区間が始まるまで、いまの場面を出し続ける (区間の間に空白を出さない)
+        const next = timeline.segments[segmentIndex + 1];
+        const extend =
+          neon && next !== undefined
+            ? Math.max(0, segmentSpan(next).from - (span.from + span.durationInFrames))
+            : 0;
         const subtitleLines = Math.max(
           1,
           ...segment.lines.map((line) => subtitleRows(line.text, layout).length),
@@ -129,9 +235,14 @@ export function VideoComposition({
           kind: panelKind(segment.visual),
           heading: segment.heading,
           subtitleLines,
+          ...(bandHeight === undefined ? {} : { subtitleHeight: bandHeight }),
         });
         return (
-          <Sequence key={segment.id} from={span.from} durationInFrames={span.durationInFrames}>
+          <Sequence
+            key={segment.id}
+            from={span.from}
+            durationInFrames={span.durationInFrames + extend}
+          >
             <AbsoluteFill>
               {place.heading === null ? null : (
                 <div
@@ -170,30 +281,47 @@ export function VideoComposition({
                   theme={theme}
                   layout={layout}
                   area={place.panel}
+                  frames={span.durationInFrames}
                 />
               </div>
             </AbsoluteFill>
             {segment.lines.map((line) => {
               const lineSpan = lineSpanInSegment(segment, line);
               return (
-                <Sequence
-                  key={line.id}
-                  from={lineSpan.from}
-                  durationInFrames={lineSpan.durationInFrames}
-                >
-                  <Html5Audio src={staticFile(`audio/${line.id}.wav`)} />
-                  <Subtitle
-                    text={line.text}
-                    layout={layout}
-                    color={theme.text}
-                    area={place.subtitle}
-                  />
-                </Sequence>
+                <Fragment key={line.id}>
+                  <Sequence from={lineSpan.from} durationInFrames={lineSpan.durationInFrames}>
+                    <Html5Audio src={staticFile(`audio/${line.id}.wav`)} />
+                  </Sequence>
+                  {!showText ? null : (
+                    // 字幕とテロップは、次の区間が始まるまで出し続ける
+                    <Sequence
+                      from={lineSpan.from}
+                      durationInFrames={lineSpan.durationInFrames + extend}
+                    >
+                      {line.caption === undefined ? (
+                        <Subtitle
+                          text={line.text}
+                          layout={layout}
+                          color={theme.text}
+                          area={place.subtitle}
+                        />
+                      ) : (
+                        <Caption
+                          caption={line.caption}
+                          highlights={line.highlights ?? []}
+                          area={place.subtitle}
+                        />
+                      )}
+                    </Sequence>
+                  )}
+                </Fragment>
               );
             })}
           </Sequence>
         );
       })}
+      {neon ? <Scanlines height={CANVAS[layout].height} /> : null}
+      {neon ? <Hud timeline={timeline} pad={s.pad} top={s.pad - 10} /> : null}
       <Progress total={timelineFrames(timeline)} color={theme.accent} />
     </AbsoluteFill>
   );

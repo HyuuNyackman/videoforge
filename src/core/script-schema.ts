@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Scene } from "../render/scene.js";
 
 // 台本の JSON スキーマ。LLM にはセリフと画面の部品の選択だけを作らせ、
 // 時刻・フレーム・声は作らせない (音声の実際の長さから後で決める)。
@@ -74,6 +75,11 @@ export const ShortsCut = z.object({
   sectionIds: z.array(Id).min(1).max(2),
   hook: Line,
   outro: Line,
+  /**
+   * 語りの文ごとの場面の型とデータ。`lineId` は Shorts のセリフ (`hook`・選んだ節のセリフ・`outro`) の id。
+   * 無い文は、要点の予備の見せ方になる。古い台本には無い。
+   */
+  scenes: z.array(Scene).max(16).optional(),
 });
 
 export const ScriptMetadata = z.object({

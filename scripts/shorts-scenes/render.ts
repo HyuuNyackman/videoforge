@@ -1,0 +1,142 @@
+// 手書きの台本 (場面つき) から、本番と同じ経路 (正規化 → タイムライン → 描画) で Shorts を描く。
+// LLM と音声合成は呼ばない。セリフの長さは文字数から決め、音声は無音。
+// 使い方: pnpm exec tsx scripts/shorts-scenes/render.ts <台本の JSON> [--out <ディレクトリ>] [--no-video]
+// 出力: <out>/shorts.mp4 と <out>/stills/<区間>-<位置>.png (場面ごとに途中と終わりの静止画)
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { Script } from "../../src/core/script-schema.js";
+import { FPS, segmentSpan } from "../../src/render/frames.js";
+import { SHORTS_ID } from "../../src/render/remotion/ids.js";
+import { RenderInput } from "../../src/render/schema.js";
+import { timelineSceneEvents } from "../../src/render/scene-timing.js";
+import { normalizeScenes } from "../../src/script/scene.js";
+import { silentWav, wavDurationMs } from "../../src/speech/wav.js";
+import { buildShorts } from "../../src/timeline/build.js";
+
+const ENTRY = new URL("../../src/render/remotion/entry.ts", import.meta.url).pathname;
+/** 1 文字あたりの語りの長さ (ミリ秒)。話す速さ 5 文字/秒に合わせる */
+const MS_PER_CHAR = 200;
+
+async function main(): Promise<void> {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { out: { type: "string" }, "no-video": { type: "boolean", default: false } },
+  });
+  const file = positionals[0];
+  if (file === undefined) throw new Error("台本の JSON を指定してください");
+  const name = basename(file, ".json");
+  const out = resolve(values.out ?? join("runs", "shorts-scenes", name));
+  const raw: unknown = JSON.parse(await readFile(file, "utf8"));
+  const normalized = normalizeScenes(raw);
+  for (const warning of normalized.warnings) console.log(`警告: ${warning}`);
+  const script = Script.parse(normalized.value);
+
+  const lines = [
+    ...script.sections.flatMap((section) => section.lines),
+    script.shorts.hook,
+    script.shorts.outro,
+  ];
+  const durations = new Map(
+    lines.map((line) => [line.id, Math.max(1500, [...line.text].length * MS_PER_CHAR)]),
+  );
+  const shorts = buildShorts(script, durations, { lineMs: 150, sectionMs: 400 }, 60_000);
+  if (shorts.timeline === undefined) throw new Error(shorts.reason ?? "Shorts を作れません");
+  const timeline = shorts.timeline;
+
+  const input = RenderInput.parse({
+    schemaVersion: 1,
+    theme: "auto",
+    topic: { kind: "news", title: script.metadata.title, facts: [] },
+    landscape: timeline,
+    shorts: timeline,
+  });
+  const publicDir = join(out, "input");
+  await mkdir(join(publicDir, "audio"), { recursive: true });
+  for (const segment of timeline.segments) {
+    for (const line of segment.lines) {
+      const wav = silentWav(line.durationMs);
+      await writeFile(join(publicDir, "audio", `${line.id}.wav`), wav);
+      void wavDurationMs(wav);
+    }
+  }
+  await writeFile(join(out, "render-input.json"), `${JSON.stringify(input, null, 2)}\n`);
+  await writeFile(
+    join(out, "events.json"),
+    `${JSON.stringify(timelineSceneEvents(timeline), null, 2)}\n`,
+  );
+
+  const [{ bundle }, { ensureBrowser, renderMedia, renderStill, selectComposition }] =
+    await Promise.all([import("@remotion/bundler"), import("@remotion/renderer")]);
+  await ensureBrowser();
+  const serveUrl = await bundle({
+    entryPoint: ENTRY,
+    publicDir,
+    webpackOverride: (config) => ({
+      ...config,
+      resolve: {
+        ...config.resolve,
+        extensionAlias: { ...config.resolve?.extensionAlias, ".js": [".ts", ".tsx", ".js"] },
+      },
+    }),
+  });
+  const inputProps = { input };
+  const composition = await selectComposition({ serveUrl, id: SHORTS_ID, inputProps });
+  console.log(
+    `${composition.width}x${composition.height} ${composition.durationInFrames} フレーム`,
+  );
+
+  await mkdir(join(out, "stills"), { recursive: true });
+  const stillStart = performance.now();
+  for (const segment of timeline.segments) {
+    const span = segmentSpan(segment);
+    for (const [label, at] of [
+      ["mid", 0.55],
+      ["end", 0.95],
+    ] as const) {
+      const frame = Math.min(
+        composition.durationInFrames - 1,
+        span.from + Math.floor(span.durationInFrames * at),
+      );
+      await renderStill({
+        composition,
+        serveUrl,
+        frame,
+        inputProps,
+        output: join(out, "stills", `${segment.id}-${label}.png`),
+        imageFormat: "png",
+      });
+    }
+  }
+  // 動きのイベント (× が付く・弾く・合わさる・題・数え上がりの終わり) の少し後の静止画
+  for (const event of timelineSceneEvents(timeline)) {
+    if (!["cross", "reject", "merge", "titleGlitch", "countEnd"].includes(event.kind)) continue;
+    const frame = Math.min(composition.durationInFrames - 1, event.frame + 6);
+    await renderStill({
+      composition,
+      serveUrl,
+      frame,
+      inputProps,
+      output: join(out, "stills", `${event.segmentId}-${event.kind}.png`),
+      imageFormat: "png",
+    });
+  }
+  console.log(`静止画: ${Math.round(performance.now() - stillStart)} ms`);
+
+  if (!values["no-video"]) {
+    const start = performance.now();
+    await renderMedia({
+      composition,
+      serveUrl,
+      codec: "h264",
+      outputLocation: join(out, "shorts.mp4"),
+      inputProps,
+    });
+    console.log(`動画: ${Math.round(performance.now() - start)} ms (${FPS} fps)`);
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

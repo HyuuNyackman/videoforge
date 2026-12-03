@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "sample/number-announcement",
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "sections": [
+    {
+      "id": "ca",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ca-l1",
+          "speaker": "narrator",
+          "text": "これは動作確認のための文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "性能",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "トランジスタの数は、2500 億個に増えました。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "消費電力は、前の世代より 40 パーセント下がっています。"
+        },
+        {
+          "id": "s2-l3",
+          "speaker": "narrator",
+          "text": "発売は来年の春の予定です。"
+        }
+      ]
+    },
+    {
+      "id": "cd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "cd-l1",
+          "speaker": "narrator",
+          "text": "動作確認のための文を、もう 1 つ置いています。"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "role": "summary",
+      "heading": "まとめ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s4-l1",
+          "speaker": "narrator",
+          "text": "これは動作確認のための、まとめの文です。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "新しいチップは、数字がすごいのです。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "この数字、あなたはどう見ますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "cpu",
+            "label": "前の世代"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "gpu",
+            "label": "新世代チップ"
+          },
+          {
+            "icon": "zap",
+            "label": "低い消費電力"
+          },
+          {
+            "icon": "clock",
+            "label": "春に発売"
+          }
+        ],
+        "caption": "数字で見る\n新しいチップ",
+        "highlights": ["新しいチップ"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "counter",
+        "value": 250000000000,
+        "unit": "トランジスタ",
+        "chips": ["2500 億個", "前の世代の 2 倍"],
+        "caption": "トランジスタは\n2500 億個に",
+        "highlights": ["2500 億個"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "counter",
+        "value": 40,
+        "unit": "% 省電力",
+        "chips": ["前の世代比"],
+        "caption": "消費電力は\n40 パーセント減",
+        "highlights": ["40 パーセント減"]
+      },
+      {
+        "lineId": "s2-l3",
+        "component": "network",
+        "nodes": [
+          {
+            "icon": "rocket",
+            "label": "とても長いラベルがここに入ってしまった場合"
+          }
+        ],
+        "flows": [],
+        "caption": "発売は来年の春、とても長い要点の文で、二十四字をはるかに超えてしまうものです。",
+        "highlights": ["ありません", "来年の春"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "この数字、あなたはどう見ますか?",
+        "caption": "この数字\nどう見ますか",
+        "highlights": ["どう見ますか"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "新しいチップの発表",
+    "shortsTitle": "新しいチップの発表 (Shorts)",
+    "summary": "数字が主役の発表を扱う、動作確認用のサンプルの台本です。",
+    "tags": ["サンプル"]
+  }
+}

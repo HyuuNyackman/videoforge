@@ -82,6 +82,15 @@ export function codeText(text: string): string {
     .replace(/^\n+|\s+$/g, "");
 }
 
+/** テロップの表示用の文字。改行は残し、行ごとに整える */
+function captionText(text: string): string {
+  return decodeEntities(text)
+    .split(/\r?\n/u)
+    .map(plainText)
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
 function sanitizeVisual(visual: RenderVisual): RenderVisual {
   switch (visual.component) {
     case "title":
@@ -107,6 +116,26 @@ function sanitizeVisual(visual: RenderVisual): RenderVisual {
       };
     case "stat":
       return { component: "stat", value: plainText(visual.value), label: plainText(visual.label) };
+    case "hook": {
+      const item = (i: { icon: string; label: string }) => ({
+        icon: i.icon,
+        label: plainText(i.label),
+      });
+      return { ...visual, removed: visual.removed.map(item), lit: visual.lit.map(item) };
+    }
+    case "network":
+      return {
+        ...visual,
+        nodes: visual.nodes.map((node) => ({ ...node, label: plainText(node.label) })),
+        flows: visual.flows.map((flow) => ({
+          ...flow,
+          ...(flow.label === undefined ? {} : { label: plainText(flow.label) }),
+        })),
+      };
+    case "counter":
+      return { ...visual, unit: plainText(visual.unit), chips: visual.chips.map(plainText) };
+    case "outro":
+      return { ...visual, question: plainText(visual.question) };
     default:
       return visual;
   }
@@ -130,7 +159,12 @@ export function sanitizeRenderInput(input: RenderInput): RenderInput {
       ...segment,
       ...(segment.heading === undefined ? {} : { heading: plainText(segment.heading) }),
       ...(segment.visual === undefined ? {} : { visual: sanitizeVisual(segment.visual) }),
-      lines: segment.lines.map((line) => ({ ...line, text: plainText(line.text) })),
+      lines: segment.lines.map((line) => ({
+        ...line,
+        text: plainText(line.text),
+        ...(line.caption === undefined ? {} : { caption: captionText(line.caption) }),
+        ...(line.highlights === undefined ? {} : { highlights: line.highlights.map(plainText) }),
+      })),
     })),
   });
   return {

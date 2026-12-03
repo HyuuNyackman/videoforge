@@ -27,7 +27,7 @@
     "intonation": 1.2,
     "voices": { "narrator": { "styleId": 13, "characterName": "青山龍星" } }
   },
-  "script": { "sentenceChars": 40 },
+  "script": { "sentenceChars": 40, "captionChars": 24 },
   "timeline": {
     "lineGapMs": 250,
     "sectionGapMs": 600,

@@ -67,7 +67,17 @@ export const SUBTITLE_CLEARANCE: Record<PanelKind, number> = {
   compare: 40,
   title: 24,
   stat: 24,
+  hook: 40,
+  network: 40,
+  counter: 40,
+  outro: 40,
 };
+
+/** 場面の部品の種類。ネオンの見た目で、図を領域いっぱいに描く */
+export const SCENE_KINDS: readonly PanelKind[] = ["hook", "network", "counter", "outro"];
+export const isSceneKind = (kind: PanelKind): boolean => SCENE_KINDS.includes(kind);
+/** 場面の図の上に取る、画面の上端の表示 (場面の名前と時刻) の高さ (px) */
+export const SCENE_HUD_HEIGHT = 70;
 
 /** 字幕を折り返したときの行 */
 export function subtitleRows(text: string, layout: Layout): string[] {
@@ -87,6 +97,8 @@ export interface SegmentLayoutArgs {
   heading?: string | undefined;
   /** 区間のセリフのうち、いちばん行数が多いものの行数 */
   subtitleLines: number;
+  /** 字幕の領域の高さ (px)。指定すれば、行数からは計算しない (テロップの帯) */
+  subtitleHeight?: number;
 }
 
 export interface SegmentLayout {
@@ -109,7 +121,8 @@ export function segmentLayout(args: SegmentLayoutArgs): SegmentLayout {
   const width = canvas.width - s.pad * 2;
 
   const lines = Math.max(1, args.subtitleLines);
-  const subtitleHeight = Math.ceil(lines * s.subtitle * SUBTITLE_LINE_HEIGHT);
+  const subtitleHeight =
+    args.subtitleHeight ?? Math.ceil(lines * s.subtitle * SUBTITLE_LINE_HEIGHT);
   const subtitle: Rect = {
     x: s.pad,
     y: canvas.height - s.subtitleBottom - subtitleHeight,
@@ -117,7 +130,7 @@ export function segmentLayout(args: SegmentLayoutArgs): SegmentLayout {
     height: subtitleHeight,
   };
 
-  let top = s.pad;
+  let top = isSceneKind(kind) ? s.pad + SCENE_HUD_HEIGHT : s.pad;
   let heading: Rect | null = null;
   let rows: string[] = [];
   if (args.heading !== undefined && args.heading !== "") {
