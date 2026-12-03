@@ -200,3 +200,31 @@ export function Flow({
   }
   return <g>{dots}</g>;
 }
+
+/** やわらかい光 (ブルーム)。中心 `at` から外へ向かって薄くなる丸い光。親は `position: relative` にする */
+export function Bloom({
+  at,
+  radius,
+  color,
+  strength = 0.4,
+}: {
+  at: Pt;
+  radius: number;
+  color: string;
+  strength?: number;
+}) {
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: at.x - radius,
+        top: at.y - radius,
+        width: radius * 2,
+        height: radius * 2,
+        borderRadius: radius,
+        background: `radial-gradient(circle, ${alpha(color, Math.min(1, strength))} 0%, transparent 70%)`,
+        pointerEvents: "none",
+      }}
+    />
+  );
+}

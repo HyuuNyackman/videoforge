@@ -63,18 +63,26 @@ export interface HookTiming {
 }
 
 /** 題のグリッチが続くフレーム数 */
-export const TITLE_GLITCH_FRAMES = 18;
+export const TITLE_GLITCH_FRAMES = 20;
+
+/** × が付いてから、古いものが消え始めるまでのフレーム数 (1.6 秒) */
+export const X_HOLD_FRAMES = 48;
+/** 題を出し続けたいフレーム数 (2.6 秒)。文が短いときは、新しいものが灯ったらすぐ出す */
+export const TITLE_SHOW_FRAMES = 78;
 
 export function hookTiming(
   visual: Extract<SceneVisual, { component: "hook" }>,
   n: number,
 ): HookTiming {
-  const cross = visual.removed.map((_, i) => Math.round(n * 0.12) + i * 6);
-  const litFirst = Math.round(n * 0.3);
-  const litGap = clamp(Math.floor((n * 0.4) / Math.max(1, visual.lit.length)), 4, 10);
+  const cross = visual.removed.map((_, i) => Math.round(n * 0.06) + 4 + i * 6);
+  const lastCross = cross[cross.length - 1] ?? 0;
+  const litFirst = Math.max(lastCross + 4, Math.round(n * 0.14));
+  const litGap = clamp(Math.floor((n * 0.2) / Math.max(1, visual.lit.length)), 4, 8);
   const lit = visual.lit.map((_, i) => litFirst + i * litGap);
   const last = lit[lit.length - 1] ?? litFirst;
-  return { cross, lit, ...(visual.title === undefined ? {} : { title: last + 12 }) };
+  // 題は、新しいものが灯り終わるころに出す。ただし 2.6 秒は見せられるよう、文の終わりから逆算して早める
+  const title = Math.max((lit[0] ?? litFirst) + 6, Math.min(last + 10, n - TITLE_SHOW_FRAMES));
+  return { cross, lit, ...(visual.title === undefined ? {} : { title }) };
 }
 
 // ---- つながりと通信 ----

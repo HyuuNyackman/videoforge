@@ -24,7 +24,7 @@ const HOOK = {
   arrowH: 64,
   litH: 176,
   litGap: 22,
-  titleH: 180,
+  titleH: 280,
   gap: 34,
   tileGap: 24,
 };
@@ -37,15 +37,32 @@ export function hookLayout(
   hasTitle: boolean,
 ): HookLayout {
   const litRows = Math.ceil(litCount / 2);
-  const parts = [
-    ...(removedCount > 0 ? [HOOK.removedH, HOOK.arrowH] : []),
-    litRows * HOOK.litH + Math.max(0, litRows - 1) * HOOK.litGap,
-    ...(hasTitle ? [HOOK.titleH] : []),
-  ];
-  const natural = parts.reduce((a, b) => a + b, 0) + HOOK.gap * (parts.length - 1);
-  const scale = Math.min(1, height / natural);
+  const litBlock = litRows * HOOK.litH + Math.max(0, litRows - 1) * HOOK.litGap;
+  const removedBlock = removedCount > 0 ? HOOK.removedH + HOOK.arrowH + HOOK.gap : 0;
+
+  // 題があるときは、題を領域の真ん中に大きく置き、上に古いもの、下に新しいものを置く
+  let scale: number;
+  if (hasTitle) {
+    const half = height / 2;
+    const above = removedBlock > 0 ? removedBlock + HOOK.gap : 0;
+    scale = Math.min(
+      1,
+      half / (HOOK.titleH / 2 + above + 1),
+      half / (HOOK.titleH / 2 + HOOK.gap + litBlock),
+    );
+  } else {
+    const parts = [...(removedCount > 0 ? [HOOK.removedH, HOOK.arrowH] : []), litBlock];
+    const natural = parts.reduce((x, y) => x + y, 0) + HOOK.gap * parts.length;
+    scale = Math.min(1, height / natural);
+  }
   const k = (v: number) => v * scale;
-  let y = (height - natural * scale) / 2;
+
+  const title: Rect | null = hasTitle
+    ? { x: 0, y: (height - k(HOOK.titleH)) / 2, width, height: k(HOOK.titleH) }
+    : null;
+  let y = hasTitle
+    ? (title?.y ?? 0) - k(HOOK.gap) - k(removedBlock - HOOK.gap)
+    : (height - (k(removedBlock) + litBlock * scale)) / 2;
 
   const removed: Rect[] = [];
   let arrow: Pt | null = null;
@@ -64,6 +81,7 @@ export function hookLayout(
     arrow = { x: width / 2, y: y + k(HOOK.arrowH) / 2 };
     y += k(HOOK.arrowH) + k(HOOK.gap);
   }
+  if (title !== null) y = title.y + title.height + k(HOOK.gap);
 
   const lit: Rect[] = [];
   const cols = litCount === 1 ? 1 : 2;
@@ -81,9 +99,6 @@ export function hookLayout(
       height: k(HOOK.litH),
     });
   }
-  y += litRows * k(HOOK.litH) + Math.max(0, litRows - 1) * k(HOOK.litGap) + k(HOOK.gap);
-
-  const title: Rect | null = hasTitle ? { x: 0, y, width, height: k(HOOK.titleH) } : null;
   return { scale, removed, arrow, lit, title };
 }
 

@@ -136,10 +136,15 @@ async function main(): Promise<void> {
       }
     }
   }
-  // つかみ・数字などの動きのイベントの少し後
+  // つかみの × (付いて 1 秒あと)・題 (出た直後と、1.5 秒あと)・数え上がりの終わりの静止画
   for (const event of timelineSceneEvents(timeline)) {
-    if (!["cross", "titleGlitch", "countEnd"].includes(event.kind)) continue;
-    await still(event.frame + 6, `${event.segmentId}-${event.kind}.png`);
+    const name = `${event.segmentId}-${event.kind}`;
+    if (event.kind === "cross" && event.index === 0) await still(event.frame + 30, `${name}.png`);
+    if (event.kind === "titleGlitch") {
+      await still(event.frame + 8, `${name}.png`);
+      await still(event.frame + 45, `${name}-late.png`);
+    }
+    if (event.kind === "countEnd") await still(event.frame + 6, `${name}.png`);
   }
   console.log(`静止画: ${Math.round(performance.now() - stillStart)} ms`);
 

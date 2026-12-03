@@ -24,6 +24,7 @@ import { SFX_SECONDS, buildSfxCues, speechFrameRanges, type SfxCue } from "../sf
 import { sanitizeRenderInput } from "../text.js";
 import { NEON_THEME, pickTheme } from "../theme.js";
 import { Caption } from "./caption.js";
+import { DotField, SceneMotion } from "./motion.js";
 import { C, alpha } from "./neon.js";
 import { SFX_URLS } from "./sfx.js";
 import { SIZES, background, type Layout } from "./style.js";
@@ -115,14 +116,32 @@ function SoundEffects({ cues }: { cues: readonly SfxCue[] }) {
   );
 }
 
-/** 場面の背景: 中央が明るい暗い青 */
-function Backdrop() {
+/**
+ * 場面の背景: 中央が明るい暗い青に、点の格子と漂う粒。
+ * 数字の場面のあいだは、背景の動きも止める (`frozen` のフレーム数だけ、時刻を進めない)。
+ */
+function Backdrop({
+  width,
+  height,
+  frozen,
+}: {
+  width: number;
+  height: number;
+  frozen: readonly [number, number][];
+}) {
+  const frame = useCurrentFrame();
+  const stopped = frozen.reduce(
+    (sum, [from, to]) => sum + Math.max(0, Math.min(frame, to) - from),
+    0,
+  );
   return (
     <AbsoluteFill
       style={{
         background: `radial-gradient(ellipse 85% 62% at 50% 40%, ${C.glow} 0%, ${C.bg} 100%)`,
       }}
-    />
+    >
+      <DotField width={width} height={height} t={frame - stopped} />
+    </AbsoluteFill>
   );
 }
 
@@ -203,7 +222,20 @@ export function VideoComposition({
       : captionBandHeight(maxCaptionRows(captions, CANVAS[layout].width - s.pad * 2));
   return (
     <AbsoluteFill style={background(theme)}>
-      {neon ? <Backdrop /> : null}
+      {neon ? (
+        <Backdrop
+          width={CANVAS[layout].width}
+          height={CANVAS[layout].height}
+          frozen={timeline.segments.flatMap((segment, i) => {
+            if (segment.visual?.component !== "counter") return [];
+            const span = segmentSpan(segment);
+            const next = timeline.segments[i + 1];
+            const end =
+              next === undefined ? span.from + span.durationInFrames : segmentSpan(next).from;
+            return [[span.from, end] as [number, number]];
+          })}
+        />
+      ) : null}
       {input.bgm ? <Background bgm={input.bgm} /> : null}
       {sfxCues.length > 0 ? <SoundEffects cues={sfxCues} /> : null}
       {timeline.segments.map((segment, segmentIndex) => {
@@ -263,14 +295,20 @@ export function VideoComposition({
                   justifyContent: "center",
                 }}
               >
-                <VisualView
-                  visual={segment.visual}
-                  topic={input.topic}
-                  theme={theme}
-                  layout={layout}
-                  area={place.panel}
+                <SceneMotion
+                  visual={neon ? segment.visual : undefined}
                   frames={span.durationInFrames}
-                />
+                  area={place.panel}
+                >
+                  <VisualView
+                    visual={segment.visual}
+                    topic={input.topic}
+                    theme={theme}
+                    layout={layout}
+                    area={place.panel}
+                    frames={span.durationInFrames}
+                  />
+                </SceneMotion>
               </div>
             </AbsoluteFill>
             {segment.lines.map((line) => {
