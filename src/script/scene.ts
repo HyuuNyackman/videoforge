@@ -25,6 +25,7 @@ import {
   Scene,
   pointsFromText,
 } from "../render/scene.js";
+import { counterProblem } from "./counter-check.js";
 
 /** LLM に見せる、場面の型の説明 (プロンプトに入れる)。`captionChars` はテロップの字数の上限 */
 export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string {
@@ -38,7 +39,7 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
     "- 型ごとのデータ (使う項目だけ入れる):",
     `  - \`hook\`: \`removed\` (消えるもの。${HOOK_REMOVED_MAX} 個まで)、\`lit\` (次々に灯るもの。${HOOK_LIT_MAX} 個まで)。どちらも { icon, label }。例: {"component":"hook","lineId":"h1","removed":[{"icon":"server","label":"専用の設備"}],"lit":[{"icon":"laptop","label":"手元のPC"},{"icon":"smartphone","label":"スマホ"}]}`,
     `  - \`network\`: \`nodes\` (${NETWORK_NODES_MIN}〜${NETWORK_NODES_MAX} 個。先頭が中央、あとは周り。{ icon, label, group: 0〜${NETWORK_GROUP_MAX} の組 })、\`flows\` (${NETWORK_FLOWS_MAX} 本まで。{ from, to, label, kind }。from・to は nodes の番号、label は運ぶもの (${FLOW_LABEL_MAX} 字まで)、kind は ${FLOW_KINDS.join("・")})、\`reject\` (外れたものを弾く場面なら true)、\`merge\` (結果を 1 つに合わせる場面なら true)。例: {"component":"network","lineId":"a1","nodes":[{"icon":"server","label":"中央"},{"icon":"laptop","label":"PC1","group":0},{"icon":"laptop","label":"PC2","group":0}],"flows":[{"from":0,"to":1,"label":"データ","kind":"data"},{"from":2,"to":0,"label":"結果","kind":"result"}],"merge":true}`,
-    `  - \`counter\`: \`value\` (数。語りにある数だけ)、\`unit\` (単位)、\`chips\` (関連する語。${COUNTER_CHIPS_MAX} 個まで)。例: {"component":"counter","lineId":"c1","value":658,"unit":"億パラメータ","chips":["CUDA","ROCm"]}`,
+    `  - \`counter\`: \`value\` (数。語りに出てくる量 (人数、件数、倍率、パラメータの数など) だけ。日付・年・版は使わない。語りの数と同じ値にする。例: 「約 6 億 5,800 万」なら 658000000)、\`unit\` (単位。空にしない)、\`chips\` (関連する語。${COUNTER_CHIPS_MAX} 個まで)。例: {"component":"counter","lineId":"c1","value":12,"unit":"倍速い","chips":["Rust 製","単体バイナリ"]}`,
     `  - \`outro\`: \`question\` (視聴者への問いの一文。${QUESTION_MAX} 字まで)。例: {"component":"outro","lineId":"o1","question":"あなたのPCも、参加できますか?"}`,
     `  - \`points\`: \`items\` (要点の語。${POINTS_MAX} 個まで、各 ${POINT_MAX} 字まで)`,
     "- 場面ごとに、画面に出すテロップ `caption` と、その中の光らせる語 `highlights` も入れる。語りの全文は画面に出さない。",
@@ -300,13 +301,27 @@ export function normalizeScenes(
     const extra = { caption, ...(highlights.length === 0 ? {} : { highlights }) };
     const repaired = repairScene(scene, lineId);
     if (repaired !== undefined) Object.assign(repaired as Json, extra);
+    let reason = `場面 (${JSON.stringify(scene["component"])}) の決まりを満たさない`;
     if (repaired !== undefined && Scene.safeParse(repaired).success) {
-      scenes.push(repaired);
-      return;
+      const counter = repaired as Json;
+      const problem =
+        counter["component"] === "counter"
+          ? counterProblem(
+              {
+                value: counter["value"] as number,
+                unit: counter["unit"] as string,
+                chips: counter["chips"] as string[],
+              },
+              line.text,
+            )
+          : undefined;
+      if (problem === undefined) {
+        scenes.push(repaired);
+        return;
+      }
+      reason = `数字の場面 (${String(counter["value"])}): ${problem}`;
     }
-    warnings.push(
-      `${at}: 場面 (${JSON.stringify(scene["component"])}) の決まりを満たさないので、要点に替えました`,
-    );
+    warnings.push(`${at}: ${reason}ので、要点に替えました`);
     scenes.push({
       component: "points",
       lineId,
