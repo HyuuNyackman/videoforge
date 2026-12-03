@@ -17,10 +17,14 @@ import {
 } from "../../src/speech/dictionary/index.js";
 import { wavDurationMs } from "../../src/speech/wav.js";
 import { concatNarration } from "./crowdgpt/audio.js";
-import { NARRATION, STYLE_ID } from "./crowdgpt/narration.js";
+import { NARRATION, STYLE_ID as DEFAULT_STYLE_ID } from "./crowdgpt/narration.js";
 
 const BASE_URL = process.env.VOICEVOX_URL ?? "http://127.0.0.1:50021";
-const OUT = resolve("runs/prototypes/voice");
+// 声は環境変数 VOICEVOX_STYLE_ID で替えられる (例: 青山龍星 ノーマルは 13)。出力先は voice-<ID> になる
+const STYLE_ID = Number(process.env.VOICEVOX_STYLE_ID ?? DEFAULT_STYLE_ID);
+const OUT = resolve(
+  STYLE_ID === DEFAULT_STYLE_ID ? "runs/prototypes/voice" : `runs/prototypes/voice-${STYLE_ID}`,
+);
 
 const INTONATION = 1.2;
 const PAUSE_SCALE = 1.3;
@@ -118,7 +122,7 @@ async function main() {
   }
 
   const readme = [
-    "CrowdGPT の語りの聞き比べ (春日部つむぎ ノーマル、styleId 8、VOICEVOX ENGINE 0.26.2)",
+    `CrowdGPT の語りの聞き比べ (styleId ${STYLE_ID}、VOICEVOX ENGINE 0.26.2)`,
     "同じ 6 文の読みの文を、3 通りで合成した。各ファイルは 6 文を 1 本につないだもの",
     "(先頭 0.4 秒、文のあいだ 0.38 秒、最後 1.3 秒の無音を足している)。",
     "",
