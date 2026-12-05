@@ -96,6 +96,8 @@ export interface LlmSettings {
    * 書いていない段は `CLAUDE_CODE_STAGE_MODELS` の既定。
    */
   claudeCodeModels?: Readonly<Partial<Record<LlmStage, string>>>;
+  /** 手元の `claude -p` で、出力が検査に落ちたとき同じモデルに作り直させる回数 (合計は 1 + この回数) */
+  claudeCodeRetries?: number;
 }
 
 /** テストで差し替えられる `fetch`。 */

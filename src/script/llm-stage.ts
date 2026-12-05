@@ -26,7 +26,7 @@ export class ScriptGenerationError extends Error {
 
 /** 作り直しに添える誤りの数と、1 件の長さの上限 */
 const RETRY_PROBLEM_LIMIT = 5;
-const RETRY_PROBLEM_MAX_CHARS = 160;
+const RETRY_PROBLEM_MAX_CHARS = 240;
 
 /**
  * 検査の誤りを、作り直しに添えられる形にする。引用 (「…」・『…』・"…") の中身は、
