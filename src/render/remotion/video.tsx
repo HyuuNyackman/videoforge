@@ -126,27 +126,12 @@ function Backdrop({
   width,
   height,
   frozen,
-  emphasis,
 }: {
   width: number;
   height: number;
   frozen: readonly [number, number][];
-  /** 背景の模様を強める区間 (締め) */
-  emphasis: readonly [number, number][];
 }) {
   const frame = useCurrentFrame();
-  // 模様は、ふだんは弱く、締めの区間では強くする
-  const strength = emphasis.reduce(
-    (best, [from, to]) =>
-      Math.max(
-        best,
-        interpolate(frame, [from, from + 20, to], [0.5, 1, 1], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-        }),
-      ),
-    0.5,
-  );
   const stopped = frozen.reduce(
     (sum, [from, to]) => sum + Math.max(0, Math.min(frame, to) - from),
     0,
@@ -157,7 +142,7 @@ function Backdrop({
         background: `radial-gradient(ellipse 85% 62% at 50% 40%, ${C.glow} 0%, ${C.bg} 100%)`,
       }}
     >
-      <PatternLayer width={width} height={height} t={frame - stopped} strength={strength} />
+      <PatternLayer width={width} height={height} t={frame} />
       <DotField width={width} height={height} t={frame - stopped} />
     </AbsoluteFill>
   );
@@ -250,16 +235,6 @@ export function VideoComposition({
           <Backdrop
             width={CANVAS[layout].width}
             height={CANVAS[layout].height}
-            emphasis={timeline.segments.flatMap((segment) =>
-              segment.visual?.component === "outro"
-                ? [
-                    [
-                      segmentSpan(segment).from,
-                      segmentSpan(segment).from + segmentSpan(segment).durationInFrames,
-                    ] as [number, number],
-                  ]
-                : [],
-            )}
             frozen={timeline.segments.flatMap((segment, i) => {
               if (segment.visual?.component !== "counter") return [];
               const span = segmentSpan(segment);

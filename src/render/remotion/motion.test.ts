@@ -21,8 +21,8 @@ describe("場面の画面の動き", () => {
     expect(wipesIn(counter)).toBe(false);
   });
 
-  it("つかみは、走査線で現れる", () => {
-    expect(wipesIn(hook)).toBe(true);
+  it("つかみは、走査線を待たず、題を最初から出す", () => {
+    expect(wipesIn(hook)).toBe(false);
   });
 
   it("仕組みは、図の始めだけ走査線で現れる。続きの文は図を残す", () => {

@@ -5,32 +5,17 @@ const W = 940;
 const H = 1100;
 
 describe("場面の配置", () => {
-  it.each([true, false])("つかみ (補助 %s) は領域に収まり、題と補助は重ならない", (support) => {
-    const layout = hookLayout(W, H, support);
-    const rects = [layout.title, ...(layout.support ? [layout.support] : [])];
-    for (const r of rects) {
-      expect(r.x).toBeGreaterThanOrEqual(0);
-      expect(r.x + r.width).toBeLessThanOrEqual(W + 0.001);
-      expect(r.y).toBeGreaterThanOrEqual(-0.001);
-      expect(r.y + r.height).toBeLessThanOrEqual(H + 0.001);
-    }
-    if (layout.support) {
-      expect(layout.support.y).toBeGreaterThanOrEqual(layout.title.y + layout.title.height);
-    }
-    expect(layout.support !== null).toBe(support);
-  });
-
-  it("題は大きく、補助は題の下に 1 つだけ置く。補助がなければ、題が領域の真ん中", () => {
-    const layout = hookLayout(W, H, true);
+  it("つかみは、題を領域の真ん中に大きく 1 つだけ置く", () => {
+    const layout = hookLayout(W, H);
     expect(layout.title.width).toBe(W);
     expect(layout.title.height).toBeGreaterThanOrEqual(240);
-    const alone = hookLayout(W, H, false);
-    expect(alone.title.y + alone.title.height / 2).toBeCloseTo(H / 2, 3);
+    expect(layout.title.y + layout.title.height / 2).toBeCloseTo(H / 2, 3);
+    expect(Object.keys(layout).sort()).toEqual(["scale", "title"]);
   });
 
   it("領域が低いと、つかみは縮む", () => {
-    expect(hookLayout(W, 400, true).scale).toBeLessThan(1);
-    expect(hookLayout(W, 1600, true).scale).toBe(1);
+    expect(hookLayout(W, 200).scale).toBeLessThan(1);
+    expect(hookLayout(W, 1600).scale).toBe(1);
   });
 
   it.each([2, 3, 5, 7])("つながり (節点 %i) は、ラベルを含めて領域に収まる", (count) => {

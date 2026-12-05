@@ -156,7 +156,10 @@ describe("場面の型の部品と、テロップ", () => {
       "ラベルが長すぎる",
       { ...(samples["hook"] as object), lit: [{ icon: "x", label: "あ".repeat(11) }] },
     ],
-    ["灯るものがない", { ...(samples["hook"] as object), lit: [] }],
+    [
+      "つかみの補助が多すぎる",
+      { ...(samples["hook"] as object), lit: Array.from({ length: 5 }, () => item) },
+    ],
     [
       "比べるの行が 1 つだけ",
       { ...(samples["versus"] as object), rows: [{ label: "a", left: "b", right: "c" }] },

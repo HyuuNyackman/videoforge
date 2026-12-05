@@ -169,7 +169,7 @@ describe("設定と入力", () => {
       ],
     };
     const cues = buildSfxCues(timelineSceneEvents(timeline), speechFrameRanges(timeline), on);
-    expect(cues.map((c) => c.sound)).toEqual(["swish"]);
+    expect(cues.map((c) => c.sound)).toEqual(["swish", "pop"]);
   });
 });
 

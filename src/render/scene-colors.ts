@@ -51,3 +51,23 @@ export function patternFor(...texts: readonly (string | undefined)[]): BackdropP
   for (const [pattern, words] of PATTERN_WORDS) if (words.test(text)) return pattern;
   return "dots";
 }
+
+/** 背景に流す、題材のアイコン (模様ごと。名前は `icon-names.ts` の一覧から) */
+export const BACKDROP_ICONS: Record<BackdropPattern, readonly string[]> = {
+  shield: ["key", "shield", "lock"],
+  speed: ["zap", "clock", "cpu", "terminal"],
+  grid: ["database", "chart", "file", "folder"],
+  network: ["network", "globe", "server", "wifi", "cloud"],
+  dots: ["code", "terminal", "cpu", "package"],
+};
+
+/** 背景のアイコン: 小さく薄く、数は増やさず、ゆっくり適当な向きに流す (全場面で共通) */
+export const BACKDROP_ICON = {
+  count: 12,
+  /** 大きさの範囲 (px) */
+  size: { min: 44, max: 88 },
+  /** 透明度の範囲 */
+  opacity: { min: 0.08, max: 0.12 },
+  /** 流れる速さの範囲 (px/フレーム) */
+  speed: { min: 0.15, max: 0.4 },
+} as const;

@@ -10,32 +10,19 @@ export interface Pt {
 // ---- つかみ ----
 
 export interface HookLayout {
-  /** 全体の縮み具合 (1 で基準の大きさ)。字や絵の大きさに掛ける */
+  /** 全体の縮み具合 (1 で基準の大きさ)。字の大きさに掛ける */
   scale: number;
   /** 題の枠。領域の中央に大きく置く */
   title: Rect;
-  /** 補助の 1 つの枠 (題の下)。補助がなければ無し */
-  support: Rect | null;
 }
 
-const HOOK = { titleH: 340, supportH: 150, gap: 60, supportMaxW: 640 };
+const HOOK_TITLE_H = 340;
 
-/** 題を大きく真ん中に、補助を 1 つだけ下に置く。領域が低ければ縮める */
-export function hookLayout(width: number, height: number, hasSupport: boolean): HookLayout {
-  const natural = HOOK.titleH + (hasSupport ? HOOK.gap + HOOK.supportH : 0);
-  const scale = Math.min(1, height / natural);
-  const k = (v: number) => v * scale;
-  const top = (height - k(natural)) / 2;
-  const title: Rect = { x: 0, y: top, width, height: k(HOOK.titleH) };
-  const support: Rect | null = hasSupport
-    ? {
-        x: (width - Math.min(width, HOOK.supportMaxW)) / 2,
-        y: top + k(HOOK.titleH + HOOK.gap),
-        width: Math.min(width, HOOK.supportMaxW),
-        height: k(HOOK.supportH),
-      }
-    : null;
-  return { scale, title, support };
+/** 題を領域の真ん中に大きく置く。領域が低ければ縮める */
+export function hookLayout(width: number, height: number): HookLayout {
+  const scale = Math.min(1, height / HOOK_TITLE_H);
+  const h = HOOK_TITLE_H * scale;
+  return { scale, title: { x: 0, y: (height - h) / 2, width, height: h } };
 }
 
 // ---- つながりと通信 ----

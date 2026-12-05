@@ -395,7 +395,6 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       "type": "object",
                     },
                     "maxItems": 4,
-                    "minItems": 1,
                     "type": "array",
                   },
                   "removed": {
@@ -751,13 +750,20 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "minLength": 1,
                     "type": "string",
                   },
+                  "pattern": {
+                    "enum": [
+                      "dots",
+                      "shield",
+                      "speed",
+                      "grid",
+                      "network",
+                    ],
+                    "type": "string",
+                  },
                   "question": {
                     "maxLength": 40,
                     "minLength": 1,
                     "type": "string",
-                  },
-                  "ring": {
-                    "type": "boolean",
                   },
                   "title": {
                     "maxLength": 16,

@@ -1,7 +1,7 @@
 import { random, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Rect } from "../layout.js";
 import type { RenderVisual } from "../schema.js";
-import { hookLayout, networkLayout, outroRing, wrapChips, type Pt } from "../scene-layout.js";
+import { hookLayout, networkLayout, wrapChips, type Pt } from "../scene-layout.js";
 import { dimmedOpacity } from "../motion-rules.js";
 import {
   FLOW_LABEL_IN,
@@ -10,12 +10,10 @@ import {
   REJECT_AT,
   REJECT_MARKS,
   REJECT_REACH,
-  OUTRO_TITLE_IN,
   TITLE_GLITCH_FRAMES,
   counterTiming,
   hookTiming,
   networkTiming,
-  outroTiming,
 } from "../scene-timing.js";
 import { textWidth } from "../subtitle.js";
 import { Icon } from "./icons.js";
@@ -37,7 +35,6 @@ import {
 type Hook = Extract<RenderVisual, { component: "hook" }>;
 type Network = Extract<RenderVisual, { component: "network" }>;
 type Counter = Extract<RenderVisual, { component: "counter" }>;
-type Outro = Extract<RenderVisual, { component: "outro" }>;
 
 export interface SceneProps<V> {
   visual: V;
@@ -90,7 +87,8 @@ function GlitchTitle({
   );
   const split = glitching ? 8 + r("s") * 24 : 4;
   const breathe = glitching ? 0.5 + 0.5 * Math.sin(local / 7) : 0.5;
-  const show = local < TITLE_GLITCH_FRAMES ? (r("v") > 0.35 ? 1 : 0.15) : 1;
+  // 出始めから読めるよう、ちらつきは薄くなっても消えない
+  const show = local < TITLE_GLITCH_FRAMES ? (r("v") > 0.35 ? 1 : 0.6) : 1;
   const bands = glitching
     ? [0, 1, 2].map((i) => ({
         top: r(`b${i}`) * 80 + 5,
@@ -225,37 +223,17 @@ export function Tile({
 
 export function HookScene({ visual, area }: SceneProps<Hook>) {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const look = useLook();
   const t = hookTiming();
-  // 補助は 1 つだけ。題が無いとき (描画の入力を作るときに題材の名前を入れる) でも、題と補助は重ならない
-  const support = visual.lit[0];
-  const L = hookLayout(area.width, area.height, support !== undefined);
-  const enter = prog(frame, 0, 8);
-  // 題が出たら題が主役。補助は、題が出てから灯る
-  const k = Math.min(1, springAt(frame, fps, t.support, 9, 190));
-  const flash = hump(prog(frame, t.support - 2, t.support + 14));
+  const L = hookLayout(area.width, area.height);
+  // 題の言葉を大きく中央に 1 つだけ。題が無いときは、描画の入力を作るときに題材の名前が入る
   return (
     <Stage area={area}>
       <GlitchTitle
-        text={visual.title ?? support?.label ?? ""}
+        text={visual.title ?? visual.lit[0]?.label ?? ""}
         rect={L.title}
         local={frame - t.title}
         scale={Math.max(L.scale, 0.6) * 1.25}
       />
-      {L.support !== null && support !== undefined && (
-        <Tile
-          rect={L.support}
-          icon={support.icon}
-          label={support.label}
-          color={k > 0.05 ? look.main : C.muted}
-          iconSize={Math.round(L.support.height * 0.46)}
-          labelSize={fitSize(support.label, L.support.width - L.support.height - 60, 46 * L.scale)}
-          layout="row"
-          glow={k * (0.4 + flash * 0.8)}
-          opacity={enter * (0.28 + 0.72 * k)}
-        />
-      )}
     </Stage>
   );
 }
@@ -628,135 +606,6 @@ export function CounterScene({ visual, area, n }: SceneProps<Counter>) {
           </div>
         );
       })}
-    </Stage>
-  );
-}
-
-// ---- 締め ----
-
-const RING_ICONS = ["laptop", "monitor", "smartphone", "cpu"] as const;
-
-/**
- * 締め: 中央に文の箱は出さない。題材の背景の模様 (動画の背景が強まる) の中に、冒頭の題の言葉を小さく戻す。
- * つながりが主題のとき (`ring`) だけ、周りの節点の輪を灯す。
- */
-export function OutroScene({ visual, area, n }: SceneProps<Outro>) {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const look = useLook();
-  const t = outroTiming(n, visual.ring === true);
-  const ring = outroRing(area.width, area.height, t.lit.length);
-  const center: Pt = { x: area.width / 2, y: area.height / 2 };
-  const text = visual.title ?? "";
-  const show = prog(frame, t.title, t.title + OUTRO_TITLE_IN, easeOut);
-  const size = fitSize(text, area.width - 120, 104);
-  return (
-    <Stage area={area}>
-      {t.lit.length > 0 && (
-        <>
-          <svg
-            width={area.width}
-            height={area.height}
-            style={{ position: "absolute", left: 0, top: 0 }}
-          >
-            {ring.map((p, i) => {
-              const at = t.lit[i] ?? 0;
-              const draw = prog(frame, at, at + 14, easeOut);
-              const end = pointOn(p, center, draw);
-              return (
-                <g key={i}>
-                  <line
-                    x1={p.x}
-                    y1={p.y}
-                    x2={end.x}
-                    y2={end.y}
-                    stroke={alpha(look.main, 0.3)}
-                    strokeWidth={2}
-                  />
-                  <Flow
-                    frame={frame}
-                    from={p}
-                    to={center}
-                    color={look.main}
-                    start={at + 14 + (i % 4) * 6}
-                    travel={44}
-                    count={3}
-                    gap={16}
-                    size={5}
-                  />
-                </g>
-              );
-            })}
-          </svg>
-          {ring.map((p, i) => {
-            const k = Math.min(1, springAt(frame, fps, t.lit[i] ?? 0, 9, 190));
-            const flash = hump(prog(frame, (t.lit[i] ?? 0) - 1, (t.lit[i] ?? 0) + 12));
-            return (
-              <div
-                key={i}
-                style={{
-                  position: "absolute",
-                  left: p.x - 34,
-                  top: p.y - 34,
-                  width: 68,
-                  height: 68,
-                  borderRadius: 34,
-                  boxSizing: "border-box",
-                  border: `2px solid ${alpha(look.main, 0.3 + 0.7 * k)}`,
-                  background: alpha(C.bg, 0.85),
-                  boxShadow: `0 0 ${10 + 26 * flash}px ${alpha(look.main, 0.5 * k)}`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  transform: `scale(${0.5 + 0.5 * k})`,
-                  opacity: 0.25 + 0.75 * k,
-                }}
-              >
-                <Icon
-                  name={RING_ICONS[i % RING_ICONS.length]!}
-                  size={36}
-                  color={look.main}
-                  strokeWidth={1.8}
-                />
-              </div>
-            );
-          })}
-        </>
-      )}
-      {text !== "" && (
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            top: center.y - size,
-            width: area.width,
-            height: size * 2,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: show,
-            transform: `translateY(${(1 - show) * 14}px)`,
-          }}
-        >
-          <CenterText text={text} size={size} color={look.main} weight={900} glow={1.1} />
-        </div>
-      )}
-      {text !== "" && (
-        <div
-          style={{
-            position: "absolute",
-            left: center.x - 70,
-            top: center.y + size * 0.9,
-            width: 140,
-            height: 6,
-            borderRadius: 3,
-            background: look.main,
-            boxShadow: `0 0 18px ${alpha(look.main, 0.8)}`,
-            opacity: show,
-            transform: `scaleX(${show})`,
-          }}
-        />
-      )}
     </Stage>
   );
 }

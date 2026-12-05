@@ -27,7 +27,7 @@ export function lookOf(topic: TopicCard): TopicLook {
 /**
  * 場面の入力に、題材から決まる値を入れる。
  * - 題の無いつかみには、題材の名前を題にする。
- * - 締めには、冒頭の題の言葉を入れる。つながりが主題のときだけ、輪を出す。
+ * - 締めには、冒頭の題の言葉と、題材の背景の模様 (通信の表現を選ぶ) を入れる。
  */
 export function withTopicLook(timeline: Timeline, look: TopicLook): Timeline {
   const hookTitle = timeline.segments
@@ -47,7 +47,7 @@ export function withTopicLook(timeline: Timeline, look: TopicLook): Timeline {
           visual: {
             ...visual,
             title: visual.title ?? title,
-            ...(look.pattern === "network" ? { ring: true } : {}),
+            pattern: look.pattern,
           },
         };
       }

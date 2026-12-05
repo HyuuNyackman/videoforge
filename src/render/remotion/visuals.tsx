@@ -5,7 +5,8 @@ import type { RenderVisual, TopicCard } from "../schema.js";
 import { textWidth } from "../subtitle.js";
 import type { Theme } from "../theme.js";
 import { MechanismView } from "./mechanism.js";
-import { CounterScene, HookScene, NetworkScene, OutroScene } from "./scenes.js";
+import { OutroScene } from "./outro.js";
+import { CounterScene, HookScene, NetworkScene } from "./scenes.js";
 import { ProcedureScene, VersusScene, WarningScene } from "./scenes-kinds.js";
 import { MONO_FAMILY, SIZES, type Layout } from "./style.js";
 

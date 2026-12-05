@@ -2,6 +2,7 @@ import { FPS, segmentSpan, spanFrames } from "./frames.js";
 import { IMPACT_AT, mechanismTiming } from "./mechanism-timing.js";
 import { MOTION_RULES, STAGGER_FRAMES, lead, type MotionLead } from "./motion-rules.js";
 import type { MechVerb } from "./scene.js";
+import type { BackdropPattern } from "./scene-colors.js";
 import type { RenderVisual, Timeline } from "./schema.js";
 
 // 場面の動きの時刻 (フレーム)。区間 (語りの 1 文) の先頭からの相対で、文の長さ `n` (フレーム) から決まる。
@@ -76,17 +77,21 @@ export interface SceneEvent {
 export interface HookTiming {
   /** 題のグリッチが始まるフレーム */
   title: number;
-  /** 補助が灯るフレーム。題のグリッチが終わってから */
-  support: number;
 }
 
 /** 題のグリッチが続くフレーム数 */
 export const TITLE_GLITCH_FRAMES = 20;
 
-/** 1 画面に出すのは、題 1 つと主役の動き 1 つ。題を先に大きく出し、補助は 1 つだけ、あとから短く足す */
+/** 題が見え始める遅さの上限 (フレーム、0.5 秒) と、読める状態になる遅さの上限 (1 秒) */
+export const HOOK_VISIBLE_BY = 15;
+export const HOOK_READABLE_BY = 30;
+
+/**
+ * 1 画面に出すのは、題 1 つだけ。背景のアイコンの流れと、題のグリッチで見せる。
+ * 題は、最初の語りの文と同時に (先頭から) 見え始め、グリッチが終わる前から読める。
+ */
 export function hookTiming(): HookTiming {
-  const title = 4;
-  return { title, support: title + TITLE_GLITCH_FRAMES };
+  return { title: 0 };
 }
 
 // ---- つながりと通信 ----
@@ -193,23 +198,40 @@ export function counterTiming(
 
 // ---- 締め ----
 
-/** 締めで輪になる小さな節点の数 (つながりが主題のときだけ) */
-export const OUTRO_NODES = 8;
 /** 締めの題の言葉が出るフレーム数 */
 export const OUTRO_TITLE_IN = 16;
 
+/** 締めの表現で、順に現れる部品の数 (題材の背景の模様ごと)。最後の 1 つが、表現の山場 */
+export const OUTRO_ITEMS: Record<BackdropPattern, number> = {
+  /** 錠前・サーバーなどの節点 5 つ → 盾 */
+  shield: 6,
+  /** 光の線の走る道 4 本 → 先頭の光 */
+  speed: 5,
+  /** 格子 → データの入れ物 */
+  grid: 2,
+  /** 節点 6 つ → 中央 */
+  network: 7,
+  /** 広がる輪 */
+  dots: 1,
+};
+
 export interface OutroTiming {
-  /** 小さな節点が灯るフレーム。輪がなければ空 */
-  lit: number[];
-  /** 冒頭の題の言葉が戻るフレーム。輪があれば、輪が灯り終わってから */
+  /** 冒頭の題の言葉が戻るフレーム */
   title: number;
+  /** 表現の部品が現れるフレーム。順に並び、最後が山場 */
+  items: number[];
 }
 
-export function outroTiming(n: number, ring = false): OutroTiming {
-  if (!ring) return { lit: [], title: Math.min(8, Math.max(2, Math.round(n * 0.1))) };
-  const lit = Array.from({ length: OUTRO_NODES }, (_, i) => 2 + i * STAGGER_FRAMES);
-  const last = lit[lit.length - 1] ?? 0;
-  return { lit, title: Math.max(Math.round(n * 0.25), last + STAGGER_FRAMES) };
+/**
+ * 題の言葉を先に小さく出し、そのあと、題材に合った表現の部品を 1 つずつ出す。
+ * 主役の動きは、部品の登場と題だけ。線を流れる粒・走る光・広がり続ける輪は、背景と同じく数えない。
+ */
+export function outroTiming(n: number, pattern: BackdropPattern = "dots"): OutroTiming {
+  const title = Math.min(8, Math.max(2, Math.round(n * 0.05)));
+  const count = OUTRO_ITEMS[pattern];
+  const first = title + STAGGER_FRAMES;
+  const stride = clamp(Math.floor((n * 0.5) / count), STAGGER_FRAMES, STAGGER_FRAMES + 6);
+  return { title, items: Array.from({ length: count }, (_, i) => first + i * stride) };
 }
 
 // ---- 比べる ----
@@ -338,9 +360,7 @@ export function sceneEvents(visual: RenderVisual | undefined, n: number): SceneE
   const events: SceneEvent[] = [{ frame: 0, kind: "sceneStart" }];
   switch (visual?.component) {
     case "hook": {
-      const t = hookTiming();
-      events.push({ frame: t.title, kind: "titleGlitch" });
-      events.push({ frame: t.support, kind: "nodeLit", index: 0 });
+      events.push({ frame: hookTiming().title, kind: "titleGlitch" });
       break;
     }
     case "network": {
@@ -385,9 +405,12 @@ export function sceneEvents(visual: RenderVisual | undefined, n: number): SceneE
       break;
     }
     case "outro": {
-      const t = outroTiming(n, visual.ring === true);
-      t.lit.forEach((frame, index) => events.push({ frame, kind: "nodeLit", index }));
+      const t = outroTiming(n, visual.pattern);
       events.push({ frame: t.title, kind: "question" });
+      t.items.forEach((frame, index) => {
+        const peak = index === t.items.length - 1;
+        events.push({ frame, kind: peak && t.items.length > 1 ? "merge" : "nodeLit", index });
+      });
       break;
     }
     case "versus": {
@@ -441,9 +464,7 @@ export function sceneLeads(visual: RenderVisual | undefined, n: number): MotionL
   const leads: MotionLead[] = [];
   switch (visual?.component) {
     case "hook": {
-      const t = hookTiming();
-      leads.push(lead(t.title, "題のグリッチ", TITLE_GLITCH_FRAMES));
-      leads.push(lead(t.support, "補助が灯る"));
+      leads.push(lead(hookTiming().title, "題のグリッチ", TITLE_GLITCH_FRAMES));
       break;
     }
     case "network": {
@@ -471,9 +492,9 @@ export function sceneLeads(visual: RenderVisual | undefined, n: number): MotionL
       break;
     }
     case "outro": {
-      const t = outroTiming(n, visual.ring === true);
-      t.lit.forEach((at, i) => leads.push(lead(at, `輪の節点が灯る ${i}`)));
+      const t = outroTiming(n, visual.pattern);
       leads.push(lead(t.title, "題の言葉が戻る", OUTRO_TITLE_IN));
+      t.items.forEach((at, i) => leads.push(lead(at, `表現の部品が現れる ${i}`)));
       break;
     }
     case "versus": {

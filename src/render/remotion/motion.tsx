@@ -4,6 +4,7 @@ import type { Rect } from "../layout.js";
 import type { RenderVisual } from "../schema.js";
 import { Icon } from "./icons.js";
 import { alpha } from "./neon.js";
+import { BACKDROP_ICON, BACKDROP_ICONS } from "../scene-colors.js";
 import { useLook } from "./palette.js";
 import { easeOut, prog } from "./scene-parts.js";
 
@@ -17,7 +18,8 @@ export const WIPE_FRAMES = 12;
 export function wipesIn(visual: RenderVisual | undefined): boolean {
   if (visual === undefined) return false;
   if (visual.component === "mechanism") return visual.continued !== true;
-  return ["hook", "network", "versus", "procedure", "warning"].includes(visual.component);
+  // つかみは、走査線を待たずに、題を最初から出す
+  return ["network", "versus", "procedure", "warning"].includes(visual.component);
 }
 
 export function SceneMotion({
@@ -108,132 +110,45 @@ export function DotField({ width, height, t }: { width: number; height: number; 
   );
 }
 
-/** 背景の模様の置き場所を決める乱数 (模様ごとに、場所は決まっている) */
-const at = (seed: string, k: number, max: number): number => random(`${seed}-${k}`) * max;
-
 /**
- * 題材の背景の模様。安全 = 鍵と盾の線、速度 = 流れる線、データ = 格子、つながり = 節点と線。
- * `strength` は 0〜1 (動画の途中は弱く、締めでは強くする)。`t` は動きの時刻 (フレーム)。
+ * 題材のアイコン (安全 = 鍵・盾・錠前、速度 = 稲妻・時計 など) を、小さく薄く、ゆっくり適当な向きに流す背景。
+ * 数・大きさ・透明度・速さは `BACKDROP_ICON` (設定)。動画の全場面で共通で、場面をまたいで続く。
+ * `t` は動きの時刻 (フレーム)。位置は `t` だけで決まる。
  */
-export function PatternLayer({
-  width,
-  height,
-  t,
-  strength,
-}: {
-  width: number;
-  height: number;
-  t: number;
-  strength: number;
-}) {
+export function PatternLayer({ width, height, t }: { width: number; height: number; t: number }) {
   const { main, pattern } = useLook();
-  if (pattern === "dots" || strength <= 0) return null;
-  if (pattern === "shield") {
-    const names = ["key", "shield", "lock"] as const;
-    return (
-      <div style={{ position: "absolute", inset: 0, opacity: 0.16 * strength }}>
-        {Array.from({ length: 14 }, (_, k) => {
-          const size = 90 + at("sz", k, 90);
-          const x = at("x", k, width - size);
-          const y = (at("y", k, height) - t * (0.25 + at("v", k, 0.3)) + height) % height;
-          return (
-            <div
-              key={k}
-              style={{ position: "absolute", left: x, top: y, opacity: 0.5 + at("o", k, 0.5) }}
-            >
-              <Icon name={names[k % names.length]!} size={size} color={main} strokeWidth={1.4} />
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-  if (pattern === "speed") {
-    return (
-      <svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0 }}>
-        {Array.from({ length: 16 }, (_, k) => {
-          const len = 160 + at("l", k, 360);
-          const speed = 14 + at("v", k, 22);
-          const x = ((at("x", k, width + len) + t * speed) % (width + len * 2)) - len;
-          const y = 80 + at("y", k, height - 160);
-          return (
-            <line
-              key={k}
-              x1={x}
-              y1={y}
-              x2={x + len}
-              y2={y}
-              stroke={alpha(main, 0.22 * strength)}
-              strokeWidth={2 + (k % 3)}
-              strokeLinecap="round"
-            />
-          );
-        })}
-      </svg>
-    );
-  }
-  if (pattern === "grid") {
-    const gap = 120;
-    const shift = (t * 0.4) % gap;
-    return (
-      <svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0 }}>
-        {Array.from({ length: Math.ceil(width / gap) + 1 }, (_, i) => (
-          <line
-            key={`v${i}`}
-            x1={i * gap}
-            y1={0}
-            x2={i * gap}
-            y2={height}
-            stroke={alpha(main, 0.12 * strength)}
-            strokeWidth={2}
-          />
-        ))}
-        {Array.from({ length: Math.ceil(height / gap) + 2 }, (_, i) => (
-          <line
-            key={`h${i}`}
-            x1={0}
-            y1={i * gap - shift}
-            x2={width}
-            y2={i * gap - shift}
-            stroke={alpha(main, 0.12 * strength)}
-            strokeWidth={2}
-          />
-        ))}
-      </svg>
-    );
-  }
-  // network: 節点を線でつなぐ
-  const pts = Array.from({ length: 9 }, (_, k) => ({
-    x: at("nx", k, width),
-    y: at("ny", k, height) + Math.sin(t / 50 + k) * 10,
-  }));
+  const names = BACKDROP_ICONS[pattern];
+  const { count, size, opacity, speed } = BACKDROP_ICON;
+  const between = (seed: string, k: number, range: { min: number; max: number }): number =>
+    range.min + random(`${seed}-${k}`) * (range.max - range.min);
   return (
-    <svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0 }}>
-      {pts.map((p, i) => {
-        const q = pts[(i + 1) % pts.length]!;
-        const r = pts[(i + 3) % pts.length]!;
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+      {Array.from({ length: count }, (_, k) => {
+        const px = between("icon-size", k, size);
+        const angle = random(`icon-dir-${k}`) * Math.PI * 2;
+        const v = between("icon-speed", k, speed);
+        // 画面の外から外へ流れる。端を越えたら、反対側から戻る
+        const spanX = width + px * 2;
+        const spanY = height + px * 2;
+        const x = mod(random(`icon-x-${k}`) * spanX + Math.cos(angle) * v * t, spanX) - px;
+        const y = mod(random(`icon-y-${k}`) * spanY + Math.sin(angle) * v * t, spanY) - px;
         return (
-          <g key={i}>
-            <line
-              x1={p.x}
-              y1={p.y}
-              x2={q.x}
-              y2={q.y}
-              stroke={alpha(main, 0.14 * strength)}
-              strokeWidth={2}
-            />
-            <line
-              x1={p.x}
-              y1={p.y}
-              x2={r.x}
-              y2={r.y}
-              stroke={alpha(main, 0.08 * strength)}
-              strokeWidth={2}
-            />
-            <circle cx={p.x} cy={p.y} r={7} fill={alpha(main, 0.3 * strength)} />
-          </g>
+          <div
+            key={k}
+            style={{
+              position: "absolute",
+              left: x,
+              top: y,
+              opacity: between("icon-opacity", k, opacity),
+              transform: `rotate(${(random(`icon-rot-${k}`) - 0.5) * 50}deg)`,
+            }}
+          >
+            <Icon name={names[k % names.length]!} size={px} color={main} strokeWidth={1.6} />
+          </div>
         );
       })}
-    </svg>
+    </div>
   );
 }
+
+const mod = (value: number, divisor: number): number => ((value % divisor) + divisor) % divisor;

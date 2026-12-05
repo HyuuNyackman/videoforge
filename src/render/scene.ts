@@ -97,12 +97,15 @@ export const SceneFlow = z.object({
 });
 export type SceneFlow = z.infer<typeof SceneFlow>;
 
-/** つかみ: 古いものに × が付き、新しいものが次々に灯る */
+/**
+ * つかみ: 題の言葉を大きく中央に 1 つだけ出す (グリッチ)。`removed`・`lit` は、前の作りの名残で、描画では使わない
+ * (補助の言葉は、語りの中で出す)。
+ */
 export const HookScene = z.object({
   component: z.literal("hook"),
   removed: z.array(SceneItem).max(HOOK_REMOVED_MAX),
-  lit: z.array(SceneItem).min(1).max(HOOK_LIT_MAX),
-  /** 新しいものが灯ったあとに、グリッチで現れる題 (製品や技術の名前) */
+  lit: z.array(SceneItem).max(HOOK_LIT_MAX),
+  /** グリッチで現れる題 (製品や技術の名前)。無ければ題材の名前 */
   title: z.string().min(1).max(TITLE_MAX).optional(),
 });
 
@@ -215,14 +218,14 @@ export const CounterScene = z.object({
   chips: z.array(Label).max(COUNTER_CHIPS_MAX),
 });
 
-/** 締め: 題材の見た目 (背景の模様) の中に、冒頭の題の言葉を小さく戻す。問いの文は画面に出さない */
+/** 締め: 題材に合った通信・流れの表現の中に、冒頭の題の言葉を小さく戻す。問いの文は画面に出さない */
 export const OutroScene = z.object({
   component: z.literal("outro"),
   question: z.string().min(1).max(QUESTION_MAX),
   /** 小さく戻す、冒頭の題の言葉。台本は書かず、描画の入力を作るときに、つかみの題か題材の名前から入れる */
   title: z.string().min(1).max(TITLE_MAX).optional(),
-  /** 輪の節点を出すか (つながりが主題のときだけ)。描画の入力を作るときに決める */
-  ring: z.boolean().optional(),
+  /** 題材の背景の模様。締めの通信の表現を選ぶ。描画の入力を作るときに、題材から決める */
+  pattern: z.enum(["dots", "shield", "speed", "grid", "network"]).optional(),
 });
 
 /** 予備: 要点 (今の箇条書きの見せ方) */

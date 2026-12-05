@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { RenderVisual, Timeline } from "./schema.js";
 import {
+  HOOK_READABLE_BY,
+  HOOK_VISIBLE_BY,
   counterTiming,
   hasScenes,
   TITLE_GLITCH_FRAMES,
   hookTiming,
   networkTiming,
   sceneEvents,
+  sceneLeads,
   timelineSceneEvents,
 } from "./scene-timing.js";
 
@@ -38,12 +41,19 @@ const frames = (events: { frame: number }[]) => events.map((e) => e.frame);
 const sorted = (xs: number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]!);
 
 describe("場面の動きの時刻", () => {
-  it("つかみは、題を先に出し、補助は題のグリッチが終わってから 1 つだけ灯る", () => {
+  it("つかみの題は、最初の 0.5 秒以内に見え始め、1 秒までに読める", () => {
     const t = hookTiming();
-    expect(t.support).toBeGreaterThanOrEqual(t.title + TITLE_GLITCH_FRAMES);
+    expect(t.title).toBeLessThanOrEqual(HOOK_VISIBLE_BY);
+    expect(t.title + TITLE_GLITCH_FRAMES).toBeLessThanOrEqual(HOOK_READABLE_BY);
+    // 場面の切り替えの走査線を待たない (題の前に、ほかの動きがない)
+    expect(sceneLeads(hook, 240)).toHaveLength(1);
+  });
+
+  it("つかみは、題のグリッチだけ。補助の動きはない", () => {
+    expect(Object.keys(hookTiming())).toEqual(["title"]);
     const events = sceneEvents(hook, 240);
     expect(events.filter((e) => e.kind === "titleGlitch")).toHaveLength(1);
-    expect(events.filter((e) => e.kind === "nodeLit")).toHaveLength(1);
+    expect(events.map((e) => e.kind)).toEqual(["sceneStart", "titleGlitch"]);
   });
 
   it("つながりは、節点が現れてから流れ、弾く・合わせるは流れのあと", () => {
@@ -81,17 +91,18 @@ describe("場面の動きの時刻", () => {
 describe("動きのイベント", () => {
   it("場面ごとに、決まった種類のイベントが出る", () => {
     const kinds = (v: RenderVisual) => new Set(sceneEvents(v, 240).map((e) => e.kind));
-    expect(kinds(hook)).toEqual(new Set(["sceneStart", "nodeLit", "titleGlitch"]));
+    expect(kinds(hook)).toEqual(new Set(["sceneStart", "titleGlitch"]));
     expect(kinds(network)).toEqual(
       new Set(["sceneStart", "nodeLit", "particleArrive", "reject", "merge"]),
     );
     expect(kinds(counter)).toEqual(new Set(["sceneStart", "countStart", "countEnd", "chip"]));
+    // 題材の表現がない締め (輪が広がる) は、輪の部品が 1 つ
     expect(kinds({ component: "outro", question: "?", title: "題" })).toEqual(
-      new Set(["sceneStart", "question"]),
+      new Set(["sceneStart", "question", "nodeLit"]),
     );
-    // 輪の節点は、つながりが主題のときだけ
-    expect(kinds({ component: "outro", question: "?", title: "題", ring: true })).toEqual(
-      new Set(["sceneStart", "nodeLit", "question"]),
+    // 題材の表現 (つながりなら、節点が順に灯り、最後に中央が合わさる)
+    expect(kinds({ component: "outro", question: "?", title: "題", pattern: "network" })).toEqual(
+      new Set(["sceneStart", "nodeLit", "merge", "question"]),
     );
   });
 

@@ -73,11 +73,13 @@ describe("題の言葉", () => {
     expect(b[1]!.visual).toMatchObject({ title: "sift を試す" });
   });
 
-  it("輪は、つながりが主題のときだけ出す", () => {
+  it("締めには、題材の背景の模様を入れる (通信の表現を選ぶ)", () => {
     const outro: RenderVisual = { component: "outro", question: "?" };
     const plain = withTopicLook(timeline([outro]), lookOf(topic("新しいエディタ")));
-    expect(plain.segments[0]!.visual).not.toHaveProperty("ring");
+    expect(plain.segments[0]!.visual).toMatchObject({ pattern: "dots" });
     const net = withTopicLook(timeline([outro]), lookOf(topic("分散ネットワークの話")));
-    expect(net.segments[0]!.visual).toMatchObject({ ring: true });
+    expect(net.segments[0]!.visual).toMatchObject({ pattern: "network" });
+    const safe = withTopicLook(timeline([outro]), lookOf(topic("認証の安全")));
+    expect(safe.segments[0]!.visual).toMatchObject({ pattern: "shield" });
   });
 });
