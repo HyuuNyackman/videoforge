@@ -100,6 +100,50 @@ describe("checkCopy", () => {
   it("元の本文と関係のない台本は通る", () => {
     expect(checkScript(fixtureScript(topic.key), topic).ok).toBe(true);
   });
+
+  describe("持ち主のメモの本文", () => {
+    const script = fixtureScript(topic.key);
+    const lines = script.sections.flatMap((s) => s.lines).map((l) => l.text);
+
+    it("メモと表現が重なっても、重なりの率には入れない", () => {
+      const withMemo = checkCopy(script, "", lines.join("。"));
+      expect(withMemo.stats.copyRatio).toBe(0);
+      expect(withMemo.problems.some((p) => p.code === "copy-ngram")).toBe(false);
+    });
+
+    it("同じ表現が第三者の記事にあれば、メモがあっても重なりとして弾く", () => {
+      const { problems, stats } = checkCopy(script, lines.join("。"), "メモの別の文章です。");
+      expect(stats.copyRatio).toBeGreaterThan(0.2);
+      expect(problems.some((p) => p.code === "copy-ngram")).toBe(true);
+    });
+
+    it("メモの文をそのまま読み上げると、連続一致で弾く", () => {
+      const memo = "この道具は小さな部品を組み合わせて画面を作るためのライブラリで設定は一つです。";
+      const { problems } = checkCopy(withLine(`ええと、${memo}`), "", memo);
+      expect(problems.some((p) => p.code === "copy-run" && p.lineId === "s2-l1")).toBe(true);
+    });
+
+    it("topic のメモの本文は、記事の本文と別に扱う", () => {
+      const memoTopic = { ...topic, materials: { memoBody: lines.join("。") } };
+      const result = checkScript(script, memoTopic);
+      expect(result.stats.copyRatio).toBe(0);
+      expect(result.problems.some((p) => p.code === "copy-ngram")).toBe(false);
+    });
+  });
+
+  describe("率の数え方", () => {
+    it("数字・製品名・技術用語 (英数字の語) だけが共通でも、重なりとして数えない", () => {
+      const script = withLine("Docker VMM と Docker Desktop 4.101 の話です");
+      const { stats } = checkCopy(script, "Docker VMM Docker Desktop 4.101 Docker VMM Docker");
+      expect(stats.copyRatio).toBe(0);
+    });
+
+    it("英数字の語をはさんだ並びは、語をまたいで数えない", () => {
+      const script = withLine("速さ広ABC違い早");
+      const { stats } = checkCopy(script, "速さ広XYZ違い早");
+      expect(stats.copyRatio).toBe(0);
+    });
+  });
 });
 
 describe("checkRoles", () => {
