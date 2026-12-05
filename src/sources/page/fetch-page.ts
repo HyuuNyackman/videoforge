@@ -112,6 +112,45 @@ function checkMeta(document: MetaDocument): void {
   }
 }
 
+/** Readability が「本文ではなさそうな候補」として、まるごと捨てる class・id の語 (Readability 0.6 の判定と同じ語) */
+const UNLIKELY_CANDIDATES =
+  /-ad-|ai2html|banner|breadcrumbs|combx|comment|community|cover-wrap|disqus|extra|footer|gdpr|header|legends|menu|related|remark|replies|rss|shoutbox|sidebar|skyscraper|social|sponsor|supplemental|ad-break|agegate|pagination|pager|popup|yom-remote/i;
+/** 本文を包む入れ物とみなす、ページ全体の文字数に対する割合の下限 */
+const WRAPPER_TEXT_SHARE = 0.5;
+
+interface PageElement {
+  tagName: string;
+  className?: string;
+  id?: string;
+  textContent: string | null;
+  removeAttribute(name: string): void;
+}
+interface PageDocument {
+  body: { textContent: string | null };
+  querySelectorAll(selector: string): Iterable<PageElement>;
+}
+
+const textLength = (text: string | null) => (text ?? "").replace(/\s+/g, "").length;
+
+/**
+ * Readability は、class・id に `sidebar` などの語を含む要素を、中身ごと捨てる。
+ * レイアウト用の名前 (例: `layout-sidebar-right`) の入れ物が本文を包んでいると、本文が丸ごと消え、
+ * ページの端の短いブロックだけが残る。ページの文字の半分以上を持つ要素は、横の欄ではなく本文の入れ物なので、
+ * 解析の前に class と id を外す。
+ */
+function unwrapLayoutContainers(document: PageDocument): void {
+  const total = textLength(document.body.textContent);
+  if (total === 0) return;
+  for (const element of document.querySelectorAll("[class], [id]")) {
+    if (element.tagName === "BODY" || element.tagName === "HTML") continue;
+    const marks = `${String(element.className ?? "")} ${element.id ?? ""}`;
+    if (!UNLIKELY_CANDIDATES.test(marks)) continue;
+    if (textLength(element.textContent) / total < WRAPPER_TEXT_SHARE) continue;
+    element.removeAttribute("class");
+    element.removeAttribute("id");
+  }
+}
+
 /**
  * 記事のページ (HTML) から本文の文字を取る。取るのは robots.txt 1 回とページ 1 回 (同じホスト内の転送は 2 回まで)。
  * 対象外のとき `undefined`。決まりで取らないとき `ArticleBodySkipped`、取れないとき `ArticleBodyError`。
@@ -179,6 +218,7 @@ export async function fetchPageBody(
   const html = await readLimitedText(response, ctx.maxBytes ?? MAX_RESPONSE_BYTES);
   const document: unknown = (parseHTML(html) as unknown as { document: unknown }).document;
   checkMeta(document as unknown as MetaDocument);
+  unwrapLayoutContainers(document as PageDocument);
   const article = new Readability(document as never).parse();
   if (!article?.content) throw new ArticleBodyError("ページから本文を取り出せませんでした");
   return htmlToText(article.content);
