@@ -196,6 +196,9 @@ function claudeCodeStageClients(
       createClaudeCodeClient({
         model,
         env,
+        ...(settings.claudeCodeRetries === undefined
+          ? {}
+          : { invalidOutputRetries: settings.claudeCodeRetries }),
         onUsage: ({ inputTokens, outputTokens }) => {
           usage.addTokens(inputTokens, outputTokens);
           options.log?.(

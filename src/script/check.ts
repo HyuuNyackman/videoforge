@@ -12,6 +12,8 @@ export const COPY_RUN_JP_MIN = 15;
 export const COPY_RUN_ASCII_LIMIT = 50;
 /** セリフの 5 文字の並びのうち、元の本文にもある割合の上限。初めの値で、使いながら見直す。 */
 export const COPY_NGRAM_MAX_RATIO = 0.2;
+/** 重なりで落ちたとき、作り直しに伝える目標の割合 (上限より低くして、余裕を持たせる) */
+export const COPY_NGRAM_TARGET_RATIO = 0.1;
 const NGRAM = 5;
 /** コードの場面の 1 行が、元の本文にそのまま出ていたら写しとみなす字数 (空白を除く) */
 export const SNIPPET_COPY_MIN = 14;
@@ -122,7 +124,8 @@ export function checkCopy(script: Script, source: string): Pick<ScriptCheck, "pr
   if (copyRatio > COPY_NGRAM_MAX_RATIO) {
     problems.push({
       code: "copy-ngram",
-      message: `元の本文と重なる表現が多すぎます (${(copyRatio * 100).toFixed(0)}%、上限 ${COPY_NGRAM_MAX_RATIO * 100}%)`,
+      // 作り直しにも添える。重なりの率と直し方だけを書き、元の本文は引用しない
+      message: `元の本文と重なる表現が多すぎます (前回の重なり ${(copyRatio * 100).toFixed(0)}%、上限 ${COPY_NGRAM_MAX_RATIO * 100}%)。元の記事・メモの語順と文の作りを避け、数字と固有名詞以外はすべて自分の言葉で言い換える。重なりを ${COPY_NGRAM_TARGET_RATIO * 100}% 以下にする目標で書き直す`,
     });
   }
   return { problems, stats: { copyRatio } };

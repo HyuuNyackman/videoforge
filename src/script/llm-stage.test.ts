@@ -88,9 +88,14 @@ describe("runLlmStage (claude-code の作り直し)", () => {
     expect(inputs[1]!.split("\n").slice(1).join("\n")).not.toContain(MEMO);
   });
 
-  it("2 回目も落ちたら失敗し、誤りの理由が出る (本文は出ない)", async () => {
+  it("最後の作り直しも落ちたら失敗し、誤りの理由が出る (本文は出ない)", async () => {
     const { run, inputs } = fakeProcess([output(["a", "b", "c"]), output(["a", "b", "c", "d"])]);
-    const client = createClaudeCodeClient({ model: "sonnet", run, env: {} });
+    const client = createClaudeCodeClient({
+      model: "sonnet",
+      run,
+      env: {},
+      invalidOutputRetries: 1,
+    });
     const error = await runLlmStage(stageOptions([client], [`写しです (「${MEMO}」)`])).catch(
       (e: unknown) => e,
     );
@@ -101,6 +106,36 @@ describe("runLlmStage (claude-code の作り直し)", () => {
     expect(e.retries).toHaveLength(1);
     expect(e.message).toContain("points");
     expect(e.message).not.toContain(MEMO);
+  });
+
+  it("既定では 2 回まで作り直す (合計 3 回)。3 回目で通れば成功する", async () => {
+    const { run, inputs } = fakeProcess([
+      output(["a", "b", "c"]),
+      output(["a", "b", "c"]),
+      output(["a"]),
+    ]);
+    const client = createClaudeCodeClient({ model: "sonnet", run, env: {} });
+    const result = await runLlmStage(stageOptions([client]));
+    expect(inputs).toHaveLength(3);
+    expect(result.attempts).toBe(3);
+    expect(result.retries).toHaveLength(2);
+  });
+
+  it("3 回とも落ちたら失敗する。設定で回数を 1 にすると、2 回で止まる", async () => {
+    const three = fakeProcess(Array.from({ length: 4 }, () => output(["a", "b", "c"])));
+    const client = createClaudeCodeClient({ model: "sonnet", run: three.run, env: {} });
+    await expect(runLlmStage(stageOptions([client]))).rejects.toThrow(ScriptGenerationError);
+    expect(three.inputs).toHaveLength(3);
+
+    const one = fakeProcess(Array.from({ length: 4 }, () => output(["a", "b", "c"])));
+    const limited = createClaudeCodeClient({
+      model: "sonnet",
+      run: one.run,
+      env: {},
+      invalidOutputRetries: 1,
+    });
+    await expect(runLlmStage(stageOptions([limited]))).rejects.toThrow(ScriptGenerationError);
+    expect(one.inputs).toHaveLength(2);
   });
 
   it("通信の失敗は作り直さない", async () => {
@@ -143,6 +178,6 @@ describe("sanitizeProblems", () => {
     ]);
     expect(out).toHaveLength(5);
     expect(out[0]).toBe('a: 「…」と『…』と"…"');
-    expect(out[1]!.length).toBeLessThanOrEqual(161);
+    expect(out[1]!.length).toBeLessThanOrEqual(241);
   });
 });
