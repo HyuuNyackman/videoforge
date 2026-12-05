@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { toClaudeJsonSchema } from "./claude.js";
-import { CLAUDE_CODE_COMMAND, CLAUDE_CODE_TIMEOUT_MS } from "./models.js";
+import {
+  CLAUDE_CODE_COMMAND,
+  CLAUDE_CODE_INVALID_OUTPUT_RETRIES,
+  CLAUDE_CODE_TIMEOUT_MS,
+} from "./models.js";
 import { describeJsonShape } from "./schema.js";
 import { LlmError, type LlmClient, type LlmRequest } from "./types.js";
 
@@ -63,6 +67,8 @@ export const runProcess: RunProcess = (command, args, options) =>
 export interface ClaudeCodeOptions {
   /** `--model` に渡す名前 (`sonnet`・`haiku` などの別名か、モデルの名前) */
   model: string;
+  /** 出力が検証に落ちたとき、呼ぶ側が作り直させる回数。省くと `CLAUDE_CODE_INVALID_OUTPUT_RETRIES` */
+  invalidOutputRetries?: number | undefined;
   /** 1 回の呼び出しを待つ上限 (ミリ秒) */
   timeoutMs?: number | undefined;
   /** 応答の入出力のトークン数を受け取る */
@@ -130,7 +136,8 @@ interface ClaudeCodeResult {
  *   `--json-schema` を付けると、検証を通った値が `structured_output` に入る。
  * - プロンプトは標準入力に渡す。メモの本文が引数 (プロセスの一覧) に出ないようにするため。
  * - 失敗の説明に、出力の本文は入れない (メモの本文を写すおそれがあるため)。
- * - 呼び出しの失敗は、やり直さない。次のモデルへ回すのは呼ぶ側。
+ * - 呼び出しの失敗 (通信・時間切れ) は、やり直さない。次のモデルへ回すのは呼ぶ側。
+ * - 出力が検証に落ちたときは、呼ぶ側が誤りを添えて作り直させる (`invalidOutputRetries`。既定は 2 回)。
  */
 export function createClaudeCodeClient(options: ClaudeCodeOptions): LlmClient {
   const run = options.run ?? runProcess;
@@ -141,6 +148,7 @@ export function createClaudeCodeClient(options: ClaudeCodeOptions): LlmClient {
   return {
     id: "claude-code",
     model,
+    invalidOutputRetries: options.invalidOutputRetries ?? CLAUDE_CODE_INVALID_OUTPUT_RETRIES,
     async generateJson(request: LlmRequest): Promise<string> {
       const jsonMode = request.responseMode === "json";
       const input = jsonMode

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import {
+  CLAUDE_CODE_INVALID_OUTPUT_RETRIES,
   DEFAULT_MODEL_ORDER,
   DEFAULT_WRITE_MODEL_ORDER,
   LLM_STAGES,
@@ -98,6 +99,16 @@ export const Config = z.strictObject({
       maxCallsPerModel: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_MODEL),
       /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒。呼び出しと待ちを含む) */
       maxTotalMs: z.number().int().positive().default(DEFAULT_MAX_TOTAL_MS),
+      /**
+       * 手元の `claude -p` で、段ごとに使うモデル (`sonnet`・`haiku` などの別名か、モデルの名前)。
+       * 書いていない段は、既定 (見直しだけ haiku、ほかは sonnet)。
+       */
+      claudeCodeModels: z.partialRecord(z.enum(LLM_STAGES), z.string().min(1)).default({}),
+      /**
+       * 手元の `claude -p` で、出力が検査に落ちたとき、同じモデルに誤りを添えて作り直させる回数
+       * (合計は 1 + この回数)。0 なら作り直さない。
+       */
+      claudeCodeRetries: z.number().int().min(0).max(4).default(CLAUDE_CODE_INVALID_OUTPUT_RETRIES),
     })
     .prefault({}),
   /** 音声の合成と、タイムラインの間 (ま) */

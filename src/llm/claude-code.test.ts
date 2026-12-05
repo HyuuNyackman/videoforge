@@ -156,10 +156,34 @@ describe("llmStageClientsFromEnv (claude-code)", () => {
     const all = [...clients.default, ...Object.values(clients.stages).flat()];
     expect(all.every((client) => client.id === "claude-code")).toBe(true);
     expect(clients.stages.write?.map((c) => c.model)).toEqual(["sonnet"]);
-    expect(clients.stages.select?.map((c) => c.model)).toEqual(["haiku"]);
+    expect(clients.stages.select?.map((c) => c.model)).toEqual(["sonnet"]);
+    expect(clients.stages.outline?.map((c) => c.model)).toEqual(["sonnet"]);
+    expect(clients.stages.review?.map((c) => c.model)).toEqual(["haiku"]);
+    expect(clients.stages.write?.[0]?.invalidOutputRetries).toBe(2);
     await clients.stages.write![0]!.generateJson(request);
     // 子プロセスには API のキーを渡さない
     expect(calls[0]!.options.env).not.toHaveProperty("ANTHROPIC_API_KEY");
+  });
+
+  it("設定の claudeCodeModels で、段ごとのモデルを変えられる", () => {
+    const clients = llmStageClientsFromEnv(
+      {},
+      {
+        provider: "claude-code",
+        settings: { claudeCodeModels: { outline: "opus", review: "sonnet" } },
+      },
+    );
+    expect(clients.stages.outline?.map((c) => c.model)).toEqual(["opus"]);
+    expect(clients.stages.review?.map((c) => c.model)).toEqual(["sonnet"]);
+    expect(clients.stages.facts?.map((c) => c.model)).toEqual(["sonnet"]);
+  });
+
+  it("設定の claudeCodeRetries で、作り直しの回数を変えられる", () => {
+    const clients = llmStageClientsFromEnv(
+      {},
+      { provider: "claude-code", settings: { claudeCodeRetries: 0 } },
+    );
+    expect(clients.stages.write?.[0]?.invalidOutputRetries).toBe(0);
   });
 
   it("GitHub Actions では作れない", () => {

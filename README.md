@@ -163,7 +163,7 @@ node --env-file=.env --import tsx src/cli/index.ts generate --inbox-vault <vault
 node --env-file=.env --import tsx src/cli/index.ts generate --llm claude-code [--inbox-vault <vault のパス> [--inbox-note <ファイル名>] --inbox-body]
 ```
 
-- `--llm claude-code` (環境変数 `VF_LLM=claude-code` でも) を付けると、Gemini と Claude の API は呼びません。段ごとのモデルは `src/llm/models.ts` の `CLAUDE_CODE_STAGE_MODELS` (文を書く段などは sonnet、題材選びと構成は haiku)。各段は 1 回だけ呼び、やり直しません。
+- `--llm claude-code` (環境変数 `VF_LLM=claude-code` でも) を付けると、Gemini と Claude の API は呼びません。段ごとのモデルは `src/llm/models.ts` の `CLAUDE_CODE_STAGE_MODELS` (見直しの段だけ haiku、ほかは sonnet) で、設定の `llm.claudeCodeModels` (段 → モデル) で変えられます。出力が検査に落ちたときだけ、検査の誤り (引用した本文は伏せる) を添えて、同じモデルに作り直させます (回数は `llm.claudeCodeRetries`、既定 2 回で合計 3 回)。重なりで落ちたときは、前回の重なりの率と、言い換えの指示 (重なり 10% 以下が目標) も添えます。最後も落ちたら失敗です。作り直した段と理由は、ログと `script.check.json` の `retries` に残ります。
 - 子プロセスは、ツールなし・セッションを残さない・ユーザーの設定を読まない指定で動かします。API のキーなどの秘密は、子プロセスの環境変数に渡しません。
 - `--inbox-body` を付けると、選んだ題材のメモの本文を、台本の材料に加えます (`--inbox-vault` と `--llm claude-code` が要ります)。本文は `claude -p` の標準入力にだけ渡し、ログ・成果物・描画の入力には残しません。台本が本文を写さないよう、元の本文の写しの検査にも通します。
 - GitHub Actions では使えません (環境変数 `GITHUB_ACTIONS` があると拒否します)。指定しなければ、今までの動きのままです。
