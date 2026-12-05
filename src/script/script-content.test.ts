@@ -38,7 +38,7 @@ describe("台本のプロンプト", () => {
   });
 
   it("版を上げ、「材料」を語りに出さないことと、順番・型の使い分けを伝える", () => {
-    expect(PROMPT_VERSION).toBe("script-14");
+    expect(PROMPT_VERSION).toBe("script-15");
     expect(prompt).toContain("語りに「材料」という語を出さない");
     expect(prompt).toContain("①つかみ (結論) → ②困りごと・今まで → ③仕組み・変わった点");
     expect(prompt).toContain("`points` は 1 本に最大 1 回");
@@ -48,6 +48,14 @@ describe("台本のプロンプト", () => {
     expect(prompt).toContain("②困りごと・今まで → `beforeafter`");
     expect(prompt).toContain("④変わった点・利点・効果 → `benefits`");
     expect(prompt).toContain("`stack` は層が主題のときだけ");
+  });
+
+  it("材料から列挙と表を先に探し、つかみは平易な言葉で一番広い利点にする", () => {
+    expect(prompt).toContain("材料から「列挙」と「表」を探す");
+    expect(prompt).toContain("`benefits` の場面を必ず 1 つ使い");
+    expect(prompt).toContain("`beforeafter` の場面を、環境ごとの行で必ず 1 つ使う");
+    expect(prompt).toContain("いちばん広く効く利点");
+    expect(prompt).toContain("1 文は 1 つの事実だけ");
   });
 
   it("「材料からは分かりません」を例として勧めない", () => {
