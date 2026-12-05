@@ -11,7 +11,7 @@ export const COPY_NGRAM_MAX_RATIO = 0.2;
 const NGRAM = 5;
 
 export interface CheckProblem {
-  code: "copy-run" | "copy-ngram" | "missing-role" | "insult";
+  code: "copy-run" | "copy-ngram" | "missing-role" | "insult" | "preamble";
   message: string;
   /** 問題のあるセリフの id */
   lineId?: string;
@@ -112,9 +112,36 @@ export function checkInsults(script: Script, terms: readonly string[]): CheckPro
   return problems;
 }
 
+/**
+ * 冒頭 (本編の最初の節の最初のセリフと、Shorts の `hook`) が、前置きの語で始まっていないか。
+ * 最初の 1 文で価値を言い切るため、挨拶や自己紹介で始まる台本を直させる。
+ */
+export function checkOpening(script: Script, terms: readonly string[]): CheckProblem[] {
+  const problems: CheckProblem[] = [];
+  const first = script.sections[0]?.lines[0];
+  const openings = [first, script.shorts.hook].filter((line) => line !== undefined);
+  for (const line of openings) {
+    const head = line.text
+      .normalize("NFKC")
+      .replace(/^[\s「『"'（(]+/u, "")
+      .toLowerCase();
+    const term = terms.find((t) => head.startsWith(t.normalize("NFKC").toLowerCase()));
+    if (term) {
+      problems.push({
+        code: "preamble",
+        lineId: line.id,
+        message: `${line.id}: 前置きの語「${term}」で始まっています。結論・意外な事実・数字のどれかで始めてください`,
+      });
+    }
+  }
+  return problems;
+}
+
 /** 台本の検査の設定。 */
 export const ScriptPolicy = z.strictObject({
   insultTerms: z.array(z.string().min(1)).default([]),
+  /** 冒頭で使わない前置きの語 (挨拶・自己紹介)。省くと検査しない */
+  preambleTerms: z.array(z.string().min(1)).optional(),
 });
 export type ScriptPolicy = z.infer<typeof ScriptPolicy>;
 
@@ -144,6 +171,7 @@ export function checkScript(
   const problems = [
     ...checkRoles(script),
     ...checkInsults(script, policy.insultTerms),
+    ...checkOpening(script, policy.preambleTerms ?? []),
     ...copy.problems,
   ];
   return { ok: problems.length === 0, problems, stats: copy.stats };

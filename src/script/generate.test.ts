@@ -522,6 +522,12 @@ describe("generateScript: Shorts の字数の目安", () => {
   it("つかみは冒頭の 2〜3 秒で題材が分かる一言にする", async () => {
     expect(await promptFor()).toContain("冒頭の 2〜3 秒");
   });
+
+  it("冒頭の 1 文は結論・事実・数字で始め、前置きで始めない", async () => {
+    const prompt = await promptFor();
+    expect(prompt).toContain("結論・意外な事実・数字");
+    expect(prompt).toContain("前置きで始めない");
+  });
 });
 
 describe("generateScript: 画面の部品の誤りは台本全体を落とさない", () => {
