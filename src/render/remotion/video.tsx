@@ -295,11 +295,7 @@ export function VideoComposition({
                   justifyContent: "center",
                 }}
               >
-                <SceneMotion
-                  visual={neon ? segment.visual : undefined}
-                  frames={span.durationInFrames}
-                  area={place.panel}
-                >
+                <SceneMotion visual={neon ? segment.visual : undefined} area={place.panel}>
                   <VisualView
                     visual={segment.visual}
                     topic={input.topic}

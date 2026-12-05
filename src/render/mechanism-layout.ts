@@ -299,3 +299,20 @@ export function edgeBend(
   }
   return bend;
 }
+
+/** ものの円とラベルが占める範囲 (領域の左上が原点)。`actors` と同じ順 */
+export function actorExtents(
+  layout: MechanismLayout,
+  actors: readonly MechanismActor[],
+): { x0: number; x1: number; y0: number; y1: number }[] {
+  return actors.map((actor, i) => {
+    const p = layout.positions[i]!;
+    const half = Math.max(layout.radius, (textWidth(actor.label) * layout.labelSize) / 2);
+    return {
+      x0: p.x - half,
+      x1: p.x + half,
+      y0: p.y - layout.radius - layout.topReserve,
+      y1: p.y + layout.radius + layout.labelHeight,
+    };
+  });
+}

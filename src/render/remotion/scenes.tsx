@@ -3,12 +3,16 @@ import { wrapToWidth } from "../fit.js";
 import type { Rect } from "../layout.js";
 import type { RenderVisual } from "../schema.js";
 import { hookLayout, networkLayout, outroRing, wrapChips, type Pt } from "../scene-layout.js";
+import { dimmedOpacity } from "../motion-rules.js";
 import {
+  FLOW_LABEL_IN,
+  FLOW_LABEL_OUT,
   MERGE_TRAVEL,
   REJECT_AT,
+  REJECT_MARKS,
   REJECT_REACH,
   TITLE_GLITCH_FRAMES,
-  X_HOLD_FRAMES,
+  VANISH_FRAMES,
   counterTiming,
   hookTiming,
   networkTiming,
@@ -22,7 +26,6 @@ import {
   CenterText,
   Chip,
   Flow,
-  easeInOut,
   easeOut,
   hump,
   lerp,
@@ -75,7 +78,8 @@ function GlitchTitle({
 }) {
   if (local < 0) return null;
   const frame = local;
-  const glitching = local < TITLE_GLITCH_FRAMES || (local > 30 && local % 48 < 4);
+  // 題のグリッチは、出るときの 1 回だけ。そのあとは動かさない
+  const glitching = local < TITLE_GLITCH_FRAMES;
   const r = (seed: string) => random(`${seed}-${frame}`);
   // 題の字は太いので、英数字は 0.75 em、そのほかは 1.05 em として、枠に収まる大きさにする
   const em = [...text].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) < 0x80 ? 0.75 : 1.05), 0);
@@ -84,7 +88,7 @@ function GlitchTitle({
     Math.min(210 * scale, Math.floor((rect.width - 100) / Math.max(1, em))),
   );
   const split = glitching ? 8 + r("s") * 24 : 4;
-  const breathe = 0.5 + 0.5 * Math.sin(local / 7);
+  const breathe = glitching ? 0.5 + 0.5 * Math.sin(local / 7) : 0.5;
   const show = local < TITLE_GLITCH_FRAMES ? (r("v") > 0.35 ? 1 : 0.15) : 1;
   const bands = glitching
     ? [0, 1, 2].map((i) => ({
@@ -230,14 +234,18 @@ export function HookScene({ visual, area, n }: SceneProps<Hook>) {
     visual.title !== undefined,
   );
   const enter = prog(frame, 0, 8);
+  // 題が出たら、題が主役。ほかのものは少し弱める
+  const titleFocus = t.title === undefined ? 0 : prog(frame, t.title, t.title + 8);
+  const dim = dimmedOpacity(titleFocus);
   return (
     <Stage area={area}>
       {visual.removed.map((item, i) => {
         const rect = L.removed[i]!;
         const crossAt = t.cross[i] ?? 0;
         const x = springAt(frame, fps, crossAt, 8, 260);
-        // × が付いてから 1.5 秒以上は残し、そのあとで消える
-        const out = prog(frame, crossAt + X_HOLD_FRAMES, crossAt + X_HOLD_FRAMES + 14, easeOut);
+        // × が付いてから 1.5 秒以上は残し、題が出たあとで、順に消える
+        const vanishAt = t.vanish[i] ?? 0;
+        const out = prog(frame, vanishAt, vanishAt + VANISH_FRAMES, easeOut);
         const shake = frame >= crossAt && out < 1 ? Math.sin(frame * 2.4) * 6 * (1 - out) : 0;
         const crossed = x > 0.1;
         const col = crossed ? C.muted : C.cyan;
@@ -246,7 +254,7 @@ export function HookScene({ visual, area, n }: SceneProps<Hook>) {
           <div
             key={i}
             style={{
-              opacity: enter * (1 - out),
+              opacity: enter * (1 - out) * dim,
               transform: `translate(${shake}px, 0) scale(${1 - 0.3 * out})`,
               transformOrigin: `${rect.x + rect.width / 2}px ${rect.y + rect.height / 2}px`,
             }}
@@ -279,7 +287,12 @@ export function HookScene({ visual, area, n }: SceneProps<Hook>) {
         <svg
           width={area.width}
           height={area.height}
-          style={{ position: "absolute", left: 0, top: 0, opacity: prog(frame, 6, 14) }}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            opacity: prog(frame, t.lit[0] ?? 6, (t.lit[0] ?? 6) + 8) * dim,
+          }}
         >
           {[0, 1].map((k) => (
             <polyline
@@ -290,7 +303,7 @@ export function HookScene({ visual, area, n }: SceneProps<Hook>) {
               strokeWidth={5}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={0.4 + 0.5 * pulse(frame, 24, k * 6)}
+              opacity={0.75}
             />
           ))}
         </svg>
@@ -311,7 +324,7 @@ export function HookScene({ visual, area, n }: SceneProps<Hook>) {
             labelSize={fitSize(item.label, rect.width - iconSize - 72, 38 * L.scale)}
             layout="row"
             glow={k * (0.5 + flash * 0.8)}
-            opacity={enter * (0.28 + 0.72 * k)}
+            opacity={enter * (0.28 + 0.72 * k) * dim}
           />
         );
       })}
@@ -360,9 +373,15 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
   // 弾かれるのは、粒を送った側の節点 (外れた結果を出したもの)
   const rejectTarget = t.rejectFlow >= 0 ? visual.flows[t.rejectFlow]!.from : -1;
   // 弾かれるたびに、× が付いて揺れる。いちばん新しい跳ね返りから数える
-  const lastReject = t.rejects.filter((at) => at <= frame).pop();
+  const lastReject = t.rejects
+    .slice(0, REJECT_MARKS)
+    .filter((at) => at <= frame)
+    .pop();
   const rejectK = lastReject === undefined ? 0 : springAt(frame, fps, lastReject, 8, 260);
   const rejectOut = lastReject === undefined ? 1 : prog(frame, lastReject + 12, lastReject + 26);
+  // 弾かれる動きが主役のあいだは、弾かれる節点以外を少し弱める
+  const rejectFocus =
+    lastReject === undefined ? 0 : prog(frame, lastReject, lastReject + 4) * (1 - rejectOut);
 
   return (
     <Stage area={area}>
@@ -461,10 +480,11 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
         const w = Math.ceil(monoW(flow.label) * size + 36);
         const rejected = j === t.rejectFlow;
         const color = rejected ? C.red : FLOW_COLORS[flow.kind ?? "data"];
-        // ラベルは、流れの最初の粒が通るあいだだけ出す
+        // ラベルは、粒が届き、弾く動きが終わるまで出し、まとめて消す
         const at = t.flowStart[j] ?? 0;
         const k =
-          prog(frame, at, at + 8) * (1 - prog(frame, at + t.travel + 6, at + t.travel + 18));
+          prog(frame, at, at + FLOW_LABEL_IN) *
+          (1 - prog(frame, t.labelOut, t.labelOut + FLOW_LABEL_OUT));
         return (
           <div
             key={`l${j}`}
@@ -490,7 +510,13 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
             : 0;
         const labelW = Math.ceil(textWidth(node.label) * LABEL_FONT * 1.04) + 8;
         return (
-          <div key={k} style={{ opacity: appear, transform: `translateX(${shake}px)` }}>
+          <div
+            key={k}
+            style={{
+              opacity: appear * (k === rejectTarget ? 1 : dimmedOpacity(rejectFocus)),
+              transform: `translateX(${shake}px)`,
+            }}
+          >
             <div
               style={{
                 position: "absolute",
@@ -687,7 +713,6 @@ export function OutroScene({ visual, area, n }: SceneProps<Outro>) {
   const t = outroTiming(n);
   const ring = outroRing(area.width, area.height, t.lit.length);
   const center: Pt = { x: area.width / 2, y: area.height / 2 };
-  const pull = 1 + 0.16 * (1 - prog(frame, 0, t.pullBackEnd, easeInOut));
   const panelW = Math.round(area.width * 0.7);
   const inner = panelW - 80;
   const size =
@@ -701,8 +726,8 @@ export function OutroScene({ visual, area, n }: SceneProps<Outro>) {
         style={{
           position: "absolute",
           inset: 0,
-          transform: `scale(${pull})`,
-          transformOrigin: "50% 50%",
+          // 問いが出たら、問いが主役。輪は少し弱める
+          opacity: dimmedOpacity(show),
         }}
       >
         <svg

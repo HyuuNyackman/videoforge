@@ -1,3 +1,4 @@
+import { STAGGER_FRAMES } from "./motion-rules.js";
 import type { MechVerb, MechanismVisual } from "./scene.js";
 
 // 仕組みの図の動きの時刻 (フレーム)。区間 (語りの 1 文) の先頭からの相対で、文の長さ `n` から決まる。
@@ -35,8 +36,8 @@ const STEP_FRAMES_MAX = 54;
 const STEPS_FROM = 0.1;
 const STEPS_FROM_CONTINUED = 0.06;
 const STEPS_UNTIL = 0.94;
-/** ものが現れる間隔 (フレーム) */
-const ACTOR_GAP = 3;
+/** ものが現れる間隔 (フレーム)。同時に出さず、目で追える順に出す */
+const ACTOR_GAP = STAGGER_FRAMES;
 
 /** 手順の長さの目安に掛ける、動きごとの倍率 (長い動きほど大きい) */
 const VERB_LENGTH: Record<MechVerb, number> = {

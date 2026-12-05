@@ -55,7 +55,7 @@ describe("mechanismTiming: 手順の時刻の割り当て", () => {
 
   it("図の始まりの文は、ものが順に現れてから手順が動く。続きの文は、ものが最初から出ている", () => {
     const first = mechanismTiming(v1, 150);
-    expect(first.actors).toEqual([2, 5, 8, 11]);
+    expect(first.actors).toEqual([2, 8, 14, 20]);
     expect(first.steps[0]!.start).toBeGreaterThan(first.actors[3]!);
     expect(mechanismTiming(v2, 150).actors.every((a) => a < 0)).toBe(true);
   });

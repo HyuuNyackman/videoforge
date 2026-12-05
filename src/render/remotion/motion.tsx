@@ -5,19 +5,11 @@ import type { RenderVisual } from "../schema.js";
 import { C, alpha } from "./neon.js";
 import { easeOut, prog } from "./scene-parts.js";
 
-// 場面の画面の動き。切り替えの走査線と、ゆっくりした寄り。数字の場面は、画面を動かさない。
+// 場面の画面の動き。場面の切り替えの走査線だけを持つ。雰囲気のための寄りは付けない
+// (カメラは、画面に収まらないものを追うときだけ。仕組みの図が自分で持つ)。
 
 /** 切り替えの走査線が、上から下へ図を現していくフレーム数 */
 export const WIPE_FRAMES = 12;
-/** 寄りの強さ (最後の拡大率)。つかみ・つながり・締めだけ */
-export const PUSH_SCALE = 1.05;
-
-/** 切り替えと寄りを付ける場面か。数字・仕組み (自分でカメラを持つ)・場面でない部品は付けない */
-export function pushesIn(visual: RenderVisual | undefined): boolean {
-  return (
-    visual?.component === "hook" || visual?.component === "network" || visual?.component === "outro"
-  );
-}
 
 /** 走査線で現れる場面か。前の文の続きの仕組みは、図を残すので描き直さない */
 export function wipesIn(visual: RenderVisual | undefined): boolean {
@@ -30,21 +22,17 @@ export function wipesIn(visual: RenderVisual | undefined): boolean {
 
 export function SceneMotion({
   visual,
-  frames,
   area,
   children,
 }: {
   visual: RenderVisual | undefined;
-  /** 区間の長さ (フレーム) */
-  frames: number;
   area: Rect;
   children: ReactNode;
 }) {
   const frame = useCurrentFrame();
   // 動かさない場面 (数字・続きの図・場面でない部品) は、そのまま出す
-  if (!wipesIn(visual) && !pushesIn(visual)) return <>{children}</>;
-  const wipe = wipesIn(visual) ? prog(frame, 0, WIPE_FRAMES, easeOut) : 1;
-  const push = pushesIn(visual) ? 1 + (PUSH_SCALE - 1) * prog(frame, 0, Math.max(1, frames)) : 1;
+  if (!wipesIn(visual)) return <>{children}</>;
+  const wipe = prog(frame, 0, WIPE_FRAMES, easeOut);
   const wiping = wipe < 1;
   return (
     <div style={{ position: "relative", width: area.width, height: area.height }}>
@@ -52,8 +40,6 @@ export function SceneMotion({
         style={{
           position: "absolute",
           inset: 0,
-          transform: push === 1 ? undefined : `scale(${push})`,
-          transformOrigin: "50% 50%",
           clipPath: wiping ? `inset(0 0 ${(1 - wipe) * 100}% 0)` : undefined,
         }}
       >
