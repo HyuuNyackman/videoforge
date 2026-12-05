@@ -12,7 +12,10 @@ const clamp = (value: number, min: number, max: number): number =>
 
 export type SceneVisual = Extract<
   RenderVisual,
-  { component: "hook" | "network" | "mechanism" | "counter" | "outro" }
+  {
+    component:
+      "hook" | "network" | "mechanism" | "counter" | "outro" | "versus" | "procedure" | "warning";
+  }
 >;
 
 /** 仕組みの手順の動きのイベントの種類。動き (`MechVerb`) ごとに 1 つ (`stepSend` など) */
@@ -41,6 +44,24 @@ export type SceneEventKind =
   | "chip"
   /** 締めの問いが出る */
   | "question"
+  /** 比べるで、左右の見出しが現れる */
+  | "sideIn"
+  /** 比べるで、項目の行が埋まる */
+  | "rowIn"
+  /** 比べるで、勝った側が光る */
+  | "verdict"
+  /** 比べるで、勝ち越した側の枠が光る */
+  | "crown"
+  /** 手順で、矢印が伸び始める */
+  | "arrowGo"
+  /** 手順で、次の段が強くなる */
+  | "stageOn"
+  /** 手順で、最後の段が強くなる */
+  | "stageDone"
+  /** 警告の見出しが出る */
+  | "alarm"
+  /** 警告の項目が点滅しはじめる */
+  | "blink"
   /** 仕組みの手順の動き (手順ごとに 1 つ) */
   | StepEventKind;
 
@@ -222,6 +243,125 @@ export function outroTiming(n: number): OutroTiming {
   return { lit, question: Math.max(Math.round(n * 0.25), last + STAGGER_FRAMES) };
 }
 
+// ---- 比べる ----
+
+/** 比べるで、行が埋まる・勝ちが光る間隔 (フレーム) の上限 */
+const VERSUS_STRIDE_MAX = 18;
+
+export interface VersusTiming {
+  /** 左右の見出しが現れるフレーム */
+  header: number;
+  /** 項目の行が埋まるフレーム */
+  rows: number[];
+  /** 勝った側が光るフレーム。勝ちのない行は無し */
+  verdicts: (number | undefined)[];
+  /** 勝ち越した側 (同数・勝ちなしは無し) と、その枠が光るフレーム */
+  winner?: { side: "left" | "right"; at: number };
+}
+
+/** 勝ち越した側。同数や、勝ちのない比べるは無し */
+export function versusWinner(
+  visual: Extract<SceneVisual, { component: "versus" }>,
+): "left" | "right" | undefined {
+  const left = visual.rows.filter((row) => row.win === "left").length;
+  const right = visual.rows.filter((row) => row.win === "right").length;
+  return left === right ? undefined : left > right ? "left" : "right";
+}
+
+export function versusTiming(
+  visual: Extract<SceneVisual, { component: "versus" }>,
+  n: number,
+): VersusTiming {
+  const wins = visual.rows.filter((row) => row.win !== undefined).length;
+  const side = versusWinner(visual);
+  // 見出し → (行 → 勝ち) を順に → 勝ち越し。1 つずつ、間隔をあけて動かす
+  const count = 1 + visual.rows.length + wins + (side === undefined ? 0 : 1);
+  const stride = clamp(Math.floor((n * 0.75) / count), STAGGER_FRAMES, VERSUS_STRIDE_MAX);
+  let k = 0;
+  const next = (): number => 2 + k++ * stride;
+  const header = next();
+  const rows: number[] = [];
+  const verdicts: (number | undefined)[] = [];
+  for (const row of visual.rows) {
+    rows.push(next());
+    verdicts.push(row.win === undefined ? undefined : next());
+  }
+  return {
+    header,
+    rows,
+    verdicts,
+    ...(side === undefined ? {} : { winner: { side, at: next() } }),
+  };
+}
+
+// ---- 手順 ----
+
+/** 矢印が伸びるフレーム数 */
+export const ARROW_FRAMES = 10;
+
+export interface ProcedureTiming {
+  /** 段が強くなるフレーム (最初の段は、最初から) */
+  stages: number[];
+  /** 矢印が伸び始めるフレーム (段 i から段 i+1 へ)。次の段が強くなるのと同時に伸び終わる */
+  arrows: number[];
+}
+
+export function procedureTiming(
+  visual: Extract<SceneVisual, { component: "procedure" }>,
+  n: number,
+): ProcedureTiming {
+  const count = visual.stages.length;
+  // 段の間隔は、矢印が伸びきってから次の段が強くなる長さを下限にする
+  const stride = clamp(Math.floor((n * 0.75) / count), MOTION_RULES.leadFrames, 36);
+  const stages = visual.stages.map((_, i) => 2 + i * stride);
+  const arrows = stages.slice(1).map((at) => at - ARROW_FRAMES);
+  return { stages, arrows };
+}
+
+/** 時刻 `frame` で強い段 (まだ始まっていなければ -1) */
+export function activeStage(t: ProcedureTiming, frame: number): number {
+  let active = -1;
+  t.stages.forEach((at, i) => {
+    if (frame >= at) active = i;
+  });
+  return active;
+}
+
+// ---- 警告 ----
+
+/** 警告の点滅が続くフレーム数の上限 (3 回の点灯) */
+export const BLINK_FRAMES = 18;
+
+export interface WarningTiming {
+  /** 見出しが出るフレーム */
+  banner: number;
+  /** 項目が点滅しはじめるフレーム。点滅は 1 回に 1 項目 (次の点滅は、前の点滅が終わってから) */
+  alerts: number[];
+  /** 点滅が続くフレーム数 */
+  blink: number;
+}
+
+export function warningTiming(
+  visual: Extract<SceneVisual, { component: "warning" }>,
+  n: number,
+): WarningTiming {
+  const count = visual.alerts.length + 1;
+  const stride = clamp(Math.floor((n * 0.75) / count), MOTION_RULES.leadFrames, 30);
+  const banner = 2;
+  return {
+    banner,
+    alerts: visual.alerts.map((_, i) => banner + (i + 1) * stride),
+    blink: Math.min(stride, BLINK_FRAMES),
+  };
+}
+
+/** 点滅の 1 回の中で、赤が点いているか (`local` は点滅の始まりからのフレーム)。点く・消える・点く・消える・点く */
+export function blinkOn(local: number, blink: number): boolean {
+  if (local < 0) return false;
+  if (local >= blink) return true;
+  return Math.floor((local / blink) * 5) % 2 === 0;
+}
+
 // ---- 動きのイベント ----
 
 /** 1 つの場面の動きのイベント (フレーム順)。`n` は、その文の長さ (フレーム) */
@@ -279,6 +419,32 @@ export function sceneEvents(visual: RenderVisual | undefined, n: number): SceneE
     case "outro": {
       const t = outroTiming(n);
       events.push({ frame: t.question, kind: "question" });
+      break;
+    }
+    case "versus": {
+      const t = versusTiming(visual, n);
+      events.push({ frame: t.header, kind: "sideIn" });
+      t.rows.forEach((frame, index) => events.push({ frame, kind: "rowIn", index }));
+      t.verdicts.forEach((frame, index) => {
+        if (frame !== undefined) events.push({ frame, kind: "verdict", index });
+      });
+      if (t.winner !== undefined) events.push({ frame: t.winner.at, kind: "crown" });
+      break;
+    }
+    case "procedure": {
+      const t = procedureTiming(visual, n);
+      t.arrows.forEach((frame, index) => events.push({ frame, kind: "arrowGo", index }));
+      t.stages.forEach((frame, index) => {
+        if (index === 0) return;
+        const last = index === t.stages.length - 1;
+        events.push({ frame, kind: last ? "stageDone" : "stageOn", index });
+      });
+      break;
+    }
+    case "warning": {
+      const t = warningTiming(visual, n);
+      events.push({ frame: t.banner, kind: "alarm" });
+      t.alerts.forEach((frame, index) => events.push({ frame, kind: "blink", index }));
       break;
     }
     default:
@@ -345,6 +511,29 @@ export function sceneLeads(visual: RenderVisual | undefined, n: number): MotionL
       const t = outroTiming(n);
       t.lit.forEach((at, i) => leads.push(lead(at, `輪の節点が灯る ${i}`)));
       leads.push(lead(t.question, "問いが出る", QUESTION_IN));
+      break;
+    }
+    case "versus": {
+      const t = versusTiming(visual, n);
+      leads.push(lead(t.header, "左右の見出しが現れる"));
+      t.rows.forEach((at, i) => leads.push(lead(at, `行が埋まる ${i}`)));
+      t.verdicts.forEach((at, i) => {
+        if (at !== undefined) leads.push(lead(at, `勝ちが光る ${i}`));
+      });
+      if (t.winner !== undefined) leads.push(lead(t.winner.at, "勝ち越した側の枠が光る"));
+      break;
+    }
+    case "procedure": {
+      const t = procedureTiming(visual, n);
+      // 最初の段は、場面の切り替えと一緒に現れる
+      t.stages.forEach((at, i) => leads.push(lead(at, `段が強くなる ${i}`)));
+      t.arrows.forEach((at, i) => leads.push(lead(at, `矢印が伸びる ${i}`, ARROW_FRAMES)));
+      break;
+    }
+    case "warning": {
+      const t = warningTiming(visual, n);
+      leads.push(lead(t.banner, "見出しが出る"));
+      t.alerts.forEach((at, i) => leads.push(lead(at, `点滅 ${i}`, t.blink)));
       break;
     }
     case "mechanism": {
@@ -414,6 +603,8 @@ export function sceneFrames(timeline: Timeline, index: number, fps = FPS): numbe
 /** 場面の区間かどうか (場面の部品を持つ区間が 1 つでもあれば、Shorts はネオンの見た目になる) */
 export function hasScenes(timeline: Timeline): boolean {
   return timeline.segments.some((segment) =>
-    ["hook", "network", "mechanism", "counter", "outro"].includes(segment.visual?.component ?? ""),
+    ["hook", "network", "mechanism", "counter", "outro", "versus", "procedure", "warning"].includes(
+      segment.visual?.component ?? "",
+    ),
   );
 }

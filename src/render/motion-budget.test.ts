@@ -44,6 +44,30 @@ const counter: RenderVisual = {
   chips: ["増えた", "最大", "最新"],
 };
 const outro: RenderVisual = { component: "outro", question: "あなたならどう使いますか" };
+const versus: RenderVisual = {
+  component: "versus",
+  left: { icon: "terminal", label: "新ツール" },
+  right: { icon: "terminal", label: "従来" },
+  rows: [
+    { label: "速さ", left: "速い", right: "ふつう", win: "left" },
+    { label: "設定", left: "不要", right: "必要", win: "left" },
+    { label: "拡張", left: "少ない", right: "豊富", win: "right" },
+    { label: "価格", left: "無料", right: "無料" },
+  ],
+};
+const procedure: RenderVisual = {
+  component: "procedure",
+  stages: ["入れる", "設定する", "動かす", "確かめる", "広げる"].map((label) => ({
+    icon: "box",
+    label,
+  })),
+};
+const warning: RenderVisual = {
+  component: "warning",
+  alerts: ["鍵を公開しない", "権限は最小に", "更新を止めない", "ログを残す"].map((label) => ({
+    label,
+  })),
+};
 const mechanism = (
   fixture: { actors: MechanismActor[]; steps: MechanismStep[] },
   continued = false,
@@ -63,6 +87,9 @@ describe("主役の動きの予算", () => {
     ["つながりと通信", network],
     ["数字", counter],
     ["締め", outro],
+    ["比べる", versus],
+    ["手順", procedure],
+    ["警告", warning],
     ["仕組み (分散学習)", mechanism(TRAINING)],
     ["仕組み (CI)", mechanism(PIPELINE)],
     ["仕組み (認証)", mechanism(AUTH)],

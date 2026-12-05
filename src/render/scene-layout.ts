@@ -185,3 +185,147 @@ export function wrapChips(
   });
   return out;
 }
+
+// ---- 比べる ----
+
+export interface VersusLayout {
+  /** 全体の縮み具合 (1 で基準の大きさ) */
+  scale: number;
+  /** 左右の見出しの枠 */
+  head: { left: Rect; right: Rect };
+  /** 項目の行。名前の帯 (`label`) と、左右の値の枠 */
+  rows: { label: Rect; left: Rect; right: Rect }[];
+}
+
+const VERSUS = { headH: 190, labelH: 48, cellH: 108, rowGap: 22, gap: 26, headGap: 30 };
+
+/** 左右に 2 列を並べ、上に見出し、下に行を積む。領域が低ければ、縮める */
+export function versusLayout(width: number, height: number, rowCount: number): VersusLayout {
+  const natural =
+    VERSUS.headH +
+    VERSUS.headGap +
+    rowCount * (VERSUS.labelH + VERSUS.cellH) +
+    Math.max(0, rowCount - 1) * VERSUS.rowGap;
+  const scale = Math.min(1, height / natural);
+  const k = (v: number) => v * scale;
+  const colW = (width - VERSUS.gap) / 2;
+  const top = (height - k(natural)) / 2;
+  const leftX = 0;
+  const rightX = colW + VERSUS.gap;
+  const head = {
+    left: { x: leftX, y: top, width: colW, height: k(VERSUS.headH) },
+    right: { x: rightX, y: top, width: colW, height: k(VERSUS.headH) },
+  };
+  const rows = Array.from({ length: rowCount }, (_, i) => {
+    const y =
+      top + k(VERSUS.headH + VERSUS.headGap) + i * k(VERSUS.labelH + VERSUS.cellH + VERSUS.rowGap);
+    const cellY = y + k(VERSUS.labelH);
+    return {
+      label: { x: 0, y, width, height: k(VERSUS.labelH) },
+      left: { x: leftX, y: cellY, width: colW, height: k(VERSUS.cellH) },
+      right: { x: rightX, y: cellY, width: colW, height: k(VERSUS.cellH) },
+    };
+  });
+  return { scale, head, rows };
+}
+
+// ---- 手順 ----
+
+export interface ProcedureLayout {
+  /** 横に並べるか (領域が横長のとき)。縦に並べるときは上から下へ */
+  horizontal: boolean;
+  /** 段の枠 */
+  cards: Rect[];
+  /** 矢印 (段 i の端から段 i+1 の端へ) */
+  arrows: { from: Pt; to: Pt }[];
+  /** 段の中の絵の大きさと、ラベルの字の上限 */
+  iconSize: number;
+  labelSize: number;
+}
+
+const PROCEDURE = { cardH: 150, cardW: 700, arrowMin: 44 };
+
+/**
+ * 段を 1 列に並べる。領域が横長 (幅が高さの 1.25 倍以上) なら横へ、そうでなければ縦へ。
+ * 縦で `zigzag` なら、段を交互に左右へ振る。矢印は、段の端どうしを結ぶ。
+ */
+export function procedureLayout(
+  width: number,
+  height: number,
+  count: number,
+  zigzag: boolean,
+): ProcedureLayout {
+  const horizontal = width >= height * 1.25;
+  if (horizontal) {
+    const gap = Math.max(PROCEDURE.arrowMin, width * 0.04);
+    const cardW = (width - gap * (count - 1)) / count;
+    const cardH = Math.min(height * 0.7, 300);
+    const y = (height - cardH) / 2;
+    const cards = Array.from({ length: count }, (_, i) => ({
+      x: i * (cardW + gap),
+      y,
+      width: cardW,
+      height: cardH,
+    }));
+    const arrows = cards.slice(1).map((card, i) => ({
+      from: { x: cards[i]!.x + cardW + 6, y: y + cardH / 2 },
+      to: { x: card.x - 6, y: y + cardH / 2 },
+    }));
+    return { horizontal, cards, arrows, iconSize: Math.round(cardH * 0.34), labelSize: 36 };
+  }
+  const cardW = Math.min(width * (zigzag ? 0.78 : 0.9), PROCEDURE.cardW);
+  const arrowGap = clampNum(
+    (height - count * PROCEDURE.cardH) / Math.max(1, count - 1),
+    PROCEDURE.arrowMin,
+    90,
+  );
+  const cardH = Math.min(PROCEDURE.cardH, (height - arrowGap * (count - 1)) / count);
+  const total = cardH * count + arrowGap * (count - 1);
+  const top = (height - total) / 2;
+  const swing = zigzag ? (width - cardW) / 2 : 0;
+  const cards = Array.from({ length: count }, (_, i) => ({
+    x: (width - cardW) / 2 + (i % 2 === 0 ? -swing : swing),
+    y: top + i * (cardH + arrowGap),
+    width: cardW,
+    height: cardH,
+  }));
+  const arrows = cards.slice(1).map((card, i) => {
+    const prev = cards[i]!;
+    return {
+      from: { x: prev.x + prev.width / 2, y: prev.y + prev.height + 6 },
+      to: { x: card.x + card.width / 2, y: card.y - 6 },
+    };
+  });
+  return { horizontal, cards, arrows, iconSize: Math.round(cardH * 0.52), labelSize: 44 };
+}
+
+const clampNum = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+// ---- 警告 ----
+
+export interface WarningLayout {
+  scale: number;
+  banner: Rect;
+  rows: Rect[];
+}
+
+const WARNING = { bannerH: 170, rowH: 142, gap: 26, bannerGap: 40, maxW: 980 };
+
+/** 上に見出し、下に項目を縦に積む。領域が低ければ縮める。幅の広い領域でも、行は `maxW` まで */
+export function warningLayout(width: number, height: number, count: number): WarningLayout {
+  const natural =
+    WARNING.bannerH + WARNING.bannerGap + count * WARNING.rowH + (count - 1) * WARNING.gap;
+  const scale = Math.min(1, height / natural);
+  const k = (v: number) => v * scale;
+  const w = Math.min(width, WARNING.maxW);
+  const x = (width - w) / 2;
+  const top = (height - k(natural)) / 2;
+  const banner = { x, y: top, width: w, height: k(WARNING.bannerH) };
+  const rows = Array.from({ length: count }, (_, i) => ({
+    x,
+    y: top + k(WARNING.bannerH + WARNING.bannerGap) + i * k(WARNING.rowH + WARNING.gap),
+    width: w,
+    height: k(WARNING.rowH),
+  }));
+  return { scale, banner, rows };
+}

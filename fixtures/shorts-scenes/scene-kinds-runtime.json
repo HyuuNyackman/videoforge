@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "topicKey": "sample/new-runtime",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "新しい実行環境の動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "違い",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "従来の実行環境と並べると、起動は速く、設定は要らず、拡張は少なめです。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "入れて、設定を書いて、動かして、結果を確かめる。この順で進みます。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、古い拡張は動かないことがあり、本番の前に試す必要があり、更新の記録も読む必要があります。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "起動の待ち時間が、なくなるかもしれません。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの環境は、乗り換えますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "clock",
+            "label": "長い起動"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "zap",
+            "label": "すぐ起動"
+          },
+          {
+            "icon": "package",
+            "label": "1 つで動く"
+          }
+        ],
+        "title": "Bolt",
+        "caption": "起動の待ちが\nなくなる",
+        "highlights": ["なくなる"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "versus",
+        "left": {
+          "icon": "zap",
+          "label": "Bolt"
+        },
+        "right": {
+          "icon": "server",
+          "label": "従来"
+        },
+        "rows": [
+          {
+            "label": "起動",
+            "left": "速い",
+            "right": "ふつう",
+            "win": "left"
+          },
+          {
+            "label": "設定",
+            "left": "不要",
+            "right": "必要",
+            "win": "left"
+          },
+          {
+            "label": "拡張",
+            "left": "少なめ",
+            "right": "豊富",
+            "win": "right"
+          }
+        ],
+        "caption": "起動は速く\n設定は要らない",
+        "highlights": ["速く"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "procedure",
+        "stages": [
+          {
+            "icon": "download",
+            "label": "入れる"
+          },
+          {
+            "icon": "file",
+            "label": "設定を書く"
+          },
+          {
+            "icon": "terminal",
+            "label": "動かす"
+          },
+          {
+            "icon": "check",
+            "label": "確かめる"
+          }
+        ],
+        "caption": "入れて 書いて\n動かして 確かめる",
+        "highlights": ["動かして"]
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "package",
+            "label": "古い拡張は動かない"
+          },
+          {
+            "icon": "server",
+            "label": "本番の前に試す"
+          },
+          {
+            "icon": "file",
+            "label": "更新の記録を読む"
+          }
+        ],
+        "caption": "古い拡張に注意\n本番の前に試す",
+        "highlights": ["注意"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたの環境は、乗り換えますか?",
+        "caption": "乗り換えますか",
+        "highlights": ["乗り換え"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "新しい実行環境 Bolt を従来と比べる",
+    "shortsTitle": "新しい実行環境 Bolt を従来と比べる (Shorts)",
+    "summary": "新旧の実行環境を比べ、導入の手順と注意点を並べる、動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

@@ -6,6 +6,7 @@ import { textWidth } from "../subtitle.js";
 import type { Theme } from "../theme.js";
 import { MechanismView } from "./mechanism.js";
 import { CounterScene, HookScene, NetworkScene, OutroScene } from "./scenes.js";
+import { ProcedureScene, VersusScene, WarningScene } from "./scenes-kinds.js";
 import { MONO_FAMILY, SIZES, type Layout } from "./style.js";
 
 interface Props {
@@ -329,6 +330,12 @@ export function VisualView({ visual, topic, theme, layout, area, frames }: Props
       return <CounterScene visual={visual} area={area} n={frames} />;
     case "outro":
       return <OutroScene visual={visual} area={area} n={frames} />;
+    case "versus":
+      return <VersusScene visual={visual} area={area} n={frames} />;
+    case "procedure":
+      return <ProcedureScene visual={visual} area={area} n={frames} />;
+    case "warning":
+      return <WarningScene visual={visual} area={area} n={frames} />;
     case "title": {
       const subRows = visual.sub === undefined ? [] : wrapToWidth(visual.sub, area.width, s.body);
       const subHeight = subRows.length === 0 ? 0 : 24 + subRows.length * s.body * 1.4;

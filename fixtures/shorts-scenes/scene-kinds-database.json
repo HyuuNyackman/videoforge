@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "topicKey": "sample/file-database",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "新しいデータベースの動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "違い",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "ファイル 1 つで動く軽い方式は、サーバー型より導入は楽ですが、同時に書ける数は少なめです。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "作って、入れて、探して、書き戻す。この流れで使います。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、複数の人が同時に書くとぶつかるので、バックアップと書き込みの順序に気をつけてください。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "サーバーなしで、データを扱えます。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの用途に、合いますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [
+          {
+            "icon": "server",
+            "label": "専用のサーバー"
+          }
+        ],
+        "lit": [
+          {
+            "icon": "file",
+            "label": "ファイル 1 つ"
+          },
+          {
+            "icon": "database",
+            "label": "全部入り"
+          }
+        ],
+        "title": "MiniDB",
+        "caption": "サーバーなしで\nデータを扱う",
+        "highlights": ["サーバーなし"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "versus",
+        "left": {
+          "icon": "file",
+          "label": "ファイル型"
+        },
+        "right": {
+          "icon": "server",
+          "label": "サーバー型"
+        },
+        "rows": [
+          {
+            "label": "導入",
+            "left": "楽",
+            "right": "手間",
+            "win": "left"
+          },
+          {
+            "label": "同時書込",
+            "left": "少なめ",
+            "right": "多い",
+            "win": "right"
+          },
+          {
+            "label": "運用",
+            "left": "不要",
+            "right": "必要",
+            "win": "left"
+          },
+          {
+            "label": "移行",
+            "left": "簡単",
+            "right": "簡単"
+          }
+        ],
+        "caption": "導入は楽だが\n同時書込は少なめ",
+        "highlights": ["導入は楽"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "procedure",
+        "stages": [
+          {
+            "icon": "database",
+            "label": "作る"
+          },
+          {
+            "icon": "download",
+            "label": "入れる"
+          },
+          {
+            "icon": "search",
+            "label": "探す"
+          },
+          {
+            "icon": "file",
+            "label": "書き戻す"
+          },
+          {
+            "icon": "check",
+            "label": "保存"
+          }
+        ],
+        "caption": "作って 入れて\n探して 書き戻す",
+        "highlights": ["書き戻す"]
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "users",
+            "label": "同時に書くとぶつかる"
+          },
+          {
+            "icon": "folder",
+            "label": "バックアップを取る"
+          }
+        ],
+        "caption": "同時書込に\n気をつける",
+        "highlights": ["気をつける"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたの用途に、合いますか?",
+        "caption": "用途に合いますか",
+        "highlights": ["合います"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "ファイル 1 つで動くデータベースを試す",
+    "shortsTitle": "ファイル 1 つで動くデータベースを試す (Shorts)",
+    "summary": "軽い方式とサーバー型を比べ、使い方の流れと注意点を並べる、動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

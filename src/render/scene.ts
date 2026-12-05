@@ -22,6 +22,19 @@ export const COUNTER_CHIPS_MAX = 3;
 export const POINTS_MIN = 2;
 export const POINTS_MAX = 5;
 
+/** 比べる場面: 項目の行数の上限と、項目名・値の字数の上限 */
+export const VERSUS_ROWS_MIN = 2;
+export const VERSUS_ROWS_MAX = 4;
+export const VERSUS_ROW_LABEL_MAX = 8;
+export const VERSUS_CELL_MAX = 10;
+/** 手順の場面: 段の数の上限 */
+export const PROCEDURE_STAGES_MIN = 2;
+export const PROCEDURE_STAGES_MAX = 5;
+/** 警告の場面: 注意の項目の数と字数の上限 */
+export const WARNING_ALERTS_MAX = 4;
+export const WARNING_LABEL_MAX = 14;
+export const WARNING_TITLE_MAX = 6;
+
 /** 仕組みの場面: 登場するものと手順の上限、ラベルの字数の上限 */
 export const MECH_ACTORS_MIN = 2;
 export const MECH_ACTORS_MAX = 6;
@@ -156,6 +169,44 @@ export const MechanismVisual = z.object({
 });
 export type MechanismVisual = z.infer<typeof MechanismVisual>;
 
+/** 比べる: 左右に並べ、項目が 1 つずつ埋まる。勝った側が光る */
+export const VersusRow = z.object({
+  label: z.string().min(1).max(VERSUS_ROW_LABEL_MAX),
+  left: z.string().min(1).max(VERSUS_CELL_MAX),
+  right: z.string().min(1).max(VERSUS_CELL_MAX),
+  /** 勝った側。引き分けや優劣のない項目は書かない */
+  win: z.enum(["left", "right"]).optional(),
+});
+export type VersusRow = z.infer<typeof VersusRow>;
+
+export const VersusScene = z.object({
+  component: z.literal("versus"),
+  left: SceneItem,
+  right: SceneItem,
+  rows: z.array(VersusRow).min(VERSUS_ROWS_MIN).max(VERSUS_ROWS_MAX),
+});
+
+/** 手順: 段が順に進み、矢印が伸びる。今の段だけが強い */
+export const ProcedureScene = z.object({
+  component: z.literal("procedure"),
+  stages: z.array(SceneItem).min(PROCEDURE_STAGES_MIN).max(PROCEDURE_STAGES_MAX),
+});
+
+/** 警告の項目。`icon` を書かなければ注意のアイコン */
+export const WarningAlert = z.object({
+  icon: Icon.optional(),
+  label: z.string().min(1).max(WARNING_LABEL_MAX),
+});
+export type WarningAlert = z.infer<typeof WarningAlert>;
+
+/** 警告: 注意の項目が赤く点滅して現れる。点滅は 1 回に 1 項目 */
+export const WarningScene = z.object({
+  component: z.literal("warning"),
+  alerts: z.array(WarningAlert).min(1).max(WARNING_ALERTS_MAX),
+  /** 上に出す見出し。無ければ「注意」 */
+  title: z.string().min(1).max(WARNING_TITLE_MAX).optional(),
+});
+
 /** 数字: 数え上がり、下に文字のチップ */
 export const CounterScene = z.object({
   component: z.literal("counter"),
@@ -183,9 +234,22 @@ export const RenderSceneVisuals = [
   CounterScene,
   OutroScene,
   MechanismVisual,
+  VersusScene,
+  ProcedureScene,
+  WarningScene,
 ] as const;
 
-export const SCENE_TYPES = ["hook", "network", "mechanism", "counter", "outro", "points"] as const;
+export const SCENE_TYPES = [
+  "hook",
+  "network",
+  "mechanism",
+  "counter",
+  "outro",
+  "versus",
+  "procedure",
+  "warning",
+  "points",
+] as const;
 export type SceneType = (typeof SCENE_TYPES)[number];
 
 /** テロップの文字数の上限 (改行・空白を含む)。字数の上限 (設定) より十分に大きい、形だけの上限 */
@@ -208,6 +272,9 @@ export const Scene = z.discriminatedUnion("component", [
   MechanismScene.extend(OfLine),
   CounterScene.extend(OfLine),
   OutroScene.extend(OfLine),
+  VersusScene.extend(OfLine),
+  ProcedureScene.extend(OfLine),
+  WarningScene.extend(OfLine),
   PointsScene.extend(OfLine),
 ]);
 export type Scene = z.infer<typeof Scene>;
@@ -219,6 +286,9 @@ export const SCENE_COMPONENTS: readonly string[] = [
   "mechanism",
   "counter",
   "outro",
+  "versus",
+  "procedure",
+  "warning",
 ];
 
 /**
@@ -232,6 +302,9 @@ export function sceneToVisual(
   | z.infer<typeof NetworkScene>
   | z.infer<typeof CounterScene>
   | z.infer<typeof OutroScene>
+  | z.infer<typeof VersusScene>
+  | z.infer<typeof ProcedureScene>
+  | z.infer<typeof WarningScene>
   | { component: "bullets"; items: string[] }
   | undefined {
   switch (scene.component) {
@@ -256,6 +329,16 @@ export function sceneToVisual(
       return { component: "counter", value: scene.value, unit: scene.unit, chips: scene.chips };
     case "outro":
       return { component: "outro", question: scene.question };
+    case "versus":
+      return { component: "versus", left: scene.left, right: scene.right, rows: scene.rows };
+    case "procedure":
+      return { component: "procedure", stages: scene.stages };
+    case "warning":
+      return {
+        component: "warning",
+        alerts: scene.alerts,
+        ...(scene.title === undefined ? {} : { title: scene.title }),
+      };
     case "points":
       return { component: "bullets", items: scene.items };
   }

@@ -15,9 +15,7 @@ export const WIPE_FRAMES = 12;
 export function wipesIn(visual: RenderVisual | undefined): boolean {
   if (visual === undefined) return false;
   if (visual.component === "mechanism") return visual.continued !== true;
-  return (
-    visual.component === "hook" || visual.component === "network" || visual.component === "outro"
-  );
+  return ["hook", "network", "outro", "versus", "procedure", "warning"].includes(visual.component);
 }
 
 export function SceneMotion({

@@ -39,7 +39,7 @@ type Network = Extract<RenderVisual, { component: "network" }>;
 type Counter = Extract<RenderVisual, { component: "counter" }>;
 type Outro = Extract<RenderVisual, { component: "outro" }>;
 
-interface SceneProps<V> {
+export interface SceneProps<V> {
   visual: V;
   area: Rect;
   /** その文の長さ (フレーム)。動きの時刻はここから決まる */
@@ -47,17 +47,17 @@ interface SceneProps<V> {
 }
 
 /** 等幅の字の幅 (em)。半角 0.6、全角 1 */
-const monoW = (text: string): number =>
+export const monoW = (text: string): number =>
   [...text].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) < 0x80 ? 0.6 : 1), 0);
 
 /** 幅 `maxWidth` に収まる字の大きさ (上限 `max`) */
-const fitSize = (text: string, maxWidth: number, max: number): number =>
+export const fitSize = (text: string, maxWidth: number, max: number): number =>
   Math.max(16, Math.min(max, Math.floor(maxWidth / Math.max(1, textWidth(text) * 1.04))));
 
-const springAt = (frame: number, fps: number, at: number, damping = 11, stiffness = 170) =>
+export const springAt = (frame: number, fps: number, at: number, damping = 11, stiffness = 170) =>
   spring({ frame: frame - at, fps, config: { damping, stiffness, mass: 0.6 } });
 
-function Stage({ area, children }: { area: Rect; children: React.ReactNode }) {
+export function Stage({ area, children }: { area: Rect; children: React.ReactNode }) {
   return (
     <div style={{ position: "relative", width: area.width, height: area.height }}>{children}</div>
   );
@@ -174,7 +174,7 @@ function GlitchTitle({
   );
 }
 
-function Tile({
+export function Tile({
   rect,
   icon,
   label,
