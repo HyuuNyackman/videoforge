@@ -85,6 +85,8 @@ export const ShortsCut = z.object({
 
 export const ScriptMetadata = z.object({
   title: z.string().max(70),
+  /** サムネイルに大きく出す短い文字。古い台本には無いので省けるが、新しい台本では検査で必ず求める */
+  thumbnailText: z.string().min(1).max(30).optional(),
   shortsTitle: z.string().max(70),
   summary: z.string().max(400),
   tags: z.array(z.string().max(30)).max(15),

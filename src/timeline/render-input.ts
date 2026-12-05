@@ -18,9 +18,11 @@ export function topicCard(topic: Topic, script: Pick<Script, "metadata">): Rende
   if (topic.license !== undefined) facts.push({ label: "ライセンス", value: topic.license });
   // 説明は、題材の元の文 (HTML の文字参照やタグを含むことがある) なので、表示用の文字にする
   const description = topic.description === undefined ? "" : plainText(topic.description);
+  const thumbnail = script.metadata.thumbnailText?.trim() ?? "";
   return {
     kind: topic.kind,
     title: displayTitle(topic, script),
+    ...(thumbnail === "" ? {} : { thumbnail }),
     ...(description === "" ? {} : { description }),
     facts,
   };

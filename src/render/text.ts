@@ -146,6 +146,7 @@ function sanitizeTopic(topic: TopicCard): TopicCard {
   return {
     kind: topic.kind,
     title: plainText(topic.title),
+    ...(topic.thumbnail === undefined ? {} : { thumbnail: plainText(topic.thumbnail) }),
     ...(description === "" ? {} : { description }),
     facts: topic.facts.map((f) => ({ label: plainText(f.label), value: plainText(f.value) })),
   };

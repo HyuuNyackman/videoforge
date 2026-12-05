@@ -43,6 +43,8 @@ export type RenderVisual = z.infer<typeof RenderVisual>;
 export const TopicCard = z.object({
   kind: z.enum(["repo", "article", "product", "news"]),
   title: z.string().min(1),
+  /** サムネイルに大きく出す短い文字。無ければ `title` を使う */
+  thumbnail: z.string().min(1).optional(),
   description: z.string().optional(),
   /** 「星」「言語」などの見出しと値の組 */
   facts: z.array(z.object({ label: z.string(), value: z.string() })).max(6),

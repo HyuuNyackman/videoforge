@@ -251,6 +251,8 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
             },
             sentenceChars: ctx.config.script.sentenceChars,
             captionChars: ctx.config.script.captionChars,
+            thumbnailChars: ctx.config.script.thumbnailChars,
+            titleLimits: { thumbnailMaxChars: ctx.config.script.thumbnailMaxChars },
             log: ctx.log,
           });
           result = staged;

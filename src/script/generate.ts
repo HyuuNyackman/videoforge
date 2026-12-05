@@ -3,7 +3,13 @@ import { Script, scriptJsonSchema } from "../core/script-schema.js";
 import type { Topic } from "../core/types.js";
 import { toLlmJsonSchema, type LlmClient } from "../llm/index.js";
 import type { PronunciationDictionary, PronunciationReport } from "../speech/dictionary/index.js";
-import { checkScript, type ScriptCheck, type ScriptPolicy } from "./check.js";
+import {
+  DEFAULT_TITLE_LIMITS,
+  checkScript,
+  type ScriptCheck,
+  type ScriptPolicy,
+  type TitleLimits,
+} from "./check.js";
 import { reviewPronunciations, toReport } from "./pronunciation.js";
 import {
   QuotaExhaustedError,
@@ -33,6 +39,10 @@ export interface GenerateScriptOptions {
   sentenceChars?: number;
   /** 画面のテロップの字数の上限。省くと既定 */
   captionChars?: number;
+  /** サムネイルの文字の目安 (字数)。省くとプロンプトの既定 */
+  thumbnailChars?: number;
+  /** 題とサムネイルの文字の上限。省くと既定 */
+  titleLimits?: TitleLimits;
   /** 事実の一覧と構成。あれば、その節の並びで書かせ、並びが合うかも検査する */
   facts?: FactList;
   outline?: Outline;
@@ -66,6 +76,7 @@ export function validateScriptValue(
   policy?: ScriptPolicy,
   outline?: Outline,
   captionChars?: number,
+  titleLimits?: TitleLimits,
 ): Attempt {
   const visuals = normalizeVisuals(raw);
   const scenes = normalizeScenes(visuals.value, {
@@ -81,7 +92,7 @@ export function validateScriptValue(
       ),
     };
   }
-  const check = checkScript(parsed.data, topic, policy);
+  const check = checkScript(parsed.data, topic, policy, titleLimits ?? DEFAULT_TITLE_LIMITS);
   const problems = [
     ...check.problems.map((problem) => problem.message),
     ...(outline ? checkStructure(parsed.data, outline) : []),
@@ -117,6 +128,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
         shortsTargetSeconds: Math.round(shorts.targetMs / 1000),
         ...(options.sentenceChars === undefined ? {} : { sentenceChars: options.sentenceChars }),
         ...(options.captionChars === undefined ? {} : { captionChars: options.captionChars }),
+        ...(options.thumbnailChars === undefined ? {} : { thumbnailChars: options.thumbnailChars }),
         ...(problems ? { problems } : {}),
         ...(options.facts ? { facts: options.facts } : {}),
         ...(options.outline ? { outline: options.outline } : {}),
@@ -134,6 +146,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
         options.policy,
         options.outline,
         options.captionChars,
+        options.titleLimits,
       );
       return result.ok ? { ok: true, value: result } : result;
     },

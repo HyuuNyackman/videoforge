@@ -194,6 +194,9 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
               ? {}
               : { sentenceChars: options.sentenceChars }),
             ...(options.captionChars === undefined ? {} : { captionChars: options.captionChars }),
+            ...(options.thumbnailChars === undefined
+              ? {}
+              : { thumbnailChars: options.thumbnailChars }),
             ...(problems ? { problems } : {}),
           }),
           jsonSchema,
@@ -211,6 +214,7 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
             options.policy,
             outline,
             options.captionChars,
+            options.titleLimits,
           );
           if (!result.ok) return result;
           return { ok: true, value: { findings: parsed.data.findings, value: result } };

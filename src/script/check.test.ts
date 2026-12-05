@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkCopy, checkInsults, checkRoles, checkScript } from "./check.js";
+import {
+  DEFAULT_TITLE_LIMITS,
+  checkCopy,
+  checkInsults,
+  checkRoles,
+  checkScript,
+  checkTitles,
+} from "./check.js";
 import { fixtureScript } from "./fixture.js";
 import { topic } from "./testing.js";
 
@@ -95,5 +102,50 @@ describe("記事の本文の写しの検査", () => {
   it("本文がなければ、同じセリフでも写しとは見ない", () => {
     const { problems } = checkScript(withLine(body), topic);
     expect(problems.filter((p) => p.code === "copy-run")).toEqual([]);
+  });
+});
+
+describe("題とサムネイルの文字の検査", () => {
+  const withTitle = (title: string, thumbnailText?: string) => {
+    const script = fixtureScript(topic.key);
+    script.metadata.title = title;
+    if (thumbnailText === undefined) delete script.metadata.thumbnailText;
+    else script.metadata.thumbnailText = thumbnailText;
+    return script;
+  };
+
+  it("製品の名前を含む題と、上限内のサムネイルの文字は通る", () => {
+    const script = withTitle("Claude Code で作業を速くする方法", "作業が速い");
+    expect(checkTitles(script, DEFAULT_TITLE_LIMITS)).toEqual([]);
+  });
+
+  it("カタカナの固有名詞も、名前を含むと見る", () => {
+    expect(
+      checkTitles(withTitle("クロードで作業を速くする", "作業が速い"), DEFAULT_TITLE_LIMITS),
+    ).toEqual([]);
+  });
+
+  it("名前の無い題を見つける", () => {
+    const problems = checkTitles(withTitle("すごい道具の話", "道具"), DEFAULT_TITLE_LIMITS);
+    expect(problems.map((p) => p.code)).toEqual(["title-no-name"]);
+  });
+
+  it("サムネイルの文字が無いと見つける", () => {
+    const problems = checkTitles(withTitle("Zod の使い方"), DEFAULT_TITLE_LIMITS);
+    expect(problems.map((p) => p.code)).toEqual(["thumbnail-missing"]);
+  });
+
+  it("サムネイルの文字が上限を超えると見つける。空白は数えない", () => {
+    const limits = { thumbnailMaxChars: 18 };
+    expect(checkTitles(withTitle("Zod の使い方", "あ".repeat(18)), limits)).toEqual([]);
+    expect(checkTitles(withTitle("Zod の使い方", `${"あ ".repeat(18)}`), limits)).toEqual([]);
+    const problems = checkTitles(withTitle("Zod の使い方", "あ".repeat(19)), limits);
+    expect(problems.map((p) => p.code)).toEqual(["thumbnail-long"]);
+  });
+
+  it("checkScript に入ると、作り直しの問題として返す", () => {
+    const { ok, problems } = checkScript(withTitle("すごい道具の話", "あ".repeat(20)), topic);
+    expect(ok).toBe(false);
+    expect(problems.map((p) => p.code)).toEqual(["title-no-name", "thumbnail-long"]);
   });
 });

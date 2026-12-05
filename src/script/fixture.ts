@@ -50,7 +50,8 @@ export function fixtureScript(topicKey: string): Script {
       outro: line("sh-outro", "くわしくは本編でどうぞ。"),
     },
     metadata: {
-      title: "動作確認用の台本",
+      title: "Zod で作る動作確認用の台本",
+      thumbnailText: "動作確認",
       shortsTitle: "動作確認用の台本 (Shorts)",
       summary: "dry-run で使う、決まった台本です。",
       tags: ["テスト"],

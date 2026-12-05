@@ -24,6 +24,11 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
           "maxItems": 15,
           "type": "array",
         },
+        "thumbnailText": {
+          "maxLength": 30,
+          "minLength": 1,
+          "type": "string",
+        },
         "title": {
           "maxLength": 70,
           "type": "string",
