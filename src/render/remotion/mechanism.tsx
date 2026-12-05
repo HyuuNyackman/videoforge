@@ -2,7 +2,13 @@ import type { ReactNode } from "react";
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Rect } from "../layout.js";
 import { mechanismSeed, stepActors, stepSubjects } from "../mechanism.js";
-import { edgeBend, mechanismLayout, type MechanismLayout } from "../mechanism-layout.js";
+import {
+  actorExtents,
+  edgeBend,
+  mechanismLayout,
+  type MechanismLayout,
+} from "../mechanism-layout.js";
+import { cameraPan, dimmedOpacity, overflowsArea } from "../motion-rules.js";
 import { mechanismTiming, type StepTiming } from "../mechanism-timing.js";
 import type { MechVerb, MechanismStep, MechanismVisual } from "../scene.js";
 import type { Pt } from "../scene-layout.js";
@@ -585,6 +591,18 @@ export function MechanismView({ visual, area, n }: Props) {
         break;
     }
   }
+  // 主役を先に: 今動いている手順のものだけを強く出し、ほかのものは少し弱める
+  for (const v of vsteps) {
+    if (v.timing.phase !== "now") continue;
+    const focus =
+      prog(frame, v.timing.start - 4, v.timing.start + 4) *
+      (1 - prog(frame, v.timing.end + 4, v.timing.end + 14));
+    if (focus <= 0) continue;
+    const involved = new Set(stepActors(v.step).map(idx));
+    fx.forEach((f, i) => {
+      if (!involved.has(i)) f.dim = Math.max(f.dim, ((1 - dimmedOpacity(1)) / 0.5) * focus);
+    });
+  }
   // 手順で「出る」ものは、その手順までは隠れている (あとの文の手順も含む)
   visual.steps.forEach((step, i) => {
     if (step.verb !== "appear") return;
@@ -594,61 +612,27 @@ export function MechanismView({ visual, area, n }: Props) {
     }
   });
 
-  // カメラ: 今の手順のものへ、軽く寄って追う。前の文の続きは、前の文の最後の位置から始まる
+  // カメラ: 図が画面に収まらないときだけ、最初の手順のものへ 1 回動かす。収まるなら動かさない
   const center: Pt = { x: area.width / 2, y: area.height / 2 };
-  let camFrom = center;
-  let camTo = center;
-  let camK = 1;
-  for (const v of vsteps) {
-    const ids = stepActors(v.step)
+  const extents = actorExtents(layout, visual.actors);
+  let camX = 0;
+  let camY = 0;
+  const first = vsteps[0];
+  if (first !== undefined && overflowsArea(extents, area.width, area.height)) {
+    const ids = stepActors(first.step)
       .map(idx)
       .filter((k) => k >= 0);
-    if (ids.length === 0 || frame < v.timing.start - 8) continue;
-    camFrom = camTo;
-    camTo = centroid(ids.map((k) => P[k]!));
-    camK = easeInOut(prog(frame, v.timing.start - 8, v.timing.start + 14));
+    if (ids.length > 0) {
+      const k = easeInOut(prog(frame, first.timing.start - 8, first.timing.start + 14));
+      const to = centroid(ids.map((id) => P[id]!));
+      const pan = cameraPan(extents, area.width, area.height, {
+        x: lerp(center.x, to.x, k),
+        y: lerp(center.y, to.y, k),
+      });
+      camX = pan.x;
+      camY = pan.y;
+    }
   }
-  const focus = { x: lerp(camFrom.x, camTo.x, camK), y: lerp(camFrom.y, camTo.y, camK) };
-  const camScale =
-    visual.continued === true ? CAMERA_SCALE : 1 + (CAMERA_SCALE - 1) * easeOut(prog(frame, 0, 40));
-  // 寄ったとき、どのものも画面から出ないよう、動かす量を収める (領域の外は、左右に少し・下に少しまで)
-  const ext = visual.actors.map((actor, i) => ({
-    x0: P[i]!.x - Math.max(R, (textWidth(actor.label) * layout.labelSize) / 2),
-    x1: P[i]!.x + Math.max(R, (textWidth(actor.label) * layout.labelSize) / 2),
-    y0: P[i]!.y - R - layout.topReserve,
-    y1: P[i]!.y + R + layout.labelHeight,
-  }));
-  const bound = (
-    lo: number,
-    hi: number,
-    want: number,
-    size: number,
-    slackLo: number,
-    slackHi: number,
-  ) => {
-    // 拡大 (中心基準) のあとの範囲 [lo, hi] が、[-slackLo, size + slackHi] に入る移動量の範囲
-    const c = size / 2;
-    const min = -slackLo - (c + (lo - c) * camScale);
-    const max = size + slackHi - (c + (hi - c) * camScale);
-    return min > max ? 0 : Math.min(max, Math.max(min, want));
-  };
-  const zoomK = (camScale - 1) / (CAMERA_SCALE - 1);
-  const camX = bound(
-    Math.min(...ext.map((e) => e.x0)),
-    Math.max(...ext.map((e) => e.x1)),
-    (center.x - focus.x) * CAMERA_FOLLOW * zoomK,
-    area.width,
-    40,
-    40,
-  );
-  const camY = bound(
-    Math.min(...ext.map((e) => e.y0)),
-    Math.max(...ext.map((e) => e.y1)),
-    (center.y - focus.y) * CAMERA_FOLLOW * zoomK,
-    area.height,
-    30,
-    10,
-  );
 
   return (
     <div style={{ position: "relative", width: area.width, height: area.height }}>
@@ -657,7 +641,7 @@ export function MechanismView({ visual, area, n }: Props) {
           position: "absolute",
           inset: 0,
           transformOrigin: "50% 50%",
-          transform: `translate(${camX}px, ${camY}px) scale(${camScale})`,
+          transform: camX === 0 && camY === 0 ? undefined : `translate(${camX}px, ${camY}px)`,
         }}
       >
         {layout.kind === "layers" && (
@@ -704,10 +688,6 @@ export function MechanismView({ visual, area, n }: Props) {
     </div>
   );
 }
-
-/** カメラの寄り (拡大率) と、今の手順のものへ寄る割合 */
-const CAMERA_SCALE = 1.05;
-const CAMERA_FOLLOW = 0.3;
 
 const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y });
 const unit = (v: Pt): Pt => {

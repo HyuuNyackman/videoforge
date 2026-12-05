@@ -2,6 +2,7 @@
 // LLM と音声合成は呼ばない。セリフの長さは文字数から決め、音声は無音。
 // 使い方: pnpm exec tsx scripts/shorts-scenes/render.ts <台本の JSON> [--out <ディレクトリ>] [--no-video] [--no-sfx]
 // 出力: <out>/shorts.mp4 と <out>/stills/<区間>-<位置>.png (場面ごとに途中と終わりの静止画)、
+//       <out>/motion.txt (主役の動きの時刻の表。区間ごとに、同時に動く数と上限の判定),
 //       <out>/sfx.txt (効果音を鳴らす時刻の一覧。音は無音の語りに重なる)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
@@ -10,7 +11,8 @@ import { Script } from "../../src/core/script-schema.js";
 import { FPS, segmentSpan } from "../../src/render/frames.js";
 import { SHORTS_ID } from "../../src/render/remotion/ids.js";
 import { RenderInput } from "../../src/render/schema.js";
-import { timelineSceneEvents } from "../../src/render/scene-timing.js";
+import { MOTION_RULES, describeLeads, maxConcurrentLeads } from "../../src/render/motion-rules.js";
+import { timelineSceneEvents, timelineSceneLeads } from "../../src/render/scene-timing.js";
 import {
   DEFAULT_SFX_DUCK,
   DEFAULT_SFX_VOLUME,
@@ -78,6 +80,18 @@ async function main(): Promise<void> {
     join(out, "events.json"),
     `${JSON.stringify(timelineSceneEvents(timeline), null, 2)}\n`,
   );
+
+  // 主役の動きの時刻の表。同時に動く数が上限を超える区間があれば、警告する
+  const motionRows: string[] = [];
+  for (const { segmentId, leads } of timelineSceneLeads(timeline)) {
+    if (leads.length === 0) continue;
+    const peak = maxConcurrentLeads(leads);
+    const verdict = peak <= MOTION_RULES.maxLeads ? "ok" : "超過";
+    motionRows.push(`## ${segmentId} 最大同時 ${peak} (上限 ${MOTION_RULES.maxLeads}) ${verdict}`);
+    motionRows.push(describeLeads(leads));
+    if (peak > MOTION_RULES.maxLeads) console.log(`警告: ${segmentId} は主役の動きが ${peak} 個`);
+  }
+  await writeFile(join(out, "motion.txt"), motionRows.join("\n"));
 
   const cues = buildSfxCues(timelineSceneEvents(timeline), speechFrameRanges(timeline), {
     enabled: input.sfx !== undefined,
