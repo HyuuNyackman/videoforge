@@ -3,6 +3,8 @@ import {
   DEFAULT_TITLE_LIMITS,
   checkCopy,
   checkInsults,
+  checkLoop,
+  checkOpening,
   checkRoles,
   checkScript,
   checkTitles,
@@ -88,6 +90,41 @@ describe("checkInsults", () => {
   });
 });
 
+describe("checkOpening", () => {
+  const terms = ["こんにちは", "今日は", "ニュースです"];
+
+  it("本編の最初のセリフが前置きで始まると報告する", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "こんにちは、今日は新しい道具を紹介します。";
+    const problems = checkOpening(script, terms);
+    expect(problems).toEqual([expect.objectContaining({ code: "preamble", lineId: "s1-l1" })]);
+    expect(checkScript(script, topic, { insultTerms: [], preambleTerms: terms }).ok).toBe(false);
+  });
+
+  it("Shorts の hook が前置きで始まると報告する (「」で始まっていても)", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "「ニュースです。小さな道具が出ました。";
+    expect(checkOpening(script, terms)).toEqual([
+      expect.objectContaining({ code: "preamble", lineId: "sh-hook" }),
+    ]);
+  });
+
+  it("結論・事実・数字で始まる台本は通る。前置きの語が途中にあるだけなら通す", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "この道具で、ビルドの時間は半分になりました。";
+    script.shorts.hook.text = "ビルドは半分に。今日は別の話です。";
+    expect(checkOpening(script, terms)).toEqual([]);
+    expect(checkScript(script, topic, { insultTerms: [], preambleTerms: terms }).ok).toBe(true);
+  });
+
+  it("前置きの語の設定がないときは検査しない", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "こんにちは、と始めます。";
+    expect(checkOpening(script, [])).toEqual([]);
+    expect(checkScript(script, topic).ok).toBe(true);
+  });
+});
+
 describe("記事の本文の写しの検査", () => {
   const body =
     "この記事では、新しい仕組みによって、ビルドの時間が半分になったことを、順を追って説明しています。";
@@ -147,5 +184,32 @@ describe("題とサムネイルの文字の検査", () => {
     const { ok, problems } = checkScript(withTitle("すごい道具の話", "あ".repeat(20)), topic);
     expect(ok).toBe(false);
     expect(problems.map((p) => p.code)).toEqual(["title-no-name", "thumbnail-long"]);
+  });
+});
+
+describe("checkLoop", () => {
+  it("最後の文が冒頭の hook と同じなら報告する", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.outro.text = script.shorts.hook.text;
+    expect(checkLoop(script)).toEqual([
+      expect.objectContaining({ code: "loop-copy", lineId: "sh-outro" }),
+    ]);
+    expect(checkScript(script, topic).ok).toBe(false);
+  });
+
+  it("記号や空白だけが違う同じ文も、同じ文とみなす", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "ビルドは半分に。";
+    script.shorts.outro.text = "ビルドは 半分に！";
+    expect(checkLoop(script)).toEqual([]);
+    script.shorts.outro.text = "ビルドは半分に。";
+    expect(checkLoop(script)).toHaveLength(1);
+  });
+
+  it("冒頭に戻りつつ言い回しを変えた最後の文は通す", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "ビルドの時間は、どれだけ短くなる?";
+    script.shorts.outro.text = "答えは半分です。くわしくは本編で。";
+    expect(checkLoop(script)).toEqual([]);
   });
 });

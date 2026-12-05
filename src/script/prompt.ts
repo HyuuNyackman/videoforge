@@ -5,7 +5,7 @@ import { sceneGuide } from "./scene.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-8";
+export const PROMPT_VERSION = "script-10";
 
 /** 1 文の長さの目安 (字数) の既定。設定 `script.sentenceChars` で変える */
 export const DEFAULT_SENTENCE_CHARS = 40;
@@ -128,6 +128,7 @@ function writingRules(input: {
 }): string[] {
   return [
     "## 書き方",
+    "- 冒頭の 1 文 (本編の最初の節の最初のセリフと、`hook`) は、結論・意外な事実・数字のどれかで始める。「こんにちは」「今日は〜を紹介します」「ニュースです」のような挨拶・前置きで始めない。`hook` は 25 字ほどまでにする。「衝撃」「ヤバい」のような煽りだけの語で釣らず、材料にある事実で言い切る。",
     "- 台本の `topicKey` は上の key をそのまま入れる。話し手は `narrator` だけにする。",
     "- 抜粋をそのまま読み上げない。要約して、自分の言葉で書く。抜粋と 30 字以上同じ文字列を続けない。",
     "- 材料にあることだけを書く。数字・固有名詞・日付・機能の名前は、材料にあるものだけにする。",
@@ -147,7 +148,7 @@ function writingRules(input: {
     `- Shorts は約 ${input.shortsTargetSeconds} 秒で、話す字数は \`hook\`・選んだ節のセリフ・\`outro\` を合わせて約 ${input.shortsTargetChars} 字までにする。`,
     "- `shorts.sectionIds` に、本編の中で最も伝わる節を、本編で続いた 1〜2 節で選ぶ。字数が収まるように、節の数と長さを選ぶ。",
     "- `hook` は Shorts の最初の一言。冒頭の 2〜3 秒 (20 字前後) で、題材が何か分かる一言にする。本編の節には入れない。",
-    "- `outro` は「詳しくは本編で」のような、短い終わりの一言。本編の節には入れない。",
+    "- `outro` は、短い終わりの一言。本編の節には入れない。冒頭に戻る形にし、続けて見られるようにする: 冒頭の `hook` が問いなら、`outro` で答えを言い切る。同じ言葉で締めてもよいが、`hook` と同じ文は書かない (丸写しは検査で弾く)。",
     "",
     "## タイトルとサムネイル",
     "- `metadata.title` (動画の題) は、全角 30〜40 字ほどで書く。製品・ツール・モデルの名前を前の方に入れ、見た人が得られること (何が分かる・何が変わる) を添える。",

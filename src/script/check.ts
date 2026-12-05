@@ -16,6 +16,8 @@ export interface CheckProblem {
     | "copy-ngram"
     | "missing-role"
     | "insult"
+    | "preamble"
+    | "loop-copy"
     | "title-no-name"
     | "thumbnail-missing"
     | "thumbnail-long";
@@ -119,9 +121,51 @@ export function checkInsults(script: Script, terms: readonly string[]): CheckPro
   return problems;
 }
 
+/**
+ * 冒頭 (本編の最初の節の最初のセリフと、Shorts の `hook`) が、前置きの語で始まっていないか。
+ * 最初の 1 文で価値を言い切るため、挨拶や自己紹介で始まる台本を直させる。
+ */
+export function checkOpening(script: Script, terms: readonly string[]): CheckProblem[] {
+  const problems: CheckProblem[] = [];
+  const first = script.sections[0]?.lines[0];
+  const openings = [first, script.shorts.hook].filter((line) => line !== undefined);
+  for (const line of openings) {
+    const head = line.text
+      .normalize("NFKC")
+      .replace(/^[\s「『"'（(]+/u, "")
+      .toLowerCase();
+    const term = terms.find((t) => head.startsWith(t.normalize("NFKC").toLowerCase()));
+    if (term) {
+      problems.push({
+        code: "preamble",
+        lineId: line.id,
+        message: `${line.id}: 前置きの語「${term}」で始まっています。結論・意外な事実・数字のどれかで始めてください`,
+      });
+    }
+  }
+  return problems;
+}
+
+/**
+ * Shorts の最後の `outro` が、冒頭の `hook` と同じ文になっていないか。
+ * 最後が冒頭につながる形は使うが、同じ文を繰り返すだけの台本は見どころがないため直させる。
+ */
+export function checkLoop(script: Script): CheckProblem[] {
+  if (normalize(script.shorts.outro.text) !== normalize(script.shorts.hook.text)) return [];
+  return [
+    {
+      code: "loop-copy",
+      lineId: script.shorts.outro.id,
+      message: `${script.shorts.outro.id}: 最後の文が冒頭の \`hook\` と同じです。言い回しを変えて、冒頭につながる形にしてください`,
+    },
+  ];
+}
+
 /** 台本の検査の設定。 */
 export const ScriptPolicy = z.strictObject({
   insultTerms: z.array(z.string().min(1)).default([]),
+  /** 冒頭で使わない前置きの語 (挨拶・自己紹介)。省くと検査しない */
+  preambleTerms: z.array(z.string().min(1)).optional(),
 });
 export type ScriptPolicy = z.infer<typeof ScriptPolicy>;
 
@@ -195,6 +239,8 @@ export function checkScript(
   const problems = [
     ...checkRoles(script),
     ...checkInsults(script, policy.insultTerms),
+    ...checkOpening(script, policy.preambleTerms ?? []),
+    ...checkLoop(script),
     ...checkTitles(script, limits),
     ...copy.problems,
   ];

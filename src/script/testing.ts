@@ -77,7 +77,7 @@ export function stagedScript(topicKey: string): Script {
     shorts: {
       sectionIds: ["s4", "s5"],
       hook: line("sh-hook", "動作確認の台本を、短くお見せします。"),
-      outro: line("sh-outro", "くわしくは本編でどうぞ。"),
+      outro: line("sh-outro", "動作確認の台本は、ここまでです。"),
     },
   };
 }
