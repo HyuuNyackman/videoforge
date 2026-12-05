@@ -25,6 +25,21 @@ import { silentWav, wavDurationMs } from "../../src/speech/wav.js";
 import { buildShorts } from "../../src/timeline/build.js";
 
 const ENTRY = new URL("../../src/render/remotion/entry.ts", import.meta.url).pathname;
+/** 動きのイベントのうち、少し後の静止画を撮るもの。同じ種類が何度も起きるものは、番号を付けて撮る */
+const STILL_EVENTS = [
+  "cross",
+  "reject",
+  "merge",
+  "titleGlitch",
+  "countEnd",
+  "verdict",
+  "crown",
+  "stageOn",
+  "stageDone",
+  "alarm",
+  "blink",
+];
+const INDEXED_EVENTS = ["verdict", "blink", "stageOn"];
 /** 1 文字あたりの語りの長さ (ミリ秒)。話す速さ 5 文字/秒に合わせる */
 const MS_PER_CHAR = 200;
 
@@ -143,14 +158,20 @@ async function main(): Promise<void> {
   }
   // 動きのイベント (× が付く・弾く・合わさる・題・数え上がりの終わり) の少し後の静止画
   for (const event of timelineSceneEvents(timeline)) {
-    if (!["cross", "reject", "merge", "titleGlitch", "countEnd"].includes(event.kind)) continue;
-    const frame = Math.min(composition.durationInFrames - 1, event.frame + 6);
+    if (!STILL_EVENTS.includes(event.kind)) continue;
+    // 点滅は、点いている最初の瞬間を撮る
+    const frame = Math.min(
+      composition.durationInFrames - 1,
+      event.frame + (event.kind === "blink" ? 2 : 6),
+    );
+    const suffix =
+      event.index !== undefined && INDEXED_EVENTS.includes(event.kind) ? event.index : "";
     await renderStill({
       composition,
       serveUrl,
       frame,
       inputProps,
-      output: join(out, "stills", `${event.segmentId}-${event.kind}.png`),
+      output: join(out, "stills", `${event.segmentId}-${event.kind}${suffix}.png`),
       imageFormat: "png",
     });
   }

@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "topicKey": "sample/supply-chain",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "依存パッケージの安全の動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "起きたこと",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "人気の部品に悪い更新が混ざり、秘密の鍵を外へ送る仕掛けが入っていました。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "対策は、更新を固定し、差分を見て、鍵を入れ替え、監視をつける順で進めます。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "鍵を使い回さないこと、更新を自動で通さないこと、ログに鍵を出さないことが大事です。"
+        }
+      ]
+    }
+  ],
+  "pronunciations": [],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "人気の部品に、悪い更新が混ざりました。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの鍵は、安全ですか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "removed": [],
+        "lit": [],
+        "title": "供給網",
+        "caption": "人気の部品に\n悪い更新",
+        "highlights": ["悪い更新"]
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "versus",
+        "left": {
+          "icon": "shield",
+          "label": "固定した"
+        },
+        "right": {
+          "icon": "alert",
+          "label": "自動更新"
+        },
+        "rows": [
+          {
+            "label": "更新",
+            "left": "手で確認",
+            "right": "自動で通る",
+            "win": "left"
+          },
+          {
+            "label": "差分",
+            "left": "見える",
+            "right": "見えない",
+            "win": "left"
+          }
+        ],
+        "caption": "固定すれば\n悪い更新を防げる",
+        "highlights": ["固定"]
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "procedure",
+        "stages": [
+          {
+            "icon": "lock",
+            "label": "更新を固定"
+          },
+          {
+            "icon": "search",
+            "label": "差分を見る"
+          },
+          {
+            "icon": "key",
+            "label": "鍵を入れ替え"
+          }
+        ],
+        "caption": "固定して 見て\n鍵を入れ替える",
+        "highlights": ["入れ替える"]
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "warning",
+        "title": "危険",
+        "alerts": [
+          {
+            "icon": "key",
+            "label": "鍵を使い回さない"
+          },
+          {
+            "icon": "download",
+            "label": "更新を自動で通さない"
+          },
+          {
+            "icon": "file",
+            "label": "ログに鍵を出さない"
+          },
+          {
+            "icon": "clock",
+            "label": "古い鍵はすぐ失効"
+          }
+        ],
+        "caption": "鍵の扱いに\n注意",
+        "highlights": ["注意"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたの鍵は、安全ですか?",
+        "caption": "鍵は安全ですか",
+        "highlights": ["安全"]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "依存パッケージの悪い更新から安全を守る",
+    "shortsTitle": "依存パッケージの悪い更新から安全を守る (Shorts)",
+    "summary": "供給網への攻撃と、固定・確認・鍵の入れ替えの手順を並べる、動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

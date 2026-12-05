@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample/ci-relay",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "コードの変更を合図に、テストと配信とお知らせが、自動でつながって動きます。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "手順は、設定を書き、つなぐ先を選び、試しに動かし、本番に切り替えます。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、権限を広く渡しすぎないことと、失敗したときの通知先を決めておくことが大事です。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "手作業のつなぎ込みは、もう要りません。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの作業も、自動にしませんか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Relay",
+        "lit": [],
+        "removed": [],
+        "caption": "始まり",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "network",
+        "nodes": [
+          {
+            "icon": "git-branch",
+            "label": "変更"
+          },
+          {
+            "icon": "check",
+            "label": "テスト"
+          },
+          {
+            "icon": "cloud",
+            "label": "配信"
+          },
+          {
+            "icon": "mail",
+            "label": "通知"
+          }
+        ],
+        "flows": [
+          {
+            "from": 0,
+            "to": 1,
+            "label": "合図",
+            "kind": "data"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "label": "成功",
+            "kind": "result"
+          },
+          {
+            "from": 1,
+            "to": 3,
+            "label": "結果",
+            "kind": "result"
+          }
+        ],
+        "caption": "変更を合図に\n自動でつながる",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "procedure",
+        "stages": [
+          {
+            "icon": "file",
+            "label": "設定を書く"
+          },
+          {
+            "icon": "network",
+            "label": "つなぐ先"
+          },
+          {
+            "icon": "terminal",
+            "label": "試す"
+          },
+          {
+            "icon": "check",
+            "label": "本番へ"
+          }
+        ],
+        "caption": "書いて つないで\n試す",
+        "highlights": []
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "key",
+            "label": "権限を渡しすぎない"
+          },
+          {
+            "icon": "mail",
+            "label": "失敗の通知先を決める"
+          }
+        ],
+        "caption": "権限と通知に注意",
+        "highlights": []
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?",
+        "caption": "終わり",
+        "highlights": []
+      }
+    ]
+  },
+  "metadata": {
+    "title": "サービスを接続する自動化ツール Relay",
+    "shortsTitle": "サービスを接続する自動化ツール Relay (Shorts)",
+    "summary": "複数のサービスをつなぐ自動化を扱う、動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

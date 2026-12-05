@@ -3,7 +3,8 @@ import { Script, scriptJsonSchema } from "../core/script-schema.js";
 import { toLlmJsonSchema } from "../llm/index.js";
 import { ICON_NAMES } from "../render/icon-names.js";
 import { fixtureScript } from "./fixture.js";
-import { normalizeScenes, sceneGuide, withScenes } from "./scene.js";
+import { SCENE_TYPES } from "../render/scene.js";
+import { SCENE_NOTE, normalizeScenes, sceneGuide, withScenes } from "./scene.js";
 
 /** 台本の JSON に、Shorts の場面を足したもの */
 function withScenesRaw(scenes: unknown): Record<string, unknown> {
@@ -160,14 +161,9 @@ describe("構造化出力のスキーマ", () => {
       required: string[];
     };
     expect(item.required).toEqual(["lineId", "component"]);
-    expect(item.properties["component"]!.enum).toEqual([
-      "hook",
-      "network",
-      "mechanism",
-      "counter",
-      "outro",
-      "points",
-    ]);
+    // 型の数が多いので、`component` は `enum` にせず文字列にする。使える型はプロンプトで伝える
+    expect(item.properties["component"]).toEqual({ type: "string" });
+    for (const type of SCENE_TYPES) expect(SCENE_NOTE).toContain(type);
     expect(
       Math.max(
         ...[...JSON.stringify(scenes).matchAll(/"enum":\[([^\]]*)\]/g)].map(
@@ -191,12 +187,116 @@ describe("プロンプトの場面の説明", () => {
   it("アイコンの一覧・型ごとの例・テロップの決まりと例を含む", () => {
     const guide = sceneGuide(24);
     for (const name of ICON_NAMES) expect(guide).toContain(name);
-    for (const type of ["hook", "network", "counter", "outro", "points"]) {
+    for (const type of [
+      "hook",
+      "network",
+      "counter",
+      "outro",
+      "versus",
+      "procedure",
+      "warning",
+      "points",
+    ]) {
       expect(guide).toContain(`\`${type}\``);
     }
     expect(guide).toContain("合計で 24 字まで");
     expect(guide).toContain("外れ値は捨てる");
     expect(guide.match(/例 \d: 語り/g)).toHaveLength(3);
+  });
+
+  it("新しい型は、題材に合うときだけ使い、毎回は使わないよう伝える", () => {
+    const guide = sceneGuide();
+    expect(guide).toContain("題材に合う文にだけ使う。毎回使わない");
+    expect(guide).toContain("新旧や他のツールとの違いを語る文は `versus`");
+    // 型ごとのデータの説明と例
+    for (const key of ["`rows`", "`stages`", "`alerts`"]) expect(guide).toContain(key);
+    expect(guide).toContain('{"component":"warning"');
+  });
+});
+
+describe("normalizeScenes: 比べる・手順・警告", () => {
+  const caption = "動作確認の台本を短くお見せします";
+  const lineIds = ["sh-hook", "sh-outro"];
+  const run = (scene: Record<string, unknown>) => {
+    const raw = withScenesRaw([{ lineId: lineIds[0], caption, ...scene }]);
+    const { value, warnings } = normalizeScenes(raw);
+    return { scene: scenesOf(value)[0]!, warnings, value };
+  };
+
+  it("決まりを満たす 3 つの型は、そのまま通り、台本の検証も通る", () => {
+    const cases: Record<string, unknown>[] = [
+      {
+        component: "versus",
+        left: { icon: "terminal", label: "新" },
+        right: { icon: "terminal", label: "旧" },
+        rows: [
+          { label: "速さ", left: "速い", right: "ふつう", win: "left" },
+          { label: "設定", left: "不要", right: "必要" },
+        ],
+      },
+      {
+        component: "procedure",
+        stages: [
+          { icon: "download", label: "入れる" },
+          { icon: "terminal", label: "動かす" },
+        ],
+      },
+      { component: "warning", alerts: [{ icon: "key", label: "鍵を公開しない" }], title: "危険" },
+    ];
+    for (const input of cases) {
+      const { scene, warnings, value } = run(input);
+      expect(scene["component"]).toBe(input["component"]);
+      expect(warnings.some((w) => w.includes("要点に替えました"))).toBe(false);
+      expect(Script.safeParse(value).success).toBe(true);
+    }
+  });
+
+  it("字数と個数の上限に収め、勝ちの値は左右だけ、アイコンは一覧の名前にする", () => {
+    const { scene } = run({
+      component: "versus",
+      left: { icon: "unknown", label: "とても長い名前の新しいもの" },
+      right: { icon: "server", label: "旧" },
+      rows: Array.from({ length: 6 }, (_, i) => ({
+        label: `項目${i}とても長い名前`,
+        left: "あ".repeat(14),
+        right: "い",
+        win: i === 0 ? "both" : "right",
+      })),
+    });
+    const rows = scene["rows"] as { label: string; left: string; win?: string }[];
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.label).toHaveLength(8);
+    expect(rows[0]!.left).toHaveLength(10);
+    expect(rows[0]!.win).toBeUndefined();
+    expect(rows[1]!.win).toBe("right");
+    expect((scene["left"] as { icon: string }).icon).toBe("box");
+  });
+
+  it("警告の項目は 4 つまで、段は 5 つまでにし、空のものは外す", () => {
+    const warning = run({
+      component: "warning",
+      alerts: [1, 2, 3, 4, 5, 6].map((i) => ({ label: `注意${i}` })).concat([{ label: "" }]),
+    });
+    expect(scenesOf(warning.value)[0]!["alerts"]).toHaveLength(4);
+    const procedure = run({
+      component: "procedure",
+      stages: Array.from({ length: 8 }, (_, i) => ({ icon: "box", label: `段${i}` })),
+    });
+    expect(procedure.scene["stages"]).toHaveLength(5);
+  });
+
+  it("崩れたデータは、要点に落とす", () => {
+    for (const bad of [
+      { component: "versus", left: { icon: "x", label: "新" }, rows: [] },
+      { component: "versus", rows: [{ label: "a", left: "b", right: "c" }] },
+      { component: "procedure", stages: [{ icon: "box", label: "1 つだけ" }] },
+      { component: "warning", alerts: [] },
+      { component: "warning", alerts: "注意" },
+    ]) {
+      const { scene, warnings } = run(bad);
+      expect(scene["component"]).toBe("points");
+      expect(warnings.join()).toContain("要点に替えました");
+    }
   });
 });
 

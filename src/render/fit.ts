@@ -1,4 +1,4 @@
-import { textWidth, wrapSubtitle } from "./subtitle.js";
+import { NO_LINE_START, textWidth, wrapSubtitle } from "./subtitle.js";
 
 /** 大きい順の字の大きさから、`fits` を満たす最初のものを選ぶ。どれも満たさなければ最小 */
 export function pickSize(sizes: readonly number[], fits: (size: number) => boolean): number {
@@ -7,18 +7,36 @@ export function pickSize(sizes: readonly number[], fits: (size: number) => boole
   return sorted[sorted.length - 1] ?? 0;
 }
 
-/** 幅 `maxWidth` (全角 = 1) を超える行を、文字の途中で折る (URL のように切れ目のない語のため) */
+/** 幅 `maxWidth` (全角 = 1) を超える行を、文字の途中で折る (URL のように切れ目のない語のため)。行数ぶんに等分し、行頭に置けない文字は前の行に残す */
 export function hardWrap(rows: readonly string[], maxWidth: number): string[] {
   const out: string[] = [];
   for (const row of rows) {
-    let current = "";
-    for (const ch of row) {
-      if (current !== "" && textWidth(current + ch) > maxWidth) {
-        out.push(current);
-        current = "";
-      }
-      current += ch;
+    const chars = [...row];
+    const lines = Math.ceil(textWidth(row) / maxWidth);
+    if (lines <= 1) {
+      if (row !== "") out.push(row);
+      continue;
     }
+    const target = Math.ceil(chars.length / lines);
+    let current = "";
+    let count = 0;
+    let made = 0;
+    chars.forEach((ch, i) => {
+      const next = chars[i + 1];
+      current += ch;
+      count++;
+      const full = textWidth(current + (next ?? "")) > maxWidth;
+      const atTarget = count >= target && made < lines - 1;
+      // 次の文字が行頭に置けない文字 (小さい仮名・長音・句読点) なら、その文字も同じ行に入れる
+      const stick =
+        next !== undefined && NO_LINE_START.test(next) && textWidth(current + next) <= maxWidth;
+      if (next !== undefined && (full || atTarget) && !stick) {
+        out.push(current);
+        made++;
+        current = "";
+        count = 0;
+      }
+    });
     if (current !== "") out.push(current);
   }
   return out;

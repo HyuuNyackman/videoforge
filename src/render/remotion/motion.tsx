@@ -2,7 +2,10 @@ import type { ReactNode } from "react";
 import { random, useCurrentFrame } from "remotion";
 import type { Rect } from "../layout.js";
 import type { RenderVisual } from "../schema.js";
-import { C, alpha } from "./neon.js";
+import { Icon } from "./icons.js";
+import { alpha } from "./neon.js";
+import { BACKDROP_ICON, BACKDROP_ICONS } from "../scene-colors.js";
+import { useLook } from "./palette.js";
 import { easeOut, prog } from "./scene-parts.js";
 
 // 場面の画面の動き。場面の切り替えの走査線だけを持つ。雰囲気のための寄りは付けない
@@ -15,9 +18,8 @@ export const WIPE_FRAMES = 12;
 export function wipesIn(visual: RenderVisual | undefined): boolean {
   if (visual === undefined) return false;
   if (visual.component === "mechanism") return visual.continued !== true;
-  return (
-    visual.component === "hook" || visual.component === "network" || visual.component === "outro"
-  );
+  // つかみは、走査線を待たずに、題を最初から出す
+  return ["network", "versus", "procedure", "warning"].includes(visual.component);
 }
 
 export function SceneMotion({
@@ -33,6 +35,7 @@ export function SceneMotion({
   // 動かさない場面 (数字・続きの図・場面でない部品) は、そのまま出す
   if (!wipesIn(visual)) return <>{children}</>;
   const wipe = prog(frame, 0, WIPE_FRAMES, easeOut);
+  const look = useLook();
   const wiping = wipe < 1;
   return (
     <div style={{ position: "relative", width: area.width, height: area.height }}>
@@ -53,8 +56,8 @@ export function SceneMotion({
             width: "100%",
             top: wipe * area.height,
             height: 4,
-            background: C.cyan,
-            boxShadow: `0 0 24px 6px ${alpha(C.cyan, 0.8)}, 0 0 60px 14px ${alpha(C.magenta, 0.35)}`,
+            background: look.main,
+            boxShadow: `0 0 24px 6px ${alpha(look.main, 0.8)}, 0 0 60px 14px ${alpha(look.sub, 0.35)}`,
           }}
         />
       )}
@@ -64,6 +67,7 @@ export function SceneMotion({
 
 /** 背景の、点の格子と漂う粒。ゆっくり瞬き、明るい帯が上から下へ流れる。`t` は動きの時刻 (フレーム) */
 export function DotField({ width, height, t }: { width: number; height: number; t: number }) {
+  const look = useLook();
   const gap = 64;
   const cols = Math.floor(width / gap);
   const rows = Math.floor(height / gap);
@@ -84,7 +88,7 @@ export function DotField({ width, height, t }: { width: number; height: number; 
           cx={x}
           cy={y}
           r={2.2 + band * 1.4}
-          fill={alpha(C.cyan, 0.06 + 0.08 * twinkle + 0.28 * band)}
+          fill={alpha(look.main, 0.06 + 0.08 * twinkle + 0.28 * band)}
         />,
       );
     }
@@ -95,7 +99,7 @@ export function DotField({ width, height, t }: { width: number; height: number; 
     const baseY = random(`mote-y-${k}`) * (height + 200);
     const y = height + 100 - ((baseY + t * speed) % (height + 200));
     const x = random(`mote-x-${k}`) * width + Math.sin(t / 40 + k) * 24;
-    const color = k % 3 === 0 ? C.magenta : C.cyan;
+    const color = look.main;
     return <circle key={`m${k}`} cx={x} cy={y} r={3 + (k % 3)} fill={alpha(color, 0.3)} />;
   });
   return (
@@ -105,3 +109,46 @@ export function DotField({ width, height, t }: { width: number; height: number; 
     </svg>
   );
 }
+
+/**
+ * 題材のアイコン (安全 = 鍵・盾・錠前、速度 = 稲妻・時計 など) を、小さく薄く、ゆっくり適当な向きに流す背景。
+ * 数・大きさ・透明度・速さは `BACKDROP_ICON` (設定)。動画の全場面で共通で、場面をまたいで続く。
+ * `t` は動きの時刻 (フレーム)。位置は `t` だけで決まる。
+ */
+export function PatternLayer({ width, height, t }: { width: number; height: number; t: number }) {
+  const { main, pattern } = useLook();
+  const names = BACKDROP_ICONS[pattern];
+  const { count, size, opacity, speed } = BACKDROP_ICON;
+  const between = (seed: string, k: number, range: { min: number; max: number }): number =>
+    range.min + random(`${seed}-${k}`) * (range.max - range.min);
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+      {Array.from({ length: count }, (_, k) => {
+        const px = between("icon-size", k, size);
+        const angle = random(`icon-dir-${k}`) * Math.PI * 2;
+        const v = between("icon-speed", k, speed);
+        // 画面の外から外へ流れる。端を越えたら、反対側から戻る
+        const spanX = width + px * 2;
+        const spanY = height + px * 2;
+        const x = mod(random(`icon-x-${k}`) * spanX + Math.cos(angle) * v * t, spanX) - px;
+        const y = mod(random(`icon-y-${k}`) * spanY + Math.sin(angle) * v * t, spanY) - px;
+        return (
+          <div
+            key={k}
+            style={{
+              position: "absolute",
+              left: x,
+              top: y,
+              opacity: between("icon-opacity", k, opacity),
+              transform: `rotate(${(random(`icon-rot-${k}`) - 0.5) * 50}deg)`,
+            }}
+          >
+            <Icon name={names[k % names.length]!} size={px} color={main} strokeWidth={1.6} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const mod = (value: number, divisor: number): number => ((value % divisor) + divisor) % divisor;

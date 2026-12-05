@@ -126,6 +126,17 @@ describe("場面の型の部品と、テロップ", () => {
     },
     counter: { component: "counter", value: 12.5, unit: "倍", chips: ["a", "b"] },
     outro: { component: "outro", question: "どうですか?" },
+    versus: {
+      component: "versus",
+      left: item,
+      right: item,
+      rows: [
+        { label: "速さ", left: "速い", right: "ふつう", win: "left" },
+        { label: "設定", left: "不要", right: "必要" },
+      ],
+    },
+    procedure: { component: "procedure", stages: [item, item] },
+    warning: { component: "warning", alerts: [{ label: "鍵を出さない" }], title: "危険" },
   };
 
   it.each(Object.entries(samples))("%s の例は通る", (_name, sample) => {
@@ -145,7 +156,28 @@ describe("場面の型の部品と、テロップ", () => {
       "ラベルが長すぎる",
       { ...(samples["hook"] as object), lit: [{ icon: "x", label: "あ".repeat(11) }] },
     ],
-    ["灯るものがない", { ...(samples["hook"] as object), lit: [] }],
+    [
+      "つかみの補助が多すぎる",
+      { ...(samples["hook"] as object), lit: Array.from({ length: 5 }, () => item) },
+    ],
+    [
+      "比べるの行が 1 つだけ",
+      { ...(samples["versus"] as object), rows: [{ label: "a", left: "b", right: "c" }] },
+    ],
+    [
+      "比べるの勝ちが左右でない",
+      {
+        ...(samples["versus"] as object),
+        rows: [
+          { label: "a", left: "b", right: "c", win: "both" },
+          { label: "a", left: "b", right: "c" },
+        ],
+      },
+    ],
+    ["手順が 1 段", { component: "procedure", stages: [item] }],
+    ["手順が 6 段", { component: "procedure", stages: Array.from({ length: 6 }, () => item) }],
+    ["警告の項目がない", { component: "warning", alerts: [] }],
+    ["警告の項目が長すぎる", { component: "warning", alerts: [{ label: "あ".repeat(15) }] }],
     ["問いが長すぎる", { component: "outro", question: "あ".repeat(41) }],
     ["数が有限でない", { ...(samples["counter"] as object), value: Number.POSITIVE_INFINITY }],
   ])("上限を超えると通らない: %s", (_name, bad) => {

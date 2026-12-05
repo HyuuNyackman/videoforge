@@ -72,6 +72,9 @@ export const SUBTITLE_CLEARANCE: Record<PanelKind, number> = {
   mechanism: 40,
   counter: 40,
   outro: 40,
+  versus: 40,
+  procedure: 40,
+  warning: 40,
 };
 
 /** 場面の部品の種類。ネオンの見た目で、図を領域いっぱいに描く */
@@ -81,6 +84,9 @@ export const SCENE_KINDS: readonly PanelKind[] = [
   "mechanism",
   "counter",
   "outro",
+  "versus",
+  "procedure",
+  "warning",
 ];
 export const isSceneKind = (kind: PanelKind): boolean => SCENE_KINDS.includes(kind);
 /** 場面の図の上に取る、画面の上端の表示 (場面の名前と時刻) の高さ (px) */
@@ -106,6 +112,8 @@ export interface SegmentLayoutArgs {
   subtitleLines: number;
   /** 字幕の領域の高さ (px)。指定すれば、行数からは計算しない (テロップの帯) */
   subtitleHeight?: number;
+  /** 字幕を出さない。部品の領域が、字幕の領域のぶん広がる (下端は、動画の下から `subtitleBottom` 上) */
+  noSubtitle?: boolean;
 }
 
 export interface SegmentLayout {
@@ -147,7 +155,10 @@ export function segmentLayout(args: SegmentLayoutArgs): SegmentLayout {
     top += height + HEADING_GAP;
   }
 
-  const bottom = subtitle.y - SUBTITLE_CLEARANCE[kind];
+  const bottom =
+    args.noSubtitle === true
+      ? canvas.height - s.subtitleBottom
+      : subtitle.y - SUBTITLE_CLEARANCE[kind];
   const panel: Rect = { x: s.pad, y: top, width, height: Math.max(MIN_PANEL_HEIGHT, bottom - top) };
   return { heading, headingRows: rows, panel, subtitle };
 }

@@ -28,7 +28,7 @@ describe("効果音を鳴らす時刻の一覧", () => {
     const cues = buildSfxCues(
       [
         ev(0, "sceneStart"),
-        ev(10, "cross"),
+        ev(10, "chip"),
         ev(20, "nodeLit"),
         ev(40, "titleGlitch"),
         ev(60, "particleArrive"),

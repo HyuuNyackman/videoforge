@@ -97,6 +97,17 @@ const SOUND_OF: Partial<Record<SceneEventKind, SfxName>> = {
   reject: "thud",
   merge: "chime",
   countEnd: "finale",
+  // 比べる: 見出しと行は pop、勝ちは ping、勝ち越しは finale。
+  // 手順: 矢印は swish、段が強くなるのは pop、最後の段は chime。警告: 見出しは thud、点滅は glitch
+  sideIn: "pop",
+  rowIn: "pop",
+  verdict: "ping",
+  crown: "finale",
+  arrowGo: "swish",
+  stageOn: "pop",
+  stageDone: "chime",
+  alarm: "thud",
+  blink: "glitch",
   // 仕組みの手順: 運ぶ動きは着いたときの ping、広がる・分かれる動きは swish、
   // 合わさる・済む動きは chime・tick、はじく動きは thud
   stepSend: "ping",

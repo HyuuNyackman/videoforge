@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample/browser-pane",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "古い画面と比べて、探しやすく、戻しやすく、ただし拡張の設定は別の場所になりました。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "設定は、画面を開き、検索で探し、変えて、すぐ反映されます。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "いくつかの古い拡張が動かないので、更新するか、別のものに替えてください。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "ブラウザの設定画面が、作り直されました。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの画面は、どう変わりましたか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Pane",
+        "lit": [],
+        "removed": [],
+        "caption": "始まり",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "versus",
+        "left": {
+          "icon": "monitor",
+          "label": "新しい画面"
+        },
+        "right": {
+          "icon": "monitor",
+          "label": "古い画面"
+        },
+        "rows": [
+          {
+            "label": "探す",
+            "left": "しやすい",
+            "right": "難しい",
+            "win": "left"
+          },
+          {
+            "label": "戻す",
+            "left": "しやすい",
+            "right": "難しい",
+            "win": "left"
+          },
+          {
+            "label": "拡張",
+            "left": "別の場所",
+            "right": "同じ場所",
+            "win": "right"
+          }
+        ],
+        "caption": "探しやすく\n戻しやすい",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "procedure",
+        "stages": [
+          {
+            "icon": "monitor",
+            "label": "画面を開く"
+          },
+          {
+            "icon": "search",
+            "label": "検索で探す"
+          },
+          {
+            "icon": "check",
+            "label": "変えて反映"
+          }
+        ],
+        "caption": "開いて 探して\n変える",
+        "highlights": []
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "points",
+        "items": ["古い拡張が動かない", "更新か別のものへ"],
+        "caption": "古い拡張に注意",
+        "highlights": []
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?",
+        "caption": "終わり",
+        "highlights": []
+      }
+    ]
+  },
+  "metadata": {
+    "title": "ブラウザの新しい画面 Pane を試す",
+    "shortsTitle": "ブラウザの新しい画面 Pane を試す (Shorts)",
+    "summary": "ブラウザの画面の新機能を扱う、動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

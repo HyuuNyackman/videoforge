@@ -136,6 +136,29 @@ function sanitizeVisual(visual: RenderVisual): RenderVisual {
       return { ...visual, unit: plainText(visual.unit), chips: visual.chips.map(plainText) };
     case "outro":
       return { ...visual, question: plainText(visual.question) };
+    case "versus":
+      return {
+        ...visual,
+        left: { ...visual.left, label: plainText(visual.left.label) },
+        right: { ...visual.right, label: plainText(visual.right.label) },
+        rows: visual.rows.map((row) => ({
+          ...row,
+          label: plainText(row.label),
+          left: plainText(row.left),
+          right: plainText(row.right),
+        })),
+      };
+    case "procedure":
+      return {
+        ...visual,
+        stages: visual.stages.map((stage) => ({ ...stage, label: plainText(stage.label) })),
+      };
+    case "warning":
+      return {
+        ...visual,
+        alerts: visual.alerts.map((alert) => ({ ...alert, label: plainText(alert.label) })),
+        ...(visual.title === undefined ? {} : { title: plainText(visual.title) }),
+      };
     default:
       return visual;
   }

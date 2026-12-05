@@ -33,13 +33,12 @@ export function boxGlow(color: string, strength = 1): string {
   return `0 0 ${22 * strength}px ${alpha(color, 0.45)}, inset 0 0 ${18 * strength}px ${alpha(color, 0.18)}`;
 }
 
-/** 流れの色の種類ごとの色 */
-export const FLOW_COLORS = {
-  data: C.cyan,
-  model: C.violet,
-  result: C.green,
-  alert: C.yellow,
-} as const;
+/** 流れの色の種類ごとの色。データは主色、モデルは補助、結果は緑 (良い)、注意は赤 */
+export function flowColors(look: { main: string; sub: string }) {
+  return { data: look.main, model: look.sub, result: C.green, alert: C.red } as const;
+}
 
-/** 節点の組ごとの色 (組の番号 0〜3) */
-export const GROUP_COLORS = [C.cyan, C.magenta, C.green, C.violet] as const;
+/** 節点の組ごとの色 (組の番号 0〜3)。主色・補助・白・灰で分ける (色相は増やさない) */
+export function groupColors(look: { main: string; sub: string }) {
+  return [look.main, look.sub, C.text, C.muted] as const;
+}

@@ -26,6 +26,15 @@ import {
   POINT_MAX,
   QUESTION_MAX,
   TITLE_MAX,
+  VERSUS_CELL_MAX,
+  VERSUS_ROWS_MAX,
+  VERSUS_ROWS_MIN,
+  VERSUS_ROW_LABEL_MAX,
+  PROCEDURE_STAGES_MAX,
+  PROCEDURE_STAGES_MIN,
+  WARNING_ALERTS_MAX,
+  WARNING_LABEL_MAX,
+  WARNING_TITLE_MAX,
   SCENE_TYPES,
   Scene,
   pointsFromText,
@@ -40,13 +49,14 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
   return [
     "## Shorts の場面",
     "- `shorts.scenes` に、Shorts で読むセリフ (`hook`・`sectionIds` の節のセリフ・`outro`) の 1 文につき 1 つ、場面を入れる。`lineId` はそのセリフの `id`。",
-    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め)、`points` (要点。ほかに合う型がないとき)。",
+    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め。画面には題の言葉だけが小さく戻る。`question` は短く)、`versus` (比べる)、`procedure` (手順)、`warning` (警告)、`points` (要点。ほかに合う型がないとき)。",
+    "- `versus`・`procedure`・`warning` は、題材に合う文にだけ使う。毎回使わない。合う文がなければ使わず、1 本の中で同じ型を続けない。使い分け: 新旧や他のツールとの違いを語る文は `versus`、使い方や処理の順を語る文は `procedure`、注意点やセキュリティの危険を語る文は `warning`。仕組みの動き (誰が誰へ何を送るか) は `mechanism`。",
     "- 記事の仕組みや流れを語る文には、`network` より `mechanism` を使う。記事ごとに、登場するものと手順を考え、同じ動きの繰り返しにしない。",
     "- 最初のセリフ (`hook`) は `hook` の型、最後のセリフ (`outro`) は `outro` の型にする。",
     `- アイコンは、次の名前だけで指定する。ここにない名前は使わない: ${ICON_NAMES.join("、")}`,
     `- ラベルは短く (${LABEL_MAX} 字まで)。語りにない固有名詞や数字は入れない。`,
     "- 型ごとのデータ (使う項目だけ入れる):",
-    `  - \`hook\`: \`removed\` (消えるもの。${HOOK_REMOVED_MAX} 個まで)、\`lit\` (次々に灯るもの。${HOOK_LIT_MAX} 個まで)。どちらも { icon, label }。例: {"component":"hook","lineId":"h1","removed":[{"icon":"server","label":"専用の設備"}],"lit":[{"icon":"laptop","label":"手元のPC"},{"icon":"smartphone","label":"スマホ"}]}`,
+    `  - \`hook\`: 画面には、題の言葉 (グリッチ) と、題材に合った動く表現 (描画が自動で付ける) が出る。\`title\` (題。製品や技術の名前。${TITLE_MAX} 字まで。必ず入れる) だけを書く。\`lit\`・\`removed\` は使わない (空にする)。補助の言葉は、語りの中で言う。例: {"component":"hook","lineId":"h1","title":"Bolt","lit":[],"removed":[]}`,
     `  - \`network\`: \`nodes\` (${NETWORK_NODES_MIN}〜${NETWORK_NODES_MAX} 個。先頭が中央、あとは周り。{ icon, label, group: 0〜${NETWORK_GROUP_MAX} の組 })、\`flows\` (${NETWORK_FLOWS_MAX} 本まで。{ from, to, label, kind }。from・to は nodes の番号、label は運ぶもの (${FLOW_LABEL_MAX} 字まで)、kind は ${FLOW_KINDS.join("・")})、\`reject\` (外れたものを弾く場面なら true)、\`merge\` (結果を 1 つに合わせる場面なら true)。例: {"component":"network","lineId":"a1","nodes":[{"icon":"server","label":"中央"},{"icon":"laptop","label":"PC1","group":0},{"icon":"laptop","label":"PC2","group":0}],"flows":[{"from":0,"to":1,"label":"データ","kind":"data"},{"from":2,"to":0,"label":"結果","kind":"result"}],"merge":true}`,
     `  - \`mechanism\` (仕組み): 登場するもの \`actors\` (2〜${MECH_ACTORS_MAX} 個。{ id, icon, label (${ACTOR_LABEL_MAX} 字まで), group (0〜${NETWORK_GROUP_MAX} の組。任意) }。id は英数字 12 字まで) と、動きの手順 \`steps\` (全体で ${MECH_STEPS_MAX} 個まで。{ verb, from, to, targets, item, lineId })。記事の仕組みを 3〜${MECH_STEPS_MAX} 手順に分け、語りの順に並べる。`,
     `    - \`lineId\` は、その手順を語るセリフの id。\`from\`・\`to\`・\`targets\` は actors の id (\`targets\` は「,」で区切った複数の id)。\`item\` は運ぶものの名前 (${ITEM_LABEL_MAX} 字まで)。`,
@@ -55,6 +65,9 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
     '    - 例 A (分散学習。語り a1「サーバーが仕事を配り、各パソコンが手元のデータで学習します。」、a2「戻った差分を比べて、外れたものを捨て、残りを 1 つにまとめます。」): {"component":"mechanism","lineId":"a1","actors":[{"id":"srv","icon":"server","label":"サーバー","group":0},{"id":"pc1","icon":"laptop","label":"PC1","group":1},{"id":"pc2","icon":"laptop","label":"PC2","group":1},{"id":"pc3","icon":"laptop","label":"PC3","group":1}],"steps":[{"verb":"broadcast","from":"srv","targets":"pc1,pc2,pc3","item":"モデル","lineId":"a1"},{"verb":"process","targets":"pc1,pc2,pc3","lineId":"a1"},{"verb":"gather","targets":"pc1,pc2,pc3","to":"srv","item":"差分","lineId":"a2"},{"verb":"compare","targets":"pc1,pc2,pc3","lineId":"a2"},{"verb":"reject","from":"pc3","lineId":"a2"},{"verb":"merge","targets":"pc1,pc2","to":"srv","lineId":"a2"}]} に続けて、a2 の場面は {"component":"mechanism","lineId":"a2","actors":[],"steps":[]}',
     '    - 例 B (認証の流れ。語り b1「利用者がログインを押すと、アプリは認証サーバーへ案内します。」、b2「許可すると一時コードが届き、トークンに交換されます。」、b3「アプリはそのトークンで、API から情報を受け取ります。」): {"component":"mechanism","lineId":"b1","actors":[{"id":"user","icon":"user","label":"利用者","group":0},{"id":"app","icon":"monitor","label":"アプリ","group":1},{"id":"auth","icon":"key","label":"認証サーバー","group":2},{"id":"api","icon":"server","label":"API","group":2}],"steps":[{"verb":"send","from":"user","to":"app","item":"ログイン","lineId":"b1"},{"verb":"send","from":"app","to":"auth","item":"案内","lineId":"b1"},{"verb":"send","from":"auth","to":"app","item":"コード","lineId":"b2"},{"verb":"transform","from":"app","to":"auth","item":"トークン","lineId":"b2"},{"verb":"send","from":"app","to":"api","item":"トークン","lineId":"b3"},{"verb":"send","from":"api","to":"app","item":"情報","lineId":"b3"}]} に続けて、b2・b3 の場面は actors と steps を空にした mechanism',
     `  - \`counter\`: \`value\` (数。語りに出てくる量 (人数、件数、倍率、パラメータの数など) だけ。日付・年・版は使わない。語りの数と同じ値にする。例: 「約 6 億 5,800 万」なら 658000000)、\`unit\` (単位。空にしない)、\`chips\` (関連する語。${COUNTER_CHIPS_MAX} 個まで)。例: {"component":"counter","lineId":"c1","value":12,"unit":"倍速い","chips":["Rust 製","単体バイナリ"]}`,
+    `  - \`versus\` (比べる): \`left\`・\`right\` (比べる 2 つ。{ icon, label })、\`rows\` (項目の行。${VERSUS_ROWS_MIN}〜${VERSUS_ROWS_MAX} 個。{ label (項目名。${VERSUS_ROW_LABEL_MAX} 字まで)、left・right (それぞれの値。${VERSUS_CELL_MAX} 字まで)、win (勝った側。"left" か "right"。優劣がなければ書かない) })。語りにない数字や事実は入れない。例: {"component":"versus","lineId":"v1","left":{"icon":"terminal","label":"新ツール"},"right":{"icon":"terminal","label":"従来"},"rows":[{"label":"速さ","left":"速い","right":"ふつう","win":"left"},{"label":"設定","left":"不要","right":"必要","win":"left"},{"label":"拡張","left":"少なめ","right":"豊富","win":"right"}]}`,
+    `  - \`procedure\` (手順): \`stages\` (順に進む段。${PROCEDURE_STAGES_MIN}〜${PROCEDURE_STAGES_MAX} 個。{ icon, label })。語りの順に並べる。例: {"component":"procedure","lineId":"p1","stages":[{"icon":"download","label":"入れる"},{"icon":"terminal","label":"実行する"},{"icon":"check","label":"結果を見る"}]}`,
+    `  - \`warning\` (警告): \`alerts\` (注意の項目。1〜${WARNING_ALERTS_MAX} 個。{ icon (任意)、label (${WARNING_LABEL_MAX} 字まで。短い言い切り) })、\`title\` (見出し。${WARNING_TITLE_MAX} 字まで。任意で、無ければ「注意」)。例: {"component":"warning","lineId":"w1","alerts":[{"icon":"key","label":"鍵を公開しない"},{"icon":"lock","label":"権限は最小に"}]}`,
     `  - \`outro\`: \`question\` (視聴者への問いの一文。${QUESTION_MAX} 字まで)。例: {"component":"outro","lineId":"o1","question":"あなたのPCも、参加できますか?"}`,
     `  - \`points\`: \`items\` (要点の語。${POINTS_MAX} 個まで、各 ${POINT_MAX} 字まで)`,
     "- 場面ごとに、画面に出すテロップ `caption` と、その中の光らせる語 `highlights` も入れる。語りの全文は画面に出さない。",
@@ -87,7 +100,8 @@ const SCENE_JSON_SCHEMA = {
     lineId: { type: "string" },
     caption: { type: "string" },
     highlights: { type: "array", items: { type: "string" } },
-    component: { type: "string", enum: [...SCENE_TYPES] },
+    // 型の数が増えたので、`enum` にせず文字列にする (長い `enum` は断られることがある)。使える型は `SCENE_NOTE` で伝え、外れた型は要点にする
+    component: { type: "string" },
     removed: { type: "array", items: ITEM },
     lit: { type: "array", items: ITEM },
     nodes: {
@@ -152,6 +166,30 @@ const SCENE_JSON_SCHEMA = {
     chips: { type: "array", items: { type: "string" } },
     question: { type: "string" },
     items: { type: "array", items: { type: "string" } },
+    left: ITEM,
+    right: ITEM,
+    rows: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string" },
+          left: { type: "string" },
+          right: { type: "string" },
+          win: { type: "string", enum: ["left", "right"] },
+        },
+        required: ["label", "left", "right"],
+      },
+    },
+    stages: { type: "array", items: ITEM },
+    alerts: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { icon: { type: "string" }, label: { type: "string" } },
+        required: ["label"],
+      },
+    },
   },
   required: ["lineId", "component"],
 };
@@ -285,6 +323,32 @@ function repairScene(raw: Json, lineId: string): unknown {
     }
     case "outro":
       return { component, lineId, question: clip(str(raw["question"]), QUESTION_MAX) };
+    case "versus": {
+      const side = (value: unknown) => (isObject(value) ? iconItem(value) : undefined);
+      const rows = items(raw["rows"], VERSUS_ROWS_MAX).flatMap((row) => {
+        const label = clip(str(row["label"]), VERSUS_ROW_LABEL_MAX);
+        const left = clip(str(row["left"]), VERSUS_CELL_MAX);
+        const right = clip(str(row["right"]), VERSUS_CELL_MAX);
+        if (label === "" || left === "" || right === "") return [];
+        const win = row["win"] === "left" || row["win"] === "right" ? row["win"] : undefined;
+        return [{ label, left, right, ...(win === undefined ? {} : { win }) }];
+      });
+      return { component, lineId, left: side(raw["left"]), right: side(raw["right"]), rows };
+    }
+    case "procedure": {
+      const stages = items(raw["stages"], PROCEDURE_STAGES_MAX).flatMap((i) => iconItem(i) ?? []);
+      return { component, lineId, stages };
+    }
+    case "warning": {
+      const alerts = items(raw["alerts"], WARNING_ALERTS_MAX).flatMap((alert) => {
+        const label = clip(str(alert["label"]), WARNING_LABEL_MAX);
+        if (label === "") return [];
+        const icon = str(alert["icon"]).trim();
+        return [{ ...(icon === "" ? {} : { icon: resolveIconName(icon) }), label }];
+      });
+      const title = clip(str(raw["title"]), WARNING_TITLE_MAX);
+      return { component, lineId, alerts, ...(title === "" ? {} : { title }) };
+    }
     case "points": {
       const list = (Array.isArray(raw["items"]) ? raw["items"] : [])
         .filter((item): item is string => typeof item === "string")
