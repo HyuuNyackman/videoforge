@@ -11,7 +11,12 @@ import {
   loadGithubConfig,
 } from "../sources/index.js";
 import { GitBranch, StateStore, STATE_BRANCH, type StateData } from "../state/index.js";
-import { InboxStore, loadInboxCandidates, parseInboxKey } from "../inbox/index.js";
+import {
+  InboxStore,
+  loadInboxCandidates,
+  loadVaultInboxCandidates,
+  parseInboxKey,
+} from "../inbox/index.js";
 import { loadExcludeConfig } from "./exclude.js";
 import { loadVetConfig } from "./vet.js";
 import { createCollectStage, createSelectStage, type SelectDeps } from "./stages.js";
@@ -64,6 +69,11 @@ export interface SelectRuntimeOptions {
   runIdFor?: ((topicKey: string) => string) | undefined;
   /** 手元のメモの待ち行列。省くと環境変数 (`VF_INBOX_KEY` と state の置き場) から作る (テスト用) */
   inboxStore?: Pick<InboxStore, "read" | "update"> | undefined;
+  /**
+   * 手元の vault の Inbox を直接読む (手元の実行だけ。待ち行列を通さない)。
+   * `note` があれば、そのメモで題材を固定する。
+   */
+  inboxVault?: { dir: string; note?: string | undefined } | undefined;
 }
 
 /** 実行の設定から、collect と select の段階を作る。ファイルは段階の実行時に読む。 */
@@ -121,6 +131,17 @@ export function createSelectStages(options: SelectRuntimeOptions): {
     factsLoader: (ctx) =>
       createGithubFactsLoader({ token: options.env.GITHUB_TOKEN, ctx, readmeCache }),
     inbox: async (ctx) => {
+      if (options.inboxVault) {
+        // vault は読むだけで、書かない。dry-run でも読む
+        return loadVaultInboxCandidates({
+          dir: options.inboxVault.dir,
+          note: options.inboxVault.note,
+          fetch: options.fetch ?? globalThis.fetch,
+          githubToken: options.env.GITHUB_TOKEN,
+          maxCandidates: ctx.config.inbox.maxCandidates,
+          warn: (message) => ctx.log(`警告: ${message}`),
+        });
+      }
       if (ctx.dryRun) return undefined;
       let inboxStore = options.inboxStore;
       if (!inboxStore) {
@@ -142,6 +163,7 @@ export function createSelectStages(options: SelectRuntimeOptions): {
         warn: (message) => ctx.log(`警告: ${message}`),
       });
     },
+    ...(options.inboxVault?.note !== undefined ? { inboxFixed: true } : {}),
     chooser: options.chooser,
     usage: options.usage,
     ...(options.fetch ? { fetch: options.fetch } : {}),
