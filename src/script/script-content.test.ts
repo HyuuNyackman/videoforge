@@ -1,0 +1,50 @@
+import { readFile } from "node:fs/promises";
+import { describe, expect, it } from "vitest";
+import { Script } from "../core/script-schema.js";
+import { checkScenes, checkVoice } from "./check.js";
+import { buildPrompt, PROMPT_VERSION } from "./prompt.js";
+import { normalizeScenes } from "./scene.js";
+import { emptyDictionary, topic } from "./testing.js";
+
+describe("構成 (つかみ → 困りごと → 仕組み → 効果 → 使いどころ) の見本", () => {
+  it("要点だけにならず、役割に合う型が並び、語りの検査を通る", async () => {
+    const raw: unknown = JSON.parse(
+      await readFile("fixtures/shorts-scenes/script-content-aster.json", "utf8"),
+    );
+    const normalized = normalizeScenes(raw);
+    expect(normalized.warnings).toEqual([]);
+    const script = Script.parse(normalized.value);
+    const kinds = (script.shorts.scenes ?? []).map((scene) => scene.component);
+    expect(kinds).toEqual([
+      "hook",
+      "beforeafter",
+      "mechanism",
+      "stack",
+      "chart",
+      "snippet",
+      "outro",
+    ]);
+    expect(checkScenes(script)).toEqual([]);
+    expect(checkVoice(script)).toEqual([]);
+  });
+});
+
+describe("台本のプロンプト", () => {
+  const prompt = buildPrompt({
+    topic,
+    dictionarySurfaces: emptyDictionary.entries.map((e) => e.surface),
+    shortsTargetChars: 150,
+    shortsTargetSeconds: 30,
+  });
+
+  it("版を上げ、「材料」を語りに出さないことと、順番・型の使い分けを伝える", () => {
+    expect(PROMPT_VERSION).toBe("script-12");
+    expect(prompt).toContain("語りに「材料」という語を出さない");
+    expect(prompt).toContain("①つかみ (結論) → ②困りごと・今まで → ③仕組み・変わった点");
+    expect(prompt).toContain("`points` は 1 本の Shorts で最大 2 つまで");
+  });
+
+  it("「材料からは分かりません」を例として勧めない", () => {
+    expect(prompt).not.toContain("材料からは分かりません");
+  });
+});
