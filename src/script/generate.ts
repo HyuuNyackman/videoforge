@@ -6,6 +6,7 @@ import type { PronunciationDictionary, PronunciationReport } from "../speech/dic
 import {
   DEFAULT_TITLE_LIMITS,
   checkScript,
+  summarizeProblems,
   type ScriptCheck,
   type ScriptPolicy,
   type TitleLimits,
@@ -72,6 +73,26 @@ export type Attempt =
   | { ok: true; script: Script; check: ScriptCheck; warnings: string[] }
   | { ok: false; problems: string[] };
 
+/**
+ * 形式の誤りを、場所の添字 (`sections.2.lines.3`) をそろえて、同じ内容の誤りを 1 つにまとめる。
+ * 件数の上限で、同じ誤りが枠を使い切らないようにする。
+ */
+export function groupSchemaIssues(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+): string[] {
+  const groups = new Map<string, { first: string; count: number }>();
+  for (const issue of issues) {
+    const path = issue.path.map(String);
+    const key = `${path.map((part) => (/^\d+$/u.test(part) ? "*" : part)).join(".") || "(全体)"}: ${issue.message}`;
+    const group = groups.get(key);
+    if (group) group.count++;
+    else groups.set(key, { first: `${path.join(".") || "(全体)"}: ${issue.message}`, count: 1 });
+  }
+  return [...groups.values()].map((group) =>
+    group.count === 1 ? group.first : `${group.first} (同じ誤りがほかに ${group.count - 1} か所)`,
+  );
+}
+
 /** 台本の本体 (JSON の値) を、検証と検査にかける。見直しの出力の `script` にも使う。 */
 export function validateScriptValue(
   raw: unknown,
@@ -90,14 +111,12 @@ export function validateScriptValue(
   if (!parsed.success) {
     return {
       ok: false,
-      problems: parsed.error.issues.map(
-        (issue) => `${issue.path.join(".") || "(全体)"}: ${issue.message}`,
-      ),
+      problems: groupSchemaIssues(parsed.error.issues),
     };
   }
   const check = checkScript(parsed.data, topic, policy, titleLimits ?? DEFAULT_TITLE_LIMITS);
   const problems = [
-    ...check.problems.map((problem) => problem.message),
+    ...summarizeProblems(check.problems),
     ...(outline ? checkStructure(parsed.data, outline) : []),
   ];
   if (problems.length > 0) return { ok: false, problems };

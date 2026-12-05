@@ -592,3 +592,46 @@ export function checkScript(
   ];
   return { ok: problems.length === 0, problems, stats: copy.stats };
 }
+
+/** 作り直しに添える誤りの並び (先に直すと、あとの誤りも減るもの順) */
+const PROBLEM_PRIORITY: readonly string[] = [
+  "shorts-too-long",
+  "scenes-count",
+  "hook-announce-only",
+  "points-heavy",
+  "counter-standalone",
+  "stack-misuse",
+  "beforeafter-unbalanced",
+];
+
+/**
+ * 検査の誤りを、作り直しに添える文にする。同じ種類 (`code`) の誤りは 1 つの文にまとめ、
+ * 2 件目からは場所 (セリフの id) だけを足す。作り直しに添えられる件数には上限があるので、
+ * 同じ規則の違反で枠を使い切らず、1 回の作り直しで全部の規則を守れるようにする。
+ * 構造に関わる誤りを先に、そのほかは検査の順に並べる。
+ */
+export function summarizeProblems(problems: readonly CheckProblem[]): string[] {
+  const groups = new Map<string, CheckProblem[]>();
+  for (const problem of problems) {
+    const list = groups.get(problem.code) ?? [];
+    list.push(problem);
+    groups.set(problem.code, list);
+  }
+  const rank = (code: string): number => {
+    const i = PROBLEM_PRIORITY.indexOf(code);
+    return i < 0 ? PROBLEM_PRIORITY.length : i;
+  };
+  return [...groups.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .map(([, list]) => {
+      const [first, ...rest] = list;
+      if (first === undefined) return "";
+      const where = rest.flatMap((problem) =>
+        problem.lineId === undefined ? [] : [problem.lineId],
+      );
+      return where.length === 0
+        ? first.message
+        : `${first.message} (同じ誤りが ${where.join("、")} にもあります。すべて直してください)`;
+    })
+    .filter((message) => message !== "");
+}
