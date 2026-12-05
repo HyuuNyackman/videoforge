@@ -5,10 +5,13 @@ import { sceneGuide } from "./scene.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-9";
+export const PROMPT_VERSION = "script-10";
 
 /** 1 文の長さの目安 (字数) の既定。設定 `script.sentenceChars` で変える */
 export const DEFAULT_SENTENCE_CHARS = 40;
+
+/** サムネイルの文字の目安 (字数) の既定。設定 `script.thumbnailChars` で変える */
+export const DEFAULT_THUMBNAIL_CHARS = 15;
 
 export const SYSTEM_PROMPT = `あなたは、技術ニュースを日本語で解説する動画の台本を書く構成作家です。
 - 解説役は AI のナレーターです。人の専門家や、特定の会社の人のようには装いません。
@@ -27,6 +30,8 @@ export interface PromptInput {
   sentenceChars?: number;
   /** 画面のテロップの字数の上限。省くと既定 */
   captionChars?: number;
+  /** サムネイルの文字の目安 (字数)。省くと既定 */
+  thumbnailChars?: number;
   /** 前の出力の問題 (作り直しのとき) */
   problems?: readonly string[];
   /** 材料から抜き出した事実。あれば、台本に使えるのはこの事実だけ */
@@ -119,6 +124,7 @@ function writingRules(input: {
   shortsTargetSeconds: number;
   sentenceChars?: number | undefined;
   captionChars?: number | undefined;
+  thumbnailChars?: number | undefined;
 }): string[] {
   return [
     "## 書き方",
@@ -143,6 +149,12 @@ function writingRules(input: {
     "- `shorts.sectionIds` に、本編の中で最も伝わる節を、本編で続いた 1〜2 節で選ぶ。字数が収まるように、節の数と長さを選ぶ。",
     "- `hook` は Shorts の最初の一言。冒頭の 2〜3 秒 (20 字前後) で、題材が何か分かる一言にする。本編の節には入れない。",
     "- `outro` は、短い終わりの一言。本編の節には入れない。冒頭に戻る形にし、続けて見られるようにする: 冒頭の `hook` が問いなら、`outro` で答えを言い切る。同じ言葉で締めてもよいが、`hook` と同じ文は書かない (丸写しは検査で弾く)。",
+    "",
+    "## タイトルとサムネイル",
+    "- `metadata.title` (動画の題) は、全角 30〜40 字ほどで書く。製品・ツール・モデルの名前を前の方に入れ、見た人が得られること (何が分かる・何が変わる) を添える。",
+    "- 事実と違う釣りや、煽るだけの語 (「衝撃」「神」など) は使わない。",
+    `- \`metadata.thumbnailText\` (サムネイルの文字) は、${input.thumbnailChars ?? DEFAULT_THUMBNAIL_CHARS} 字前後で、題の要点を表す語句を 1 つにまとめる。説明の文や助詞は入れない。`,
+    "- `metadata.shortsTitle` も、固有名詞を入れて短くまとめる。",
     "",
     sceneGuide(input.captionChars),
     "",
@@ -196,6 +208,7 @@ export function buildReviewPrompt(input: {
   shortsTargetSeconds: number;
   sentenceChars?: number;
   captionChars?: number;
+  thumbnailChars?: number;
   dictionarySurfaces: readonly string[];
   problems?: readonly string[];
 }): string {

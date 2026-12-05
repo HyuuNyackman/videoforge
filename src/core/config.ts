@@ -169,6 +169,14 @@ export const Config = z.strictObject({
       sentenceChars: z.number().int().positive().default(40),
       /** 画面のテロップの字数の上限 (空白と改行を除く)。語りの要点を、これ以内に縮めて出す */
       captionChars: z.number().int().positive().default(24),
+      /** サムネイルの文字の目安 (字数)。プロンプトで伝える */
+      thumbnailChars: z.number().int().positive().default(15),
+      /** サムネイルの文字の上限 (字数)。台本の検査で、これを超えると作り直す */
+      thumbnailMaxChars: z.number().int().positive().default(18),
+    })
+    .refine((script) => script.thumbnailChars <= script.thumbnailMaxChars, {
+      message: "script.thumbnailChars は thumbnailMaxChars 以下にしてください",
+      path: ["thumbnailChars"],
     })
     .prefault({}),
   /** 手元のメモ (待ち行列) から題材の候補にするときの設定 */

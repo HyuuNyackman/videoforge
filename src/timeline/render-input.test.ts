@@ -17,6 +17,19 @@ describe("topicCard の題", () => {
   });
 });
 
+describe("topicCard のサムネイルの文字", () => {
+  it("台本のサムネイルの文字を、サムネイルの文字として渡す", () => {
+    const script = fixtureScript(topic.key);
+    expect(topicCard(topic, script).thumbnail).toBe(script.metadata.thumbnailText);
+  });
+
+  it("台本にサムネイルの文字が無い古い台本では、渡さない (描画は題を使う)", () => {
+    const script = fixtureScript(topic.key);
+    delete script.metadata.thumbnailText;
+    expect(topicCard(topic, script).thumbnail).toBeUndefined();
+  });
+});
+
 describe("topicCard の説明", () => {
   it("HTML の文字参照やタグを取り除いた表示用の文字にする", () => {
     const withHtml = { ...topic, description: "<p>https:&#x2F;&#x2F;a.example&#x2F;x</p>" };

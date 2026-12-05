@@ -11,7 +11,16 @@ export const COPY_NGRAM_MAX_RATIO = 0.2;
 const NGRAM = 5;
 
 export interface CheckProblem {
-  code: "copy-run" | "copy-ngram" | "missing-role" | "insult" | "preamble" | "loop-copy";
+  code:
+    | "copy-run"
+    | "copy-ngram"
+    | "missing-role"
+    | "insult"
+    | "preamble"
+    | "loop-copy"
+    | "title-no-name"
+    | "thumbnail-missing"
+    | "thumbnail-long";
   message: string;
   /** 問題のあるセリフの id */
   lineId?: string;
@@ -176,11 +185,55 @@ export function topicSource(topic: Topic): string {
   ].join("\n");
 }
 
-/** 検証を通った台本の検査 (写し・必須の節・侮辱の語)。 */
+/** 題とサムネイルの文字の上限。設定 `script.thumbnailMaxChars` から渡す。 */
+export interface TitleLimits {
+  thumbnailMaxChars: number;
+}
+
+export const DEFAULT_TITLE_LIMITS: TitleLimits = { thumbnailMaxChars: 18 };
+
+/**
+ * 固有名詞らしい語: 2 字以上の英数字の並び (製品名・モデル名)、または 3 字以上のカタカナの並び。
+ * 字の種類で見るだけの簡単な判定。「AI」のような語も通るので、人の目で見る目安にする。
+ */
+const PROPER_NOUN = /[A-Za-z0-9][A-Za-z0-9.+-]+|[ァ-ヶー]{3,}/u;
+
+/** 空白を除いた字数 (サムネイルの字数の数え方) */
+function visibleLength(text: string): number {
+  return [...text.replace(/\s+/gu, "")].length;
+}
+
+/** 題に固有名詞らしい語が無いか、サムネイルの文字が無い・長すぎないか。 */
+export function checkTitles(script: Script, limits: TitleLimits): CheckProblem[] {
+  const problems: CheckProblem[] = [];
+  if (!PROPER_NOUN.test(script.metadata.title)) {
+    problems.push({
+      code: "title-no-name",
+      message:
+        "動画の題 (metadata.title) に、製品・ツール・モデルの名前が入っていません。固有名詞を前の方に入れてください",
+    });
+  }
+  const thumbnail = script.metadata.thumbnailText;
+  if (thumbnail === undefined || thumbnail.trim() === "") {
+    problems.push({
+      code: "thumbnail-missing",
+      message: "サムネイルの文字 (metadata.thumbnailText) を入れてください",
+    });
+  } else if (visibleLength(thumbnail) > limits.thumbnailMaxChars) {
+    problems.push({
+      code: "thumbnail-long",
+      message: `サムネイルの文字 (${visibleLength(thumbnail)} 字) が上限 ${limits.thumbnailMaxChars} 字を超えています。主役の語句 1 つに縮めてください`,
+    });
+  }
+  return problems;
+}
+
+/** 検証を通った台本の検査 (写し・必須の節・侮辱の語・題とサムネイル)。 */
 export function checkScript(
   script: Script,
   topic: Topic,
   policy: ScriptPolicy = { insultTerms: [] },
+  limits: TitleLimits = DEFAULT_TITLE_LIMITS,
 ): ScriptCheck {
   const copy = checkCopy(script, topicSource(topic));
   const problems = [
@@ -188,6 +241,7 @@ export function checkScript(
     ...checkInsults(script, policy.insultTerms),
     ...checkOpening(script, policy.preambleTerms ?? []),
     ...checkLoop(script),
+    ...checkTitles(script, limits),
     ...copy.problems,
   ];
   return { ok: problems.length === 0, problems, stats: copy.stats };

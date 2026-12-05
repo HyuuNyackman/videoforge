@@ -13,18 +13,18 @@ const KIND_LABEL = {
   news: "ニュース",
 };
 
-/** 題の字の大きさ (大きい順に試す) と、収める行数。 */
-const TITLE_FONT_SIZES = [100, 88, 76, 64] as const;
-const TITLE_MAX_LINES = 3;
+/** サムネイルの文字の大きさ (大きい順に試す) と、収める行数。短い語句を大きく出す。 */
+const THUMBNAIL_FONT_SIZES = [140, 120, 100, 88] as const;
+const THUMBNAIL_MAX_LINES = 2;
 
 /** サムネイル。テーマの色と題材の文字だけで作る (スクリーンショット・ロゴ・外の画像は使わない)。 */
 export function Thumbnail({ input: rawInput }: { input: RenderInput }) {
   const input = sanitizeRenderInput(rawInput);
   const theme = pickTheme(input.theme, input.topic.title);
-  const { fontSize, lines } = fitTitle(input.topic.title, {
+  const { fontSize, lines } = fitTitle(input.topic.thumbnail ?? input.topic.title, {
     widthPx: THUMBNAIL.width - 140,
-    fontSizes: TITLE_FONT_SIZES,
-    maxLines: TITLE_MAX_LINES,
+    fontSizes: THUMBNAIL_FONT_SIZES,
+    maxLines: THUMBNAIL_MAX_LINES,
   });
   return (
     <AbsoluteFill style={{ ...background(theme), padding: 70 }}>
