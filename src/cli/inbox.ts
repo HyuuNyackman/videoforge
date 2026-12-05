@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { addNotes, InboxCryptoError, scanInbox, type InboxStore } from "../inbox/index.js";
 import { inboxStoreFromEnv } from "../select/index.js";
+import { LLM_PROVIDER_CHOICES, type LlmProviderChoice } from "../llm/index.js";
 import { toDateString } from "../state/index.js";
 
 export const INBOX_USAGE = `手元のメモ (題材の候補):
@@ -126,4 +127,32 @@ export async function runInboxCommand(
   });
   log(`待ち行列に ${added} 件を足しました (すでにあるものは足し直しません)`);
   return 0;
+}
+
+/**
+ * `--llm` (または環境変数 `VF_LLM`) の値から、使う LLM の提供元を決める。指定がなければ undefined
+ * (設定の順で Gemini と Claude の API を使う)。`claude-code` は手元の実行だけで、GitHub Actions では拒否する。
+ * `--inbox-body` (メモの本文を台本の材料にする) は、`claude-code` と `--inbox-vault` が要る。
+ */
+export function llmProviderFromArgs(
+  args: { llm: string | undefined; inboxBody: boolean; hasInboxVault: boolean },
+  env: Record<string, string | undefined>,
+): LlmProviderChoice | undefined {
+  const value = args.llm ?? (env.VF_LLM?.trim() ? env.VF_LLM.trim() : undefined);
+  const provider = LLM_PROVIDER_CHOICES.find((choice) => choice === value);
+  if (value !== undefined && provider === undefined) {
+    throw new Error(`--llm に指定できない値です: ${value} (${LLM_PROVIDER_CHOICES.join(", ")})`);
+  }
+  if (provider !== undefined && env.GITHUB_ACTIONS !== undefined) {
+    throw new Error("--llm claude-code は手元の実行だけで使えます (GitHub Actions では使えません)");
+  }
+  if (args.inboxBody) {
+    if (!args.hasInboxVault) throw new Error("--inbox-body には --inbox-vault が要ります");
+    if (provider !== "claude-code") {
+      throw new Error(
+        "--inbox-body には --llm claude-code が要ります (メモの本文は外の API に渡しません)",
+      );
+    }
+  }
+  return provider;
 }
