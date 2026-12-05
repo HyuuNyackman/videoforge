@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkCopy, checkInsults, checkOpening, checkRoles, checkScript } from "./check.js";
+import {
+  checkCopy,
+  checkInsults,
+  checkLoop,
+  checkOpening,
+  checkRoles,
+  checkScript,
+} from "./check.js";
 import { fixtureScript } from "./fixture.js";
 import { topic } from "./testing.js";
 
@@ -130,5 +137,32 @@ describe("記事の本文の写しの検査", () => {
   it("本文がなければ、同じセリフでも写しとは見ない", () => {
     const { problems } = checkScript(withLine(body), topic);
     expect(problems.filter((p) => p.code === "copy-run")).toEqual([]);
+  });
+});
+
+describe("checkLoop", () => {
+  it("最後の文が冒頭の hook と同じなら報告する", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.outro.text = script.shorts.hook.text;
+    expect(checkLoop(script)).toEqual([
+      expect.objectContaining({ code: "loop-copy", lineId: "sh-outro" }),
+    ]);
+    expect(checkScript(script, topic).ok).toBe(false);
+  });
+
+  it("記号や空白だけが違う同じ文も、同じ文とみなす", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "ビルドは半分に。";
+    script.shorts.outro.text = "ビルドは 半分に！";
+    expect(checkLoop(script)).toEqual([]);
+    script.shorts.outro.text = "ビルドは半分に。";
+    expect(checkLoop(script)).toHaveLength(1);
+  });
+
+  it("冒頭に戻りつつ言い回しを変えた最後の文は通す", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "ビルドの時間は、どれだけ短くなる?";
+    script.shorts.outro.text = "答えは半分です。くわしくは本編で。";
+    expect(checkLoop(script)).toEqual([]);
   });
 });

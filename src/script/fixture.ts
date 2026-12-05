@@ -47,7 +47,7 @@ export function fixtureScript(topicKey: string): Script {
     shorts: {
       sectionIds: ["s3", "s4"],
       hook: line("sh-hook", "動作確認の台本を、短くお見せします。"),
-      outro: line("sh-outro", "くわしくは本編でどうぞ。"),
+      outro: line("sh-outro", "動作確認の台本は、ここまでです。"),
     },
     metadata: {
       title: "動作確認用の台本",

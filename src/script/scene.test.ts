@@ -129,12 +129,12 @@ describe("normalizeScenes", () => {
           lineId: "sh-outro",
           component: "outro",
           question: "?",
-          caption: "くわしくは\n本編でどうぞ",
-          highlights: ["本編", "ない", "くわしく", "どうぞ"],
+          caption: "動作確認の台本は\nここまでです",
+          highlights: ["動作確認", "ない", "ここまで", "です"],
         },
       ]),
     );
-    expect(scenesOf(value)[0]!["highlights"]).toEqual(["本編", "くわしく"]);
+    expect(scenesOf(value)[0]!["highlights"]).toEqual(["動作確認", "ここまで"]);
   });
 
   it("scenes がない台本・配列でない scenes は、検証を落とさない", () => {

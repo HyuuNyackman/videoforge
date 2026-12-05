@@ -5,7 +5,7 @@ import { sceneGuide } from "./scene.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-8";
+export const PROMPT_VERSION = "script-9";
 
 /** 1 文の長さの目安 (字数) の既定。設定 `script.sentenceChars` で変える */
 export const DEFAULT_SENTENCE_CHARS = 40;
@@ -142,7 +142,7 @@ function writingRules(input: {
     `- Shorts は約 ${input.shortsTargetSeconds} 秒で、話す字数は \`hook\`・選んだ節のセリフ・\`outro\` を合わせて約 ${input.shortsTargetChars} 字までにする。`,
     "- `shorts.sectionIds` に、本編の中で最も伝わる節を、本編で続いた 1〜2 節で選ぶ。字数が収まるように、節の数と長さを選ぶ。",
     "- `hook` は Shorts の最初の一言。冒頭の 2〜3 秒 (20 字前後) で、題材が何か分かる一言にする。本編の節には入れない。",
-    "- `outro` は「詳しくは本編で」のような、短い終わりの一言。本編の節には入れない。",
+    "- `outro` は、短い終わりの一言。本編の節には入れない。冒頭に戻る形にし、続けて見られるようにする: 冒頭の `hook` が問いなら、`outro` で答えを言い切る。同じ言葉で締めてもよいが、`hook` と同じ文は書かない (丸写しは検査で弾く)。",
     "",
     sceneGuide(input.captionChars),
     "",
