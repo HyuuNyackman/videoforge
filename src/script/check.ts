@@ -60,10 +60,19 @@ function matchedRunLength(chars: string[], start: number, src: string): number {
   return end - start;
 }
 
+/** 数字・固有名詞・技術用語になる、英数字の語 (率の数え方から除く) */
+const ASCII_WORD = /[a-z0-9][a-z0-9._+\-/:#@]*/g;
+
+/**
+ * 5 文字の並び。英数字の語 (数字・製品名・技術用語) は、言い換えられないので除き、
+ * その前後をまたぐ並びは作らない。文は、除いた語で区切って数える。
+ */
 function grams(text: string): string[] {
-  const chars = [...text];
   const out: string[] = [];
-  for (let i = 0; i + NGRAM <= chars.length; i++) out.push(chars.slice(i, i + NGRAM).join(""));
+  for (const part of text.split(ASCII_WORD)) {
+    const chars = [...part];
+    for (let i = 0; i + NGRAM <= chars.length; i++) out.push(chars.slice(i, i + NGRAM).join(""));
+  }
   return out;
 }
 
@@ -76,11 +85,20 @@ export function scriptLines(script: Script): { id: string; text: string }[] {
   ];
 }
 
-/** 元の本文の写しの検査。 */
-export function checkCopy(script: Script, source: string): Pick<ScriptCheck, "problems" | "stats"> {
+/**
+ * 元の本文の写しの検査。
+ * `source` は第三者の文章 (記事・README など) で、連続一致と重なりの率の両方で見る。
+ * `own` は持ち主自身のメモの本文で、そのまま読み上げないよう連続一致だけで見る
+ * (同じ題材の用語が共通するだけで、重なりの率が上がるため、率には入れない)。
+ */
+export function checkCopy(
+  script: Script,
+  source: string,
+  own = "",
+): Pick<ScriptCheck, "problems" | "stats"> {
   const problems: CheckProblem[] = [];
-  const src = normalize(source);
-  const srcGrams = new Set(grams(src));
+  const src = normalize(own === "" ? source : `${source}\n${own}`);
+  const srcGrams = new Set(grams(normalize(source)));
   const lineGrams = new Set<string>();
 
   for (const line of scriptLines(script)) {
@@ -260,15 +278,19 @@ export async function loadScriptPolicy(path: string): Promise<ScriptPolicy> {
   return ScriptPolicy.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
-/** 元の本文: 選んだ題材の説明と、README・記事の抜粋、リリースの注記、記事の本文、手元のメモの本文。 */
+/** 元の本文 (第三者の文章): 選んだ題材の説明と、README・記事の抜粋、リリースの注記、記事の本文。 */
 export function topicSource(topic: Topic): string {
   return [
     topic.description ?? "",
     topic.excerpt,
     topic.materials?.latestRelease?.body ?? "",
     topic.materials?.articleBody ?? "",
-    topic.materials?.memoBody ?? "",
   ].join("\n");
+}
+
+/** 手元のメモの本文 (持ち主自身の文章)。重なりの率には入れず、連続一致だけで見る。 */
+export function topicMemo(topic: Topic): string {
+  return topic.materials?.memoBody ?? "";
 }
 
 /** 題とサムネイルの文字の上限。設定 `script.thumbnailMaxChars` から渡す。 */
@@ -321,7 +343,7 @@ export function checkScript(
   policy: ScriptPolicy = { insultTerms: [] },
   limits: TitleLimits = DEFAULT_TITLE_LIMITS,
 ): ScriptCheck {
-  const copy = checkCopy(script, topicSource(topic));
+  const copy = checkCopy(script, topicSource(topic), topicMemo(topic));
   const problems = [
     ...checkRoles(script),
     ...checkInsults(script, policy.insultTerms),
