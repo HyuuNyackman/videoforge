@@ -52,6 +52,12 @@
       "status": "selected",
       "date": "2026-12-05",
       "runId": "20261205-430c6509"
+    },
+    {
+      "key": "https://zenn.dev/hacobell_dev/articles/frontend-replace-ai-test-design",
+      "status": "selected",
+      "date": "2026-12-05",
+      "runId": "20261205-3ed72ac7"
     }
   ]
 }
