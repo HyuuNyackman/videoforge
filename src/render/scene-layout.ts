@@ -463,15 +463,17 @@ export function timelineLayout(
 
 export interface BeforeAfterLayout {
   scale: number;
-  /** 画面の枠 */
+  /** 表の枠 */
   screen: Rect;
-  /** 画面の題の帯 */
+  /** 表の題の帯 */
   head: Rect;
   /** 行の枠 */
   rows: Rect[];
+  /** 行の中の、項目名の列の幅。残りが、前・後の列 */
+  labelWidth: number;
 }
 
-const BEFORE_AFTER = { head: 110, rowH: 150, gap: 18, pad: 30 };
+const BEFORE_AFTER = { head: 110, rowH: 150, gap: 18, pad: 30, labelW: 0.27 };
 
 export function beforeAfterLayout(width: number, height: number, count: number): BeforeAfterLayout {
   const natural =
@@ -492,7 +494,50 @@ export function beforeAfterLayout(width: number, height: number, count: number):
     width: width - k(BEFORE_AFTER.pad) * 2,
     height: k(BEFORE_AFTER.rowH),
   }));
-  return { scale, screen, head, rows };
+  const labelWidth = (width - k(BEFORE_AFTER.pad) * 2) * BEFORE_AFTER.labelW;
+  return { scale, screen, head, rows, labelWidth };
+}
+
+export interface BenefitsLayout {
+  scale: number;
+  /** 項目のカードの枠 */
+  cards: Rect[];
+  /** カードの中の、アイコンの枠・見出しと説明の枠・数の枠 (カードの左上が原点) */
+  icon: Rect;
+  body: Rect;
+  stat: Rect;
+}
+
+const BENEFITS = { cardH: 150, gap: 20, icon: 96, pad: 28, stat: 330 };
+
+/** 項目のカードを縦に並べ、領域に収める。数の枠は右、アイコンは左 */
+export function benefitsLayout(width: number, height: number, count: number): BenefitsLayout {
+  const natural = count * BENEFITS.cardH + (count - 1) * BENEFITS.gap;
+  const scale = fitScale(natural, height);
+  const k = (v: number) => v * scale;
+  const top = (height - k(natural)) / 2;
+  const cards = Array.from({ length: count }, (_, i) => ({
+    x: 0,
+    y: top + i * k(BENEFITS.cardH + BENEFITS.gap),
+    width,
+    height: k(BENEFITS.cardH),
+  }));
+  const h = k(BENEFITS.cardH);
+  const icon = {
+    x: k(BENEFITS.pad),
+    y: (h - k(BENEFITS.icon)) / 2,
+    width: k(BENEFITS.icon),
+    height: k(BENEFITS.icon),
+  };
+  const stat = {
+    x: width - k(BENEFITS.pad) - k(BENEFITS.stat),
+    y: 0,
+    width: k(BENEFITS.stat),
+    height: h,
+  };
+  const bodyX = icon.x + icon.width + k(BENEFITS.pad);
+  const body = { x: bodyX, y: 0, width: stat.x - bodyX - k(12), height: h };
+  return { scale, cards, icon, body, stat };
 }
 
 export interface BrowserLayout {

@@ -80,6 +80,7 @@ export const SUBTITLE_CLEARANCE: Record<PanelKind, number> = {
   stack: 40,
   timeline: 40,
   beforeafter: 40,
+  benefits: 40,
   browser: 40,
 };
 
@@ -98,6 +99,7 @@ export const SCENE_KINDS: readonly PanelKind[] = [
   "stack",
   "timeline",
   "beforeafter",
+  "benefits",
   "browser",
 ];
 export const isSceneKind = (kind: PanelKind): boolean => SCENE_KINDS.includes(kind);

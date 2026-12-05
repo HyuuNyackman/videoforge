@@ -48,9 +48,19 @@ export const STACK_LAYERS_MAX = 5;
 export const TIMELINE_POINTS_MIN = 2;
 export const TIMELINE_POINTS_MAX = 5;
 export const TIMELINE_WHEN_MAX = 6;
+/** 前と後 (環境ごとの表): 行の数、項目名と、前・後のセルの字数の上限 (前と後で同じ上限) */
+export const BEFORE_AFTER_ROWS_MIN = 2;
 export const BEFORE_AFTER_ROWS_MAX = 4;
 export const BEFORE_AFTER_LABEL_MAX = 8;
-export const BEFORE_AFTER_CELL_MAX = 10;
+export const BEFORE_AFTER_CELL_MAX = 14;
+/** 前と後の字数の差の上限 (長いほうが短いほうの何倍までか)。字数の差が 2 字以内なら、倍率は問わない */
+export const BEFORE_AFTER_RATIO_MAX = 1.5;
+export const BEFORE_AFTER_SLACK = 2;
+/** メリット列挙: 項目の数、見出し・説明・数の単位の字数の上限 */
+export const BENEFITS_MIN = 3;
+export const BENEFITS_MAX = 5;
+export const BENEFIT_HEAD_MAX = 7;
+export const BENEFIT_TEXT_MAX = 20;
 export const BROWSER_ITEMS_MIN = 2;
 export const BROWSER_ITEMS_MAX = 6;
 export const BROWSER_URL_MAX = 24;
@@ -297,7 +307,11 @@ export const TimelineScene = z.object({
     .max(TIMELINE_POINTS_MAX),
 });
 
-/** 前と後: 画面が切り替わり、変わった所が光る */
+/**
+ * 前と後: 項目の行のある表。行ごとに、項目名・前 (従来)・後 (今回) を持つ。前を読んでいる間は前だけを出し、
+ * 後を語るときに、行ごとに順に後へ切り替わる。`cues` は、語りの中で各行が後へ変わる位置 (0〜1)。
+ * 台本は書かず、描画の入力を作るときに、語りの文から決める。
+ */
 export const BeforeAfterScene = z.object({
   component: z.literal("beforeafter"),
   rows: z
@@ -308,9 +322,38 @@ export const BeforeAfterScene = z.object({
         after: z.string().min(1).max(BEFORE_AFTER_CELL_MAX),
       }),
     )
-    .min(1)
+    .min(BEFORE_AFTER_ROWS_MIN)
     .max(BEFORE_AFTER_ROWS_MAX),
   title: z.string().min(1).max(BROWSER_TITLE_MAX).optional(),
+  cues: z.array(z.number().min(0).max(1)).max(BEFORE_AFTER_ROWS_MAX).optional(),
+});
+
+/** メリットの強調する数。`approx` は「約」を付ける。数は語りに出る数と同じ値にする */
+export const BenefitStat = z.object({
+  value: z.number().finite(),
+  unit: z.string().min(1).max(LABEL_MAX),
+  approx: z.boolean().optional(),
+});
+export type BenefitStat = z.infer<typeof BenefitStat>;
+
+/**
+ * メリット列挙: 3〜5 項目が 1 つずつ順に出て、今の項目が強い。各項目は、アイコン・短い見出し・1 行の説明と、
+ * あれば強調する数。`cues` は、語りの中で各項目が出る位置 (0〜1)。台本は書かず、描画の入力を作るときに決める。
+ */
+export const BenefitsScene = z.object({
+  component: z.literal("benefits"),
+  benefits: z
+    .array(
+      z.object({
+        icon: Icon,
+        head: z.string().min(1).max(BENEFIT_HEAD_MAX),
+        text: z.string().min(1).max(BENEFIT_TEXT_MAX),
+        stat: BenefitStat.optional(),
+      }),
+    )
+    .min(BENEFITS_MIN)
+    .max(BENEFITS_MAX),
+  cues: z.array(z.number().min(0).max(1)).max(BENEFITS_MAX).optional(),
 });
 
 /** ブラウザの枠: 画面風の枠の中に、ツールやサービスの画面の要素 (アイコンと短い文字) を出す */
@@ -361,6 +404,7 @@ export const RenderSceneVisuals = [
   StackScene,
   TimelineScene,
   BeforeAfterScene,
+  BenefitsScene,
   BrowserScene,
 ] as const;
 
@@ -378,6 +422,7 @@ export const SCENE_TYPES = [
   "stack",
   "timeline",
   "beforeafter",
+  "benefits",
   "browser",
   "points",
 ] as const;
@@ -411,6 +456,7 @@ export const Scene = z.discriminatedUnion("component", [
   StackScene.extend(OfLine),
   TimelineScene.extend(OfLine),
   BeforeAfterScene.extend(OfLine),
+  BenefitsScene.extend(OfLine),
   BrowserScene.extend(OfLine),
   PointsScene.extend(OfLine),
 ]);
@@ -431,6 +477,7 @@ export const SCENE_COMPONENTS: readonly string[] = [
   "stack",
   "timeline",
   "beforeafter",
+  "benefits",
   "browser",
 ];
 
@@ -453,6 +500,7 @@ export function sceneToVisual(
   | z.infer<typeof StackScene>
   | z.infer<typeof TimelineScene>
   | z.infer<typeof BeforeAfterScene>
+  | z.infer<typeof BenefitsScene>
   | z.infer<typeof BrowserScene>
   | { component: "bullets"; items: string[] }
   | undefined {
@@ -516,6 +564,8 @@ export function sceneToVisual(
         rows: scene.rows,
         ...(scene.title === undefined ? {} : { title: scene.title }),
       };
+    case "benefits":
+      return { component: "benefits", benefits: scene.benefits };
     case "browser":
       return {
         component: "browser",

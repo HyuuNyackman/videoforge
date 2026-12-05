@@ -6,6 +6,7 @@ import { textWidth } from "../subtitle.js";
 import type { Theme } from "../theme.js";
 import { MechanismView } from "./mechanism.js";
 import { OutroScene } from "./outro.js";
+import { BenefitsScene } from "./scenes-benefits.js";
 import {
   BeforeAfterScene,
   BrowserScene,
@@ -355,6 +356,8 @@ export function VisualView({ visual, topic, theme, layout, area, frames }: Props
       return <TimelineScene visual={visual} area={area} n={frames} />;
     case "beforeafter":
       return <BeforeAfterScene visual={visual} area={area} n={frames} />;
+    case "benefits":
+      return <BenefitsScene visual={visual} area={area} n={frames} />;
     case "browser":
       return <BrowserScene visual={visual} area={area} n={frames} />;
     case "title": {

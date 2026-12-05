@@ -13,6 +13,7 @@ import {
 import {
   TYPE_FRAMES,
   activePoint,
+  activeFlip,
   beforeAfterTiming,
   browserTiming,
   chartPeak,
@@ -23,7 +24,6 @@ import {
   timelineTiming,
 } from "../scene-timing.js";
 import {
-  beforeAfterVariant,
   browserVariant,
   chartVariant,
   snippetVariant,
@@ -510,91 +510,27 @@ export function TimelineScene({ visual, area, n }: SceneProps<Timeline>) {
 
 // ---- 前と後 ----
 
+/** 前と後の表。前を読んでいる間は前だけを出し、後を語るときに、行ごとに順に後へ切り替わる */
 export function BeforeAfterScene({ visual, area, n }: SceneProps<BeforeAfter>) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const look = useLook();
   const t = beforeAfterTiming(visual, n);
-  const { wipe } = beforeAfterVariant(visual);
   const L = beforeAfterLayout(area.width, area.height, visual.rows.length);
-  const enter = Math.min(1, springAt(frame, fps, t.screen, 12, 160));
-  const w = prog(frame, t.wipe, t.wipe + 12, easeOut);
-  const phase = (state: "before" | "after") => {
-    const after = state === "after";
-    const color = after ? look.main : C.muted;
-    return (
-      <div style={{ position: "absolute", inset: 0 }}>
-        <div
-          style={{
-            ...box(L.head),
-            ...centered,
-            gap: 24,
-            borderBottom: `2px solid ${alpha(color, 0.5)}`,
-            background: alpha(color, 0.1),
-          }}
-        >
-          <div style={{ padding: "4px 22px", borderRadius: 40, border: `2px solid ${color}` }}>
-            <CenterText
-              text={after ? "後" : "前"}
-              size={Math.round(48 * L.scale)}
-              color={after ? C.green : C.muted}
-              weight={900}
-            />
-          </div>
-          {visual.title !== undefined && (
-            <CenterText
-              text={visual.title}
-              size={Math.round(48 * L.scale)}
-              color={C.text}
-              weight={800}
-            />
-          )}
-        </div>
-        {visual.rows.map((row, i) => {
-          const rect = L.rows[i]!;
-          const changed = row.before !== row.after;
-          const at = t.rows[i] ?? 0;
-          const k = after && changed ? Math.min(1.12, springAt(frame, fps, at, 8, 230)) : 1;
-          const flash = after && changed ? hump(prog(frame, at - 2, at + 16)) : 0;
-          const glow = after && changed && frame >= at;
-          const text = after ? row.after : row.before;
-          return (
-            <div
-              key={i}
-              style={{
-                ...box(rect),
-                borderRadius: 16,
-                border: `2px solid ${glow ? C.green : alpha(color, 0.4)}`,
-                background: alpha(glow ? C.green : C.bg, glow ? 0.1 + 0.1 * flash : 0.6),
-                boxShadow: glow ? boxGlow(C.green, 0.5 + flash) : "none",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: `0 ${Math.round(28 * L.scale)}px`,
-                transform: `scale(${glow ? 1 + 0.03 * (k - 1) * 4 : 1})`,
-              }}
-            >
-              <CenterText
-                text={row.label}
-                size={Math.round(34 * L.scale)}
-                color={C.muted}
-                weight={800}
-              />
-              <CenterText
-                text={text}
-                size={fitSize(text, rect.width * 0.55, Math.round(60 * L.scale))}
-                color={glow ? C.green : C.text}
-                weight={900}
-                glow={glow ? 0.7 : 0}
-              />
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-  const clip =
-    wipe === "down" ? `inset(0 0 ${(1 - w) * 100}% 0)` : `inset(0 ${(1 - w) * 100}% 0 0)`;
+  const enter = Math.min(1, springAt(frame, fps, t.rows[0] ?? 0, 12, 160));
+  const flipping = activeFlip(t, frame);
+  const labelSize = Math.round(34 * L.scale);
+  const chipSize = Math.round(30 * L.scale);
+  const chipW = Math.round(70 * L.scale);
+  const pad = Math.round(28 * L.scale);
+  // 値の大きさは、全行で同じにそろえる (前と後の字の大きさも同じ)。いちばん長い値が収まる大きさ
+  const valueW = L.rows[0]!.width - L.labelWidth - chipW - pad * 3;
+  const valueSize = Math.min(
+    ...visual.rows.flatMap((row) => [
+      fitSize(row.before, valueW, Math.round(64 * L.scale)),
+      fitSize(row.after, valueW, Math.round(64 * L.scale)),
+    ]),
+  );
   return (
     <Stage area={area}>
       <div
@@ -604,60 +540,115 @@ export function BeforeAfterScene({ visual, area, n }: SceneProps<BeforeAfter>) {
           border: `2px solid ${alpha(look.main, 0.5)}`,
           background: alpha(C.bg, 0.85),
           opacity: enter,
-          overflow: "hidden",
+        }}
+      />
+      <div
+        style={{
+          ...box(L.head),
+          ...centered,
+          gap: 24,
+          opacity: enter,
+          borderBottom: `2px solid ${alpha(look.main, 0.5)}`,
         }}
       >
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            top: -L.screen.y,
-            width: area.width,
-            height: area.height,
-          }}
-        >
-          {phase("before")}
-        </div>
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            top: -L.screen.y,
-            width: area.width,
-            height: area.height,
-            clipPath: clip,
-            // 後の画面は、前の画面が透けないよう塗りつぶす
-            background: C.bg,
-          }}
-        >
-          {phase("after")}
-        </div>
-        {w > 0 && w < 1 && (
-          <div
-            style={
-              wipe === "down"
-                ? {
-                    position: "absolute",
-                    left: 0,
-                    width: "100%",
-                    top: w * L.screen.height,
-                    height: 4,
-                    background: look.main,
-                    boxShadow: `0 0 24px 6px ${alpha(look.main, 0.8)}`,
-                  }
-                : {
-                    position: "absolute",
-                    top: 0,
-                    height: "100%",
-                    left: w * area.width,
-                    width: 4,
-                    background: look.main,
-                    boxShadow: `0 0 24px 6px ${alpha(look.main, 0.8)}`,
-                  }
-            }
+        {visual.title !== undefined && (
+          <CenterText
+            text={visual.title}
+            size={Math.round(48 * L.scale)}
+            color={C.text}
+            weight={800}
           />
         )}
+        <CenterText text="前 → 後" size={Math.round(40 * L.scale)} color={C.muted} weight={800} />
       </div>
+      {visual.rows.map((row, i) => {
+        const rect = L.rows[i]!;
+        const changed = row.before !== row.after;
+        const at = t.rows[i] ?? 0;
+        const rowIn = Math.min(1, springAt(frame, fps, at, 12, 170));
+        const flipAt = t.flips[i] ?? 0;
+        const p = changed ? prog(frame, flipAt, flipAt + 12, easeOut) : 0;
+        const flash = changed ? hump(prog(frame, flipAt - 2, flipAt + 16)) : 0;
+        const now = flipping === i && changed;
+        // 切り替わる行が主役。ほかの行は少し弱める (切り替えが始まってから)
+        const dim = flipping >= 0 && !now ? dimmedOpacity(1) : 1;
+        const done = p >= 1;
+        const accent = done ? C.green : p > 0 ? C.green : C.muted;
+        const valueStyle: React.CSSProperties = {
+          position: "absolute",
+          left: L.labelWidth + pad * 2 + chipW,
+          top: 0,
+          width: valueW,
+          height: rect.height,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-start",
+        };
+        return (
+          <div
+            key={i}
+            style={{
+              ...box(rect),
+              opacity: rowIn * dim,
+              borderRadius: 16,
+              border: `2px solid ${now ? C.green : alpha(look.main, 0.35)}`,
+              background: alpha(now ? C.green : C.bg, now ? 0.1 + 0.1 * flash : 0.6),
+              boxShadow: now ? boxGlow(C.green, 0.5 + flash) : "none",
+            }}
+          >
+            <div
+              style={{
+                position: "absolute",
+                left: pad,
+                top: 0,
+                width: L.labelWidth - pad,
+                height: rect.height,
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              <CenterText text={row.label} size={labelSize} color={C.muted} weight={800} />
+            </div>
+            <div
+              style={{
+                position: "absolute",
+                left: L.labelWidth + pad,
+                top: (rect.height - chipSize * 1.9) / 2,
+                width: chipW,
+                height: chipSize * 1.9,
+                borderRadius: 40,
+                border: `2px solid ${accent}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <CenterText
+                text={p >= 0.5 ? "後" : "前"}
+                size={chipSize}
+                color={accent}
+                weight={900}
+              />
+            </div>
+            <div style={{ ...valueStyle, opacity: 1 - p, transform: `translateY(${-p * 24}px)` }}>
+              <CenterText text={row.before} size={valueSize} color={C.text} weight={800} />
+            </div>
+            {changed && (
+              <div
+                style={{ ...valueStyle, opacity: p, transform: `translateY(${(1 - p) * 24}px)` }}
+              >
+                <CenterText
+                  text={row.after}
+                  size={valueSize}
+                  color={C.green}
+                  weight={900}
+                  glow={done ? 0.6 : 0.9}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </Stage>
   );
 }

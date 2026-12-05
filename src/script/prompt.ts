@@ -5,7 +5,7 @@ import { sceneGuide } from "./scene.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-12";
+export const PROMPT_VERSION = "script-13";
 
 /** 1 文の長さの目安 (字数) の既定。設定 `script.sentenceChars` で変える */
 export const DEFAULT_SENTENCE_CHARS = 40;
@@ -147,6 +147,7 @@ function writingRules(input: {
     "",
     "## Shorts",
     "- Shorts の語りは、次の順に作る: ①つかみ (結論) → ②困りごと・今まで → ③仕組み・変わった点 → ④効果・数字 → ⑤使いどころ・注意。各文は具体的な 1 つのことを言う。事実が足りない段は、短くするか飛ばす (分からないことで埋めない)。",
+    "- 画面の型の使い分け: ②困りごと・今まで → `beforeafter` (環境や項目ごとの従来と今回の表。従来を順に言ってから、今回を言う)、③仕組み → `mechanism`、④変わった点・利点・効果 → `benefits` (3〜5 個の利点の列挙。数のある利点は数を項目に入れ、数字の場面 `counter` を単独で使わない)。`points` は 1 本に最大 1 回で、`benefits` で足りるときは使わない。`stack` は層が主題のときだけで、`beforeafter` で足りるときは使わない。",
     `- Shorts は約 ${input.shortsTargetSeconds} 秒で、話す字数は \`hook\`・選んだ節のセリフ・\`outro\` を合わせて約 ${input.shortsTargetChars} 字までにする。`,
     "- `shorts.sectionIds` に、本編の中で最も伝わる節を、本編で続いた 1〜2 節で選ぶ。字数が収まるように、節の数と長さを選ぶ。",
     "- `hook` は Shorts の最初の一言。冒頭の 2〜3 秒 (20 字前後) で、題材が何か分かる一言にする。本編の節には入れない。",

@@ -28,6 +28,7 @@ export type SceneVisual = Extract<
       | "stack"
       | "timeline"
       | "beforeafter"
+      | "benefits"
       | "browser";
   }
 >;
@@ -477,21 +478,108 @@ export function activePoint(t: TimelineTiming, frame: number): number {
   return active;
 }
 
-export interface BeforeAfterTiming {
-  /** 前の画面が現れるフレーム */
-  screen: number;
-  /** 画面が切り替わるフレーム */
-  wipe: number;
-  /** 行が前から後へ変わり、光るフレーム */
-  rows: number[];
+/**
+ * 項目の出る時刻を、語りの位置 `want` (フレーム) に合わせて、間を `gap` 以上あけて、`min`〜`max` に収めて決める。
+ * 収まらないほど詰まるときは、`min`〜`max` に均等に置く (間は `tightGap` 以上)。
+ */
+export function spreadStarts(
+  want: number[],
+  gap: number,
+  min: number,
+  max: number,
+  tightGap = gap,
+): number[] {
+  const count = want.length;
+  if (count === 0) return [];
+  if (max - min < (count - 1) * gap) {
+    // 詰まるときは、動きが 2 つまでしか重ならない間隔 (`tightGap`) まで詰める。最後の動きは、文の終わりを越えることがある
+    const stride = count > 1 ? Math.max(tightGap, (max - min) / (count - 1)) : 0;
+    return want.map((_, i) => Math.round(min + i * stride));
+  }
+  const out: number[] = [];
+  want.forEach((w, i) => out.push(Math.max(min, Math.round(w), i === 0 ? min : out[i - 1]! + gap)));
+  for (let i = count - 1; i >= 0; i--) {
+    const limit = i === count - 1 ? max : out[i + 1]! - gap;
+    out[i] = Math.min(out[i]!, limit);
+  }
+  return out;
 }
 
+/** 位置 (`cues`) がなければ、`lo`〜`hi` の割合に均等に置く */
+function cueFrames(
+  cues: readonly number[] | undefined,
+  count: number,
+  n: number,
+  lo: number,
+  hi: number,
+): number[] {
+  return Array.from({ length: count }, (_, i) => {
+    const cue = cues?.[i] ?? lo + ((hi - lo) * i) / Math.max(1, count - 1);
+    return cue * n;
+  });
+}
+
+export interface BeforeAfterTiming {
+  /** 行が現れるフレーム (前の状態で出る)。行は 1 つずつ少しずらして現れるが、表が現れる動き 1 つとして数える */
+  rows: number[];
+  /** 行が後へ切り替わるフレーム。行ごとに順に、間をあけて切り替わる (主役は 1 行ずつ) */
+  flips: number[];
+}
+
+/** 行が後へ切り替わる動きの間隔の下限 (フレーム)。切り替えの動き (`leadFrames`) より長い */
+export const FLIP_GAP = 18;
+
 export function beforeAfterTiming(visual: Of<"beforeafter">, n: number): BeforeAfterTiming {
-  const screen = 2;
-  // 前の画面を見せる間をとってから切り替える
-  const wipe = screen + clamp(Math.round(n * 0.25), 24, 60);
-  const rows = Array.from({ length: visual.rows.length }, (_, i) => wipe + 14 + i * 10);
-  return { screen, wipe, rows };
+  const count = visual.rows.length;
+  const rows = Array.from({ length: count }, (_, i) => 2 + i * STAGGER_FRAMES);
+  // 前の行がすべて現れて、前が読めてから、後へ切り替える。最後の切り替えの動きが、文の中に収まる
+  const first = rows[count - 1]! + MOTION_RULES.leadFrames + 4;
+  const flips = spreadStarts(
+    cueFrames(visual.cues, count, n, 0.4, 0.9),
+    FLIP_GAP,
+    first,
+    Math.max(first, n - MOTION_RULES.leadFrames - 2),
+    STAGGER_FRAMES,
+  );
+  return { rows, flips };
+}
+
+/** 今、後へ切り替わっている (または直前に切り替わった) 行の番号。まだなら -1 */
+export function activeFlip(t: BeforeAfterTiming, frame: number): number {
+  let active = -1;
+  t.flips.forEach((at, i) => {
+    if (frame >= at) active = i;
+  });
+  return active;
+}
+
+export interface BenefitsTiming {
+  /** 項目が現れる (強くなる) フレーム。数があれば、同じ区間で数え上がる */
+  items: number[];
+}
+
+/** 項目 1 つが現れ、数が数え上がるフレーム数 (主役の動き 1 つ) */
+export const BENEFIT_FRAMES = 20;
+
+export function benefitsTiming(visual: Of<"benefits">, n: number): BenefitsTiming {
+  const count = visual.benefits.length;
+  const items = spreadStarts(
+    cueFrames(visual.cues, count, n, 0.05, 0.85),
+    BENEFIT_FRAMES + 4,
+    2,
+    Math.max(2, n - BENEFIT_FRAMES - 2),
+    BENEFIT_FRAMES / 2,
+  );
+  return { items };
+}
+
+/** 今の項目の番号 (まだ何も出ていなければ -1)。今の項目が強く、ほかは弱い */
+export function activeBenefit(t: BenefitsTiming, frame: number): number {
+  let active = -1;
+  t.items.forEach((at, i) => {
+    if (frame >= at) active = i;
+  });
+  return active;
 }
 
 export interface BrowserTiming {
@@ -618,10 +706,17 @@ export function sceneEvents(visual: RenderVisual | undefined, n: number): SceneE
     }
     case "beforeafter": {
       const t = beforeAfterTiming(visual, n);
-      events.push({ frame: t.screen, kind: "itemIn" });
-      events.push({ frame: t.wipe, kind: "flip" });
-      t.rows.forEach((frame, index) => {
-        const last = index === t.rows.length - 1;
+      t.rows.forEach((frame, index) => events.push({ frame, kind: "itemIn", index }));
+      t.flips.forEach((frame, index) => {
+        const last = index === t.flips.length - 1;
+        events.push({ frame, kind: last ? "settle" : "flip", index });
+      });
+      break;
+    }
+    case "benefits": {
+      const t = benefitsTiming(visual, n);
+      t.items.forEach((frame, index) => {
+        const last = index === t.items.length - 1;
         events.push({ frame, kind: last ? "settle" : "itemIn", index });
       });
       break;
@@ -748,9 +843,14 @@ export function sceneLeads(visual: RenderVisual | undefined, n: number): MotionL
     }
     case "beforeafter": {
       const t = beforeAfterTiming(visual, n);
-      leads.push(lead(t.screen, "前の画面が現れる"));
-      leads.push(lead(t.wipe, "画面が切り替わる"));
-      t.rows.forEach((at, i) => leads.push(lead(at, `変わった行が光る ${i}`)));
+      const rowsEnd = (t.rows[t.rows.length - 1] ?? 0) + MOTION_RULES.leadFrames;
+      leads.push({ start: t.rows[0] ?? 0, end: rowsEnd, label: "表の行が現れる" });
+      t.flips.forEach((at, i) => leads.push(lead(at, `行が後へ切り替わる ${i}`)));
+      break;
+    }
+    case "benefits": {
+      const t = benefitsTiming(visual, n);
+      t.items.forEach((at, i) => leads.push(lead(at, `項目が現れる ${i}`, BENEFIT_FRAMES)));
       break;
     }
     case "browser": {
@@ -848,6 +948,7 @@ export function hasScenes(timeline: Timeline): boolean {
       "stack",
       "timeline",
       "beforeafter",
+      "benefits",
       "browser",
     ].includes(segment.visual?.component ?? ""),
   );
