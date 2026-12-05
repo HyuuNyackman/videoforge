@@ -12,6 +12,12 @@ function withScenesRaw(scenes: unknown): Record<string, unknown> {
   return { ...script, shorts: { ...script.shorts, scenes } } as unknown as Record<string, unknown>;
 }
 
+/** 場面の、文ごとのテロップ (`captions`) */
+const captionsOf = (
+  scene: Record<string, unknown> | undefined,
+): { caption: string; highlights?: string[] }[] =>
+  (scene?.["captions"] ?? []) as { caption: string; highlights?: string[] }[];
+
 const scenesOf = (value: unknown): Record<string, unknown>[] =>
   ((value as { shorts: { scenes: Record<string, unknown>[] } }).shorts.scenes ?? []) as Record<
     string,
@@ -98,12 +104,12 @@ describe("normalizeScenes", () => {
         { lineId: "sh-hook", component: "outro", question: "重複" },
       ]),
     );
-    expect(scenesOf(value).map((s) => [s["lineId"], s["component"]])).toEqual([
-      ["sh-hook", "points"],
-      ["sh-outro", "points"],
+    expect(scenesOf(value).map((s) => [s["lineIds"], s["component"]])).toEqual([
+      [["sh-hook"], "points"],
+      [["sh-outro"], "points"],
     ]);
     expect(warnings.filter((w) => w.includes("要点に替えました"))).toHaveLength(2);
-    expect(warnings.some((w) => w.includes("lineId がない"))).toBe(true);
+    expect(warnings.some((w) => w.includes("lineIds がない"))).toBe(true);
     expect(warnings.some((w) => w.includes("Shorts のセリフにない"))).toBe(true);
     expect(warnings.some((w) => w.includes("重なっている"))).toBe(true);
     expect(Script.safeParse(value).success).toBe(true);
@@ -116,10 +122,10 @@ describe("normalizeScenes", () => {
     ]);
     const { value, warnings } = normalizeScenes(raw);
     for (const scene of scenesOf(value)) {
-      expect(typeof scene["caption"]).toBe("string");
-      expect(String(scene["caption"])).not.toMatch(/[、。]/u);
+      expect(typeof captionsOf(scene)[0]!.caption).toBe("string");
+      expect(captionsOf(scene)[0]!.caption).not.toMatch(/[、。]/u);
     }
-    expect(scenesOf(value)[0]!["caption"]).toBe("動作確認の台本を\n短くお見せします");
+    expect(captionsOf(scenesOf(value)[0])[0]!.caption).toBe("動作確認の台本を\n短くお見せします");
     expect(warnings.filter((w) => w.includes("テロップ"))).toHaveLength(2);
   });
 
@@ -135,7 +141,7 @@ describe("normalizeScenes", () => {
         },
       ]),
     );
-    expect(scenesOf(value)[0]!["highlights"]).toEqual(["動作確認", "ここまで"]);
+    expect(captionsOf(scenesOf(value)[0])[0]!.highlights).toEqual(["動作確認", "ここまで"]);
   });
 
   it("scenes がない台本・配列でない scenes は、検証を落とさない", () => {
@@ -160,7 +166,7 @@ describe("構造化出力のスキーマ", () => {
       properties: Record<string, { enum?: string[] }>;
       required: string[];
     };
-    expect(item.required).toEqual(["lineId", "component"]);
+    expect(item.required).toEqual(["lineIds", "component"]);
     // 型の数が多いので、`component` は `enum` にせず文字列にする。使える型はプロンプトで伝える
     expect(item.properties["component"]).toEqual({ type: "string" });
     for (const type of SCENE_TYPES) expect(SCENE_NOTE).toContain(type);
@@ -387,7 +393,7 @@ describe("normalizeScenes: 仕組み (mechanism)", () => {
     ]);
     const a = normalizeScenes(unknownId);
     expect(scenesOf(a.value)[0]).toMatchObject({ component: "network" });
-    expect(typeof scenesOf(a.value)[0]!["caption"]).toBe("string");
+    expect(typeof captionsOf(scenesOf(a.value)[0])[0]!.caption).toBe("string");
     expect(scenesOf(a.value)[0]!["flows"]).toEqual([
       { from: 0, to: 1, label: "データ", kind: "data" },
     ]);

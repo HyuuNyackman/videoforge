@@ -431,18 +431,45 @@ export type SceneType = (typeof SCENE_TYPES)[number];
 /** テロップの文字数の上限 (改行・空白を含む)。字数の上限 (設定) より十分に大きい、形だけの上限 */
 export const CAPTION_SHAPE_MAX = 60;
 
+/** 1 つの場面がまたがれる文の数の上限 (語りで 8〜15 秒) */
+export const SCENE_LINES_MAX = 4;
+
+/** 文 1 つのテロップ。`caption` は語りの要点を縮めた 1〜2 行、`highlights` はその中の光らせる語 */
+export const LineCaption = z.object({
+  caption: z.string().min(1).max(CAPTION_SHAPE_MAX),
+  highlights: z.array(z.string().min(1).max(CAPTION_SHAPE_MAX)).max(2).optional(),
+});
+export type LineCaption = z.infer<typeof LineCaption>;
+
 /**
- * 場面に付く、文の情報。`lineId` は Shorts のセリフの id。
- * `caption` は画面に出すテロップ (語りの要点を縮めた 1〜2 行)、`highlights` はその中の光らせる語。
+ * 場面に付く、文の情報。`lineIds` は、この場面が画面に出ている間に語る Shorts のセリフの id
+ * (語りの順に続いた 1〜`SCENE_LINES_MAX` 個)。`captions` は、文ごとのテロップ (`lineIds` と同じ順。足りない文は語りから作る)。
  */
 const OfLine = {
-  lineId: z.string().min(1).max(40),
-  caption: z.string().min(1).max(CAPTION_SHAPE_MAX).optional(),
-  highlights: z.array(z.string().min(1).max(CAPTION_SHAPE_MAX)).max(2).optional(),
+  lineIds: z.array(z.string().min(1).max(40)).min(1).max(SCENE_LINES_MAX),
+  captions: z.array(LineCaption).max(SCENE_LINES_MAX).optional(),
 };
 
-/** 台本が文ごとに持つ場面 */
-export const Scene = z.discriminatedUnion("component", [
+/**
+ * 1 文 = 1 場面の古い形 (`lineId` と、場面の `caption`・`highlights`) を、`lineIds`・`captions` の形にする。
+ * すでに新しい形のもの・オブジェクトでないものは、そのまま返す。
+ */
+export function upgradeScene(input: unknown): unknown {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) return input;
+  const raw = input as Record<string, unknown>;
+  if ("lineIds" in raw || typeof raw["lineId"] !== "string") return input;
+  const { lineId, caption, highlights, ...rest } = raw;
+  return {
+    ...rest,
+    lineIds: [lineId],
+    ...(typeof caption === "string"
+      ? { captions: [{ caption, ...(Array.isArray(highlights) ? { highlights } : {}) }] }
+      : {}),
+  };
+}
+
+/** 台本が持つ場面。1 つの場面は、続く複数の文にまたがれる。古い形 (`lineId`) も読める */
+const SceneShape = z.discriminatedUnion("component", [
   HookScene.extend(OfLine),
   NetworkScene.extend(OfLine),
   MechanismScene.extend(OfLine),
@@ -460,7 +487,25 @@ export const Scene = z.discriminatedUnion("component", [
   BrowserScene.extend(OfLine),
   PointsScene.extend(OfLine),
 ]);
-export type Scene = z.infer<typeof Scene>;
+export type Scene = z.infer<typeof SceneShape>;
+export const Scene = z.preprocess(upgradeScene, SceneShape);
+
+/**
+ * 文の id から、その文を含む場面を引く表。仕組みの図の決まり (`resolveMechanisms`) は文ごとに場面を見るので、
+ * 複数の文にまたがる仕組みの場面は、先頭の文にその場面、続く文に「ものも手順も空の続き」を置く。
+ */
+export function scenesByLine(scenes: readonly Scene[]): Map<string, Scene> {
+  const map = new Map<string, Scene>();
+  for (const scene of scenes) {
+    scene.lineIds.forEach((id, i) => {
+      if (i === 0) map.set(id, scene);
+      else if (scene.component === "mechanism") {
+        map.set(id, { component: "mechanism", actors: [], steps: [], lineIds: [id] });
+      } else map.set(id, scene);
+    });
+  }
+  return map;
+}
 
 /** 場面の部品の `component` の値 (描画の入力の側) */
 export const SCENE_COMPONENTS: readonly string[] = [

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { resolveMechanisms } from "../render/mechanism.js";
-import { Scene } from "../render/scene.js";
+import { Scene, scenesByLine } from "../render/scene.js";
 
 // 台本の JSON スキーマ。LLM にはセリフと画面の部品の選択だけを作らせ、
 // 時刻・フレーム・声は作らせない (音声の実際の長さから後で決める)。
@@ -77,8 +77,9 @@ export const ShortsCut = z.object({
   hook: Line,
   outro: Line,
   /**
-   * 語りの文ごとの場面の型とデータ。`lineId` は Shorts のセリフ (`hook`・選んだ節のセリフ・`outro`) の id。
-   * 無い文は、要点の予備の見せ方になる。古い台本には無い。
+   * 場面の型とデータ。1 つの場面は、続く 1〜4 文にまたがれる (`lineIds`)。`lineIds` は Shorts のセリフ
+   * (`hook`・選んだ節のセリフ・`outro`) の id。1 文 = 1 場面の古い形 (`lineId`) も読める。
+   * どの場面にも入らない文は、要点の予備の見せ方になる。古い台本には無い。
    */
   scenes: z.array(Scene).max(16).optional(),
 });
@@ -177,6 +178,7 @@ export const Script = ScriptShape.superRefine((script, ctx) => {
     });
   }
 
+  // 場面は、Shorts のセリフを語りの順に、続けて、重ならずにまたがること。
   // 仕組みの図は、続く文の場面をまとめて、決まりを満たすこと
   if (script.shorts.scenes !== undefined) {
     const order = [
@@ -186,8 +188,38 @@ export const Script = ScriptShape.superRefine((script, ctx) => {
         .flatMap((section) => section.lines),
       script.shorts.outro,
     ].map((line) => line.id);
-    const scenes = new Map(script.shorts.scenes.map((scene) => [scene.lineId, scene]));
-    for (const run of resolveMechanisms(order, scenes).failed) {
+    const position = new Map(order.map((id, i) => [id, i]));
+    const covered = new Set<string>();
+    script.shorts.scenes.forEach((scene, i) => {
+      const at = ["shorts", "scenes", i, "lineIds"];
+      const indexes = scene.lineIds.map((id) => position.get(id));
+      const unknown = scene.lineIds.find((id) => !position.has(id));
+      if (unknown !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: at,
+          message: `Shorts のセリフにない id です: ${unknown}`,
+        });
+        return;
+      }
+      const repeated = scene.lineIds.find((id) => covered.has(id));
+      if (repeated !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: at,
+          message: `別の場面にも入っているセリフです: ${repeated}`,
+        });
+      }
+      for (const id of scene.lineIds) covered.add(id);
+      if (indexes.some((index, j) => j > 0 && index !== indexes[j - 1]! + 1)) {
+        ctx.addIssue({
+          code: "custom",
+          path: at,
+          message: "場面がまたがるセリフは、語りの順に続けてください",
+        });
+      }
+    });
+    for (const run of resolveMechanisms(order, scenesByLine(script.shorts.scenes)).failed) {
       ctx.addIssue({
         code: "custom",
         path: ["shorts", "scenes"],

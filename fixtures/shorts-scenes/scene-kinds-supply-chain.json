@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "removed": [],
         "lit": [],
         "title": "供給網",
-        "caption": "人気の部品に\n悪い更新",
-        "highlights": ["悪い更新"]
+        "captions": [
+          {
+            "caption": "人気の部品に\n悪い更新",
+            "highlights": ["悪い更新"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "versus",
         "left": {
           "icon": "shield",
@@ -110,11 +114,15 @@
             "win": "left"
           }
         ],
-        "caption": "固定すれば\n悪い更新を防げる",
-        "highlights": ["固定"]
+        "captions": [
+          {
+            "caption": "固定すれば\n悪い更新を防げる",
+            "highlights": ["固定"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "procedure",
         "stages": [
           {
@@ -130,11 +138,15 @@
             "label": "鍵を入れ替え"
           }
         ],
-        "caption": "固定して 見て\n鍵を入れ替える",
-        "highlights": ["入れ替える"]
+        "captions": [
+          {
+            "caption": "固定して 見て\n鍵を入れ替える",
+            "highlights": ["入れ替える"]
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "warning",
         "title": "危険",
         "alerts": [
@@ -155,15 +167,23 @@
             "label": "古い鍵はすぐ失効"
           }
         ],
-        "caption": "鍵の扱いに\n注意",
-        "highlights": ["注意"]
+        "captions": [
+          {
+            "caption": "鍵の扱いに\n注意",
+            "highlights": ["注意"]
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "あなたの鍵は、安全ですか?",
-        "caption": "鍵は安全ですか",
-        "highlights": ["安全"]
+        "captions": [
+          {
+            "caption": "鍵は安全ですか",
+            "highlights": ["安全"]
+          }
+        ]
       }
     ]
   },

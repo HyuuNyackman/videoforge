@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample5/docker-vmm-long",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "sa",
+      "role": "overview",
+      "heading": "何が起きたか",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ex-l1",
+          "speaker": "narrator",
+          "text": "その Docker VMM が一般提供に。"
+        },
+        {
+          "id": "ex-l2",
+          "speaker": "narrator",
+          "text": "これまでは OS ごとに別々でした。"
+        },
+        {
+          "id": "pain-l1",
+          "speaker": "narrator",
+          "text": "Mac は Apple の仮想化、Windows は WSL 2、Linux は QEMU。"
+        },
+        {
+          "id": "pain-l2",
+          "speaker": "narrator",
+          "text": "Docker VMM は、これを 1 つにします。"
+        }
+      ]
+    },
+    {
+      "id": "sb",
+      "role": "detail",
+      "heading": "利点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ben-l1",
+          "speaker": "narrator",
+          "text": "まず性能。Windows のコード検索が約 7 倍速くなります。"
+        },
+        {
+          "id": "ben-l2",
+          "speaker": "narrator",
+          "text": "分離性では、使ったメモリを返し、安定性も上がります。"
+        },
+        {
+          "id": "ben-l3",
+          "speaker": "narrator",
+          "text": "さらにイノベーションの余地と共通の技術も得られます。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["sa", "sb"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "Docker VMM で、どの OS でも Docker が同じ仕組みで動きます。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "Docker VMM なら、OS が違っても 1 つで済みます。"
+    },
+    "scenes": [
+      {
+        "lineIds": ["sh-hook"],
+        "component": "hook",
+        "title": "Docker VMM",
+        "lit": [],
+        "removed": [],
+        "captions": [
+          {
+            "caption": "どの OS でも\n同じ仕組みで動く",
+            "highlights": ["同じ仕組み"]
+          }
+        ]
+      },
+      {
+        "lineIds": ["ex-l1", "ex-l2"],
+        "component": "timeline",
+        "points": [
+          {
+            "when": "これまで",
+            "label": "OS ごとに別々"
+          },
+          {
+            "when": "今",
+            "label": "Docker VMM"
+          }
+        ],
+        "captions": [
+          {
+            "caption": "Docker VMM が\n一般提供に",
+            "highlights": ["一般提供"]
+          },
+          {
+            "caption": "これまでは\nOS ごとに別々"
+          }
+        ]
+      },
+      {
+        "lineIds": ["pain-l1", "pain-l2"],
+        "component": "beforeafter",
+        "title": "動かす土台",
+        "rows": [
+          {
+            "label": "macOS",
+            "before": "Apple の仮想化",
+            "after": "Docker VMM"
+          },
+          {
+            "label": "Windows",
+            "before": "WSL 2 など",
+            "after": "Docker VMM"
+          },
+          {
+            "label": "Linux",
+            "before": "QEMU など",
+            "after": "Docker VMM"
+          }
+        ],
+        "captions": [
+          {
+            "caption": "Apple・WSL 2\nQEMU で別々"
+          },
+          {
+            "caption": "Docker VMM が\n1 つにする",
+            "highlights": ["Docker VMM"]
+          }
+        ]
+      },
+      {
+        "lineIds": ["ben-l1", "ben-l2", "ben-l3"],
+        "component": "benefits",
+        "benefits": [
+          {
+            "icon": "zap",
+            "head": "性能",
+            "text": "コードの検索が速い",
+            "stat": {
+              "value": 7,
+              "unit": "倍",
+              "approx": true
+            }
+          },
+          {
+            "icon": "shield",
+            "head": "分離性",
+            "text": "メモリを返す"
+          },
+          {
+            "icon": "check",
+            "head": "安定性",
+            "text": "動きが安定する"
+          },
+          {
+            "icon": "rocket",
+            "head": "イノベーション",
+            "text": "改良を重ねられる"
+          },
+          {
+            "icon": "layers",
+            "head": "共通の技術",
+            "text": "どの環境でも同じ基盤"
+          }
+        ],
+        "captions": [
+          {
+            "caption": "検索が約 7 倍速い",
+            "highlights": ["約 7 倍"]
+          },
+          {
+            "caption": "メモリを返す\n安定性も上がる"
+          },
+          {
+            "caption": "改良の余地と\n共通の技術"
+          }
+        ]
+      },
+      {
+        "lineIds": ["sh-outro"],
+        "component": "outro",
+        "question": "あなたの環境でも、試しますか?",
+        "captions": [
+          {
+            "caption": "OS が違っても\n1 つで済む",
+            "highlights": ["1 つで済む"]
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {
+    "title": "Docker VMM が一般提供に、OS が違っても同じ 1 つの基盤で動く",
+    "shortsTitle": "Docker VMM で OS の違いが 1 つの基盤に (Shorts)",
+    "summary": "1 分以内の Shorts の見本です。1 つの場面が複数の文にまたがり、画面の中の動きが語りに合わせて進みます。",
+    "tags": ["サンプル"]
+  }
+}

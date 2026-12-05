@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "removed": [],
         "lit": [],
         "title": "Bolt",
-        "caption": "起動の待ちが\nなくなる",
-        "highlights": ["なくなる"]
+        "captions": [
+          {
+            "caption": "起動の待ちが\nなくなる",
+            "highlights": ["なくなる"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "versus",
         "left": {
           "icon": "zap",
@@ -116,11 +120,15 @@
             "win": "right"
           }
         ],
-        "caption": "起動は速く\n設定は要らない",
-        "highlights": ["速く"]
+        "captions": [
+          {
+            "caption": "起動は速く\n設定は要らない",
+            "highlights": ["速く"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "procedure",
         "stages": [
           {
@@ -140,20 +148,28 @@
             "label": "確かめる"
           }
         ],
-        "caption": "入れて 書いて\n動かして 確かめる",
-        "highlights": ["動かして"]
+        "captions": [
+          {
+            "caption": "入れて 書いて\n動かして 確かめる",
+            "highlights": ["動かして"]
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["古い拡張は動かない", "本番の前に試す", "更新の記録を読む"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "あなたの環境は、乗り換えますか?",
-        "caption": "乗り換えますか",
-        "highlights": ["乗り換え"]
+        "captions": [
+          {
+            "caption": "乗り換えますか",
+            "highlights": ["乗り換え"]
+          }
+        ]
       }
     ]
   },

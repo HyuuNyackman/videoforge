@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Pane",
         "lit": [],
         "removed": [],
-        "caption": "始まり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "始まり",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "versus",
         "left": {
           "icon": "monitor",
@@ -116,11 +120,15 @@
             "win": "right"
           }
         ],
-        "caption": "探しやすく\n戻しやすい",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "探しやすく\n戻しやすい",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "procedure",
         "stages": [
           {
@@ -136,22 +144,34 @@
             "label": "変えて反映"
           }
         ],
-        "caption": "開いて 探して\n変える",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "開いて 探して\n変える",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["古い拡張が動かない", "更新か別のものへ"],
-        "caption": "古い拡張に注意",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "古い拡張に注意",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?",
-        "caption": "終わり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "終わり",
+            "highlights": []
+          }
+        ]
       }
     ]
   },
