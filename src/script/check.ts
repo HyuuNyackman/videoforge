@@ -11,7 +11,7 @@ export const COPY_NGRAM_MAX_RATIO = 0.2;
 const NGRAM = 5;
 
 export interface CheckProblem {
-  code: "copy-run" | "copy-ngram" | "missing-role" | "insult" | "preamble";
+  code: "copy-run" | "copy-ngram" | "missing-role" | "insult" | "preamble" | "loop-copy";
   message: string;
   /** 問題のあるセリフの id */
   lineId?: string;
@@ -137,6 +137,21 @@ export function checkOpening(script: Script, terms: readonly string[]): CheckPro
   return problems;
 }
 
+/**
+ * Shorts の最後の `outro` が、冒頭の `hook` と同じ文になっていないか。
+ * 最後が冒頭につながる形は使うが、同じ文を繰り返すだけの台本は見どころがないため直させる。
+ */
+export function checkLoop(script: Script): CheckProblem[] {
+  if (normalize(script.shorts.outro.text) !== normalize(script.shorts.hook.text)) return [];
+  return [
+    {
+      code: "loop-copy",
+      lineId: script.shorts.outro.id,
+      message: `${script.shorts.outro.id}: 最後の文が冒頭の \`hook\` と同じです。言い回しを変えて、冒頭につながる形にしてください`,
+    },
+  ];
+}
+
 /** 台本の検査の設定。 */
 export const ScriptPolicy = z.strictObject({
   insultTerms: z.array(z.string().min(1)).default([]),
@@ -172,6 +187,7 @@ export function checkScript(
     ...checkRoles(script),
     ...checkInsults(script, policy.insultTerms),
     ...checkOpening(script, policy.preambleTerms ?? []),
+    ...checkLoop(script),
     ...copy.problems,
   ];
   return { ok: problems.length === 0, problems, stats: copy.stats };
