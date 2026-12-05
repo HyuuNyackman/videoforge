@@ -1,5 +1,6 @@
 export * from "./gemini.js";
 export * from "./claude.js";
+export * from "./claude-code.js";
 export * from "./models.js";
 export * from "./schema.js";
 export * from "./types.js";

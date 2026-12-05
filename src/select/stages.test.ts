@@ -1,10 +1,11 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { parseConfig, type Candidate, type StageContext } from "../core/index.js";
 import type { Source } from "../sources/index.js";
 import type { StateData } from "../state/index.js";
+import { loadVaultInboxCandidates } from "../inbox/index.js";
 import { createCollectStage, createSelectStage, type SelectDeps } from "./stages.js";
 
 const NOW = new Date("2026-06-30T03:00:00Z");
@@ -231,5 +232,120 @@ describe("select", () => {
         "github:o/a",
       );
     });
+  });
+});
+
+describe("select (メモで題材を指定)", () => {
+  const MEMO_BODY = "メモの本文だけに書いてある文";
+
+  async function vaultWith(name: string, text: string) {
+    const dir = await mkdtemp(join(tmpdir(), "vf-pin-"));
+    await mkdir(join(dir, "Inbox"));
+    await writeFile(join(dir, "Inbox", name), text);
+    return join(dir, "Inbox");
+  }
+
+  function publicPage(html: string): Response {
+    return new Response(html);
+  }
+
+  it("選ぶ段を飛ばし、LLM は呼ばず、メモの URL の題材で topic を作る", async () => {
+    const t = await setup();
+    await createCollectStage(deps([source("github-search", [cand("a", 500)])])).run(t.ctx);
+    const dir = await vaultWith(
+      "pin.md",
+      `# ひみつの題\n${MEMO_BODY}\nhttps://memo.example/post\n`,
+    );
+    const fetch = vi.fn(async () =>
+      publicPage(
+        `<html><head><title>公開の題</title><meta name="description" content="公開の説明"></head></html>`,
+      ),
+    ) as unknown as typeof globalThis.fetch;
+    const choose = vi.fn(async () => ({ key: "github:o/a", reason: "使わない" }));
+    await createSelectStage(
+      deps([source("rss", [])], {
+        update: async () => {},
+        chooser: { id: "m", choose },
+        inboxFixed: true,
+        inbox: () =>
+          loadVaultInboxCandidates({
+            dir,
+            note: "pin.md",
+            fetch,
+            maxCandidates: 10,
+            warn: () => {},
+          }),
+      }),
+    ).run(t.ctx);
+    expect(choose).not.toHaveBeenCalled();
+    const topic = JSON.parse(await readFile(join(t.runDir, "topic.json"), "utf8"));
+    expect(topic).toMatchObject({ key: "https://memo.example/post", reason: "メモで指定" });
+    expect(JSON.stringify(topic)).not.toContain(MEMO_BODY);
+    expect(JSON.stringify(topic)).not.toContain("ひみつ");
+  });
+
+  it("選ぶ段で LLM に渡る候補に、メモの本文と題は入らない (URL と公開の情報だけ)", async () => {
+    const t = await setup();
+    await createCollectStage(deps([source("github-search", [cand("a", 500)])])).run(t.ctx);
+    const dir = await vaultWith(
+      "memo.md",
+      `# ひみつの題\n${MEMO_BODY}\nhttps://memo.example/post\n`,
+    );
+    const fetch = (async () =>
+      publicPage(
+        `<html><head><title>公開の題</title></head></html>`,
+      )) as unknown as typeof globalThis.fetch;
+    const seen: unknown[] = [];
+    const chooser = {
+      id: "m",
+      choose: async (input: unknown) => {
+        seen.push(input);
+        return { key: "https://memo.example/post", reason: "面白い" };
+      },
+    };
+    await createSelectStage(
+      deps([source("rss", [])], {
+        update: async () => {},
+        chooser,
+        inbox: () => loadVaultInboxCandidates({ dir, fetch, maxCandidates: 10, warn: () => {} }),
+      }),
+    ).run(t.ctx);
+    const llmInput = JSON.stringify(seen);
+    expect(llmInput).toContain("https://memo.example/post");
+    expect(llmInput).not.toContain(MEMO_BODY);
+    expect(llmInput).not.toContain("ひみつ");
+    expect(JSON.parse(await readFile(join(t.runDir, "topic.json"), "utf8")).key).toBe(
+      "https://memo.example/post",
+    );
+  });
+
+  it("候補を取れなければ、ニュースへ戻らずに失敗する", async () => {
+    const t = await setup();
+    await createCollectStage(deps([source("github-search", [cand("a", 500)])])).run(t.ctx);
+    await expect(
+      createSelectStage(
+        deps([source("github-search", [cand("a", 500)])], {
+          update: async () => {},
+          inboxFixed: true,
+          inbox: async () => ({ candidates: [], markUsed: async () => {} }),
+        }),
+      ).run(t.ctx),
+    ).rejects.toThrow("公開の情報を取れませんでした");
+  });
+
+  it("メモの読み込みに失敗したら、ニュースに戻らず失敗する", async () => {
+    const t = await setup();
+    await createCollectStage(deps([source("github-search", [cand("a", 500)])])).run(t.ctx);
+    await expect(
+      createSelectStage(
+        deps([source("github-search", [cand("a", 500)])], {
+          update: async () => {},
+          inboxFixed: true,
+          inbox: async () => {
+            throw new Error("指定のメモが Inbox になく、URL もないので、題材にできません");
+          },
+        }),
+      ).run(t.ctx),
+    ).rejects.toThrow("題材にできません");
   });
 });

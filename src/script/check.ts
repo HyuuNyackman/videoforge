@@ -237,13 +237,14 @@ export async function loadScriptPolicy(path: string): Promise<ScriptPolicy> {
   return ScriptPolicy.parse(JSON.parse(await readFile(path, "utf8")));
 }
 
-/** 元の本文: 選んだ題材の説明と、README・記事の抜粋、リリースの注記、記事の本文。 */
+/** 元の本文: 選んだ題材の説明と、README・記事の抜粋、リリースの注記、記事の本文、手元のメモの本文。 */
 export function topicSource(topic: Topic): string {
   return [
     topic.description ?? "",
     topic.excerpt,
     topic.materials?.latestRelease?.body ?? "",
     topic.materials?.articleBody ?? "",
+    topic.materials?.memoBody ?? "",
   ].join("\n");
 }
 

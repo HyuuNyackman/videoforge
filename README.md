@@ -141,6 +141,33 @@ node --env-file=.env --import tsx src/cli/index.ts inbox push --vault <vault の
 - `--inbox` の既定は `Inbox` です。`--dry-run` は、読んで数だけを出し、足しません。
 - 出力は、読んだ件数・URL のあるメモの件数・足した件数だけです。題・ファイル名・URL は出しません。
 
+#### 手元の実行で、vault から直接選ぶ
+
+手元で台本と動画を作るときは、暗号の待ち行列を通さず、vault の `Inbox` を直接読めます。
+
+```bash
+node --env-file=.env --import tsx src/cli/index.ts generate --inbox-vault <vault のパス> [--inbox <Inbox のディレクトリ名>] [--inbox-note <ファイル名>]
+```
+
+- メモの読み方は `inbox push` と同じです (題と URL だけを使い、本文は読みません)。候補の題・説明は、URL 先の公開の情報だけです。
+- `--inbox-note` を付けると、そのメモ (ファイル名で指定) の URL の題材で台本を作ります。選ぶ段は飛ばし、LLM は選定に使いません。メモの URL の公開の情報を取れなければ、ニュースへ戻らずに失敗します。
+- 候補として混ぜるときは、ニュースの候補と一緒に選びます。vault は書き換えず、「使った」の印も付けません。選ばれた題材は、`selected` の記録で二度は選びません。
+- GitHub Actions では使えません (環境変数 `GITHUB_ACTIONS` があると拒否します)。`generate` だけで使えます。
+- 候補にする URL の数は `inbox.maxCandidates` (既定 10) までです。Inbox のファイル名の順に数えるので、多いメモがあるときは、後ろのメモは候補に入りません。
+
+#### 手元の実行で、Claude Code (`claude -p`) を LLM にする
+
+手元には Claude Code (契約の認証) があり、API のキーがないときは、`claude -p` を子プロセスで呼べます。
+
+```bash
+node --env-file=.env --import tsx src/cli/index.ts generate --llm claude-code [--inbox-vault <vault のパス> [--inbox-note <ファイル名>] --inbox-body]
+```
+
+- `--llm claude-code` (環境変数 `VF_LLM=claude-code` でも) を付けると、Gemini と Claude の API は呼びません。段ごとのモデルは `src/llm/models.ts` の `CLAUDE_CODE_STAGE_MODELS` (文を書く段などは sonnet、題材選びと構成は haiku)。各段は 1 回だけ呼び、やり直しません。
+- 子プロセスは、ツールなし・セッションを残さない・ユーザーの設定を読まない指定で動かします。API のキーなどの秘密は、子プロセスの環境変数に渡しません。
+- `--inbox-body` を付けると、選んだ題材のメモの本文を、台本の材料に加えます (`--inbox-vault` と `--llm claude-code` が要ります)。本文は `claude -p` の標準入力にだけ渡し、ログ・成果物・描画の入力には残しません。台本が本文を写さないよう、元の本文の写しの検査にも通します。
+- GitHub Actions では使えません (環境変数 `GITHUB_ACTIONS` があると拒否します)。指定しなければ、今までの動きのままです。
+
 ## 毎日の生成と投稿
 
 毎日、朝に動画を作り (生成)、19:00 ごろに YouTube へ非公開で上げます (投稿)。2 つを別のコマンドに分けています。

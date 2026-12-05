@@ -160,3 +160,22 @@ export const QUOTA_EXHAUSTED_ERROR_KIND = "gemini_quota_exhausted";
 
 /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒)。25 分 */
 export const DEFAULT_MAX_TOTAL_MS = 25 * 60_000;
+
+/**
+ * 手元の `claude -p` (Claude Code) を LLM にするときの設定。手元の実行だけで使い、GitHub Actions では使わない。
+ * 公式のドキュメント (CLI の参照、https://code.claude.com/docs/en/cli-reference) と `claude --help` で
+ * 確かめた日: 2026-12-05。`--model` は別名 (`sonnet`・`haiku`) か、モデルの名前を受け付ける。
+ * 契約の枠 (定額) を使うので、軽い段は Haiku にして消費を抑え、文を書く段などは Sonnet にする。
+ * 各モデルは 1 回の呼び出しにつき 1 度だけ試す (やり直しなし)。
+ */
+export const CLAUDE_CODE_COMMAND = "claude";
+export const CLAUDE_CODE_TIMEOUT_MS = 300_000;
+export const LLM_PROVIDER_CHOICES = ["claude-code"] as const;
+export type LlmProviderChoice = (typeof LLM_PROVIDER_CHOICES)[number];
+export const CLAUDE_CODE_STAGE_MODELS: Readonly<Record<LlmStage, string>> = {
+  select: "haiku",
+  facts: "sonnet",
+  outline: "haiku",
+  write: "sonnet",
+  review: "sonnet",
+};
