@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ThinMaterialError,
+  materialChars,
   materialSections,
   presentMaterialIds,
   renderMaterials,
@@ -69,5 +71,19 @@ describe("数字の検査", () => {
     expect(ungroundedNumbers({ ...rich, publishedAt: "2026-11-01T00:00:00Z" }, lines)).toEqual([
       "5000",
     ]);
+  });
+});
+
+describe("materialChars", () => {
+  it("説明・抜粋・記事の本文などの合計を数え、基本の情報は数えない", () => {
+    const base = { ...topic, description: "あいうえお", excerpt: "かきく" };
+    expect(materialChars(base)).toBe(8);
+    expect(
+      materialChars({ ...base, materials: { ...base.materials, articleBody: "さしすせそ" } }),
+    ).toBe(13);
+  });
+
+  it("足りないときの誤りに、字数と下限を載せる", () => {
+    expect(new ThinMaterialError(971, 1000).message).toContain("971 字、必要 1000 字");
   });
 });

@@ -38,6 +38,7 @@ import {
   type GenerateScriptOptions,
 } from "./generate.js";
 import { generateStagedScript, type StagedScript } from "./pipeline.js";
+import { materialChars, ThinMaterialError } from "./materials.js";
 import { PROMPT_VERSION } from "./prompt.js";
 import { reviewPronunciations, toReport } from "./pronunciation.js";
 
@@ -255,6 +256,14 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
           ctx.log("script: 手元のメモの本文を材料に加えます");
         } else {
           ctx.log("script: 手元のメモの本文を読めなかったので、加えません");
+        }
+      }
+
+      if (!ctx.dryRun) {
+        const chars = materialChars(topic);
+        if (chars < ctx.config.script.minMaterialChars) {
+          await rm(join(ctx.runDir, ARTICLE_BODY_FILE), { force: true });
+          throw new ThinMaterialError(chars, ctx.config.script.minMaterialChars);
         }
       }
 
