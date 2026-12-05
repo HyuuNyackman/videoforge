@@ -87,15 +87,19 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Aster",
         "lit": [],
         "removed": [],
-        "caption": "Aster が\n読み書きを速くした"
+        "captions": [
+          {
+            "caption": "Aster が\n読み書きを速くした"
+          }
+        ]
       },
       {
-        "lineId": "pain-l1",
+        "lineIds": ["pain-l1"],
         "component": "beforeafter",
         "title": "ビルドの待ち",
         "rows": [
@@ -110,11 +114,15 @@
             "after": "すぐ終わる"
           }
         ],
-        "caption": "共有フォルダが遅く\nビルドが待たされた",
-        "highlights": ["待たされた"]
+        "captions": [
+          {
+            "caption": "共有フォルダが遅く\nビルドが待たされた",
+            "highlights": ["待たされた"]
+          }
+        ]
       },
       {
-        "lineId": "how-l1",
+        "lineIds": ["how-l1"],
         "component": "mechanism",
         "actors": [
           {
@@ -152,14 +160,22 @@
             "lineId": "how-l1"
           }
         ],
-        "caption": "専用の通り道を作り\n読み書きを回す",
-        "highlights": ["専用の通り道"]
+        "captions": [
+          {
+            "caption": "専用の通り道を作り\n読み書きを回す",
+            "highlights": ["専用の通り道"]
+          }
+        ]
       },
       {
-        "lineId": "how-l2",
+        "lineIds": ["how-l2"],
         "component": "procedure",
-        "caption": "一度にまとめて\nキャッシュで戻す",
-        "highlights": ["キャッシュ"],
+        "captions": [
+          {
+            "caption": "一度にまとめて\nキャッシュで戻す",
+            "highlights": ["キャッシュ"]
+          }
+        ],
         "stages": [
           {
             "icon": "download",
@@ -180,7 +196,7 @@
         ]
       },
       {
-        "lineId": "eff-l1",
+        "lineIds": ["eff-l1"],
         "component": "chart",
         "bars": [
           {
@@ -194,23 +210,35 @@
         ],
         "unit": "秒",
         "better": "low",
-        "caption": "ビルドが\n80 秒から 30 秒に",
-        "highlights": ["30 秒"]
+        "captions": [
+          {
+            "caption": "ビルドが\n80 秒から 30 秒に",
+            "highlights": ["30 秒"]
+          }
+        ]
       },
       {
-        "lineId": "use-l1",
+        "lineIds": ["use-l1"],
         "component": "snippet",
         "lang": "toml",
         "lines": ["[vm]", "fast_files = true"],
         "marks": [1],
-        "caption": "設定に 1 行足すだけ",
-        "highlights": ["1 行"]
+        "captions": [
+          {
+            "caption": "設定に 1 行足すだけ",
+            "highlights": ["1 行"]
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "あなたのビルドも、速くなりますか?",
-        "caption": "Aster の速さを\n試してください"
+        "captions": [
+          {
+            "caption": "Aster の速さを\n試してください"
+          }
+        ]
       }
     ]
   },

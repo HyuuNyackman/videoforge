@@ -350,28 +350,46 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "hook",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "lit": {
                     "items": {
@@ -443,17 +461,39 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "component",
                   "removed",
                   "lit",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "network",
@@ -496,19 +536,15 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "maxItems": 4,
                     "type": "array",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "merge": {
                     "type": "boolean",
@@ -551,7 +587,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "component",
                   "nodes",
                   "flows",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
@@ -592,28 +628,46 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "maxItems": 6,
                     "type": "array",
                   },
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "mechanism",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "steps": {
                     "items": {
@@ -680,17 +734,39 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "component",
                   "actors",
                   "steps",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "chips": {
                     "items": {
@@ -705,19 +781,15 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "const": "counter",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "unit": {
                     "maxLength": 10,
@@ -732,35 +804,53 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "value",
                   "unit",
                   "chips",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "outro",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "question": {
                     "maxLength": 40,
@@ -776,30 +866,43 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                 "required": [
                   "component",
                   "question",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "versus",
                     "type": "string",
-                  },
-                  "highlights": {
-                    "items": {
-                      "maxLength": 60,
-                      "minLength": 1,
-                      "type": "string",
-                    },
-                    "maxItems": 2,
-                    "type": "array",
                   },
                   "left": {
                     "additionalProperties": false,
@@ -821,10 +924,15 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     ],
                     "type": "object",
                   },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
+                  "lineIds": {
+                    "items": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 4,
+                    "minItems": 1,
+                    "type": "array",
                   },
                   "right": {
                     "additionalProperties": false,
@@ -890,35 +998,53 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "left",
                   "right",
                   "rows",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "procedure",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "stages": {
                     "items": {
@@ -949,7 +1075,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                 "required": [
                   "component",
                   "stages",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
@@ -980,28 +1106,46 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "minItems": 1,
                     "type": "array",
                   },
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "warning",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "title": {
                     "maxLength": 6,
@@ -1012,7 +1156,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                 "required": [
                   "component",
                   "alerts",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
@@ -1050,28 +1194,46 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     ],
                     "type": "string",
                   },
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "chart",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "unit": {
                     "maxLength": 10,
@@ -1082,39 +1244,57 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "component",
                   "bars",
                   "unit",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "snippet",
                     "type": "string",
                   },
-                  "highlights": {
-                    "items": {
-                      "maxLength": 60,
-                      "minLength": 1,
-                      "type": "string",
-                    },
-                    "maxItems": 2,
-                    "type": "array",
-                  },
                   "lang": {
                     "maxLength": 8,
                     "type": "string",
                   },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
+                  "lineIds": {
+                    "items": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 4,
+                    "minItems": 1,
+                    "type": "array",
                   },
                   "lines": {
                     "items": {
@@ -1139,17 +1319,39 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                 "required": [
                   "component",
                   "lines",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "stack",
@@ -1159,15 +1361,6 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "maximum": 4,
                     "minimum": 0,
                     "type": "integer",
-                  },
-                  "highlights": {
-                    "items": {
-                      "maxLength": 60,
-                      "minLength": 1,
-                      "type": "string",
-                    },
-                    "maxItems": 2,
-                    "type": "array",
                   },
                   "layers": {
                     "items": {
@@ -1194,44 +1387,67 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "minItems": 2,
                     "type": "array",
                   },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
+                  "lineIds": {
+                    "items": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 4,
+                    "minItems": 1,
+                    "type": "array",
                   },
                 },
                 "required": [
                   "component",
                   "layers",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "timeline",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "points": {
                     "items": {
@@ -1262,17 +1478,39 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                 "required": [
                   "component",
                   "points",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "beforeafter",
@@ -1287,19 +1525,15 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "maxItems": 4,
                     "type": "array",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "rows": {
                     "items": {
@@ -1341,7 +1575,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                 "required": [
                   "component",
                   "rows",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
@@ -1400,10 +1634,32 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "minItems": 3,
                     "type": "array",
                   },
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "benefits",
@@ -1418,53 +1674,67 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "maxItems": 5,
                     "type": "array",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                 },
                 "required": [
                   "component",
                   "benefits",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "browser",
                     "type": "string",
                   },
-                  "highlights": {
+                  "lineIds": {
                     "items": {
-                      "maxLength": 60,
+                      "maxLength": 40,
                       "minLength": 1,
                       "type": "string",
                     },
-                    "maxItems": 2,
+                    "maxItems": 4,
+                    "minItems": 1,
                     "type": "array",
-                  },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
                   },
                   "tiles": {
                     "items": {
@@ -1506,30 +1776,43 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "component",
                   "url",
                   "tiles",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },
               {
                 "additionalProperties": false,
                 "properties": {
-                  "caption": {
-                    "maxLength": 60,
-                    "minLength": 1,
-                    "type": "string",
+                  "captions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "caption": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "highlights": {
+                          "items": {
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 2,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "caption",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
                   },
                   "component": {
                     "const": "points",
                     "type": "string",
-                  },
-                  "highlights": {
-                    "items": {
-                      "maxLength": 60,
-                      "minLength": 1,
-                      "type": "string",
-                    },
-                    "maxItems": 2,
-                    "type": "array",
                   },
                   "items": {
                     "items": {
@@ -1541,16 +1824,21 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "minItems": 2,
                     "type": "array",
                   },
-                  "lineId": {
-                    "maxLength": 40,
-                    "minLength": 1,
-                    "type": "string",
+                  "lineIds": {
+                    "items": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 4,
+                    "minItems": 1,
+                    "type": "array",
                   },
                 },
                 "required": [
                   "component",
                   "items",
-                  "lineId",
+                  "lineIds",
                 ],
                 "type": "object",
               },

@@ -38,7 +38,7 @@ describe("台本のプロンプト", () => {
   });
 
   it("版を上げ、「材料」を語りに出さないことと、順番・型の使い分けを伝える", () => {
-    expect(PROMPT_VERSION).toBe("script-13");
+    expect(PROMPT_VERSION).toBe("script-14");
     expect(prompt).toContain("語りに「材料」という語を出さない");
     expect(prompt).toContain("①つかみ (結論) → ②困りごと・今まで → ③仕組み・変わった点");
     expect(prompt).toContain("`points` は 1 本に最大 1 回");

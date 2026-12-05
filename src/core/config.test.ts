@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { speechCredits } from "../speech/credit.js";
 import {
   ConfigError,
+  SHORTS_LIMIT_MS,
   applyFormatsOverride,
   loadConfig,
   parseConfig,
@@ -213,14 +214,27 @@ describe("applyFormatsOverride", () => {
 });
 
 describe("Shorts の長さの設定", () => {
-  it("既定は目標 30 秒・上限 35 秒・5 文字/秒で、目安は 150 字", () => {
+  it("既定は目標 50 秒・上限 58 秒・5 文字/秒で、目安は 250 字", () => {
     const { timeline } = parseConfig({ sources: ["hn"] });
     expect(timeline).toMatchObject({
-      shortsTargetMs: 30_000,
-      shortsMaxMs: 35_000,
+      shortsTargetMs: 50_000,
+      shortsMaxMs: 58_000,
       charsPerSecond: 5,
     });
-    expect(shortsTargetChars(timeline)).toBe(150);
+    expect(shortsTargetChars(timeline)).toBe(250);
+  });
+
+  it("上限は、Shorts の長さの上限 (1 分) を超えられない", () => {
+    expect(() =>
+      parseConfig({
+        sources: ["hn"],
+        timeline: { shortsTargetMs: 50_000, shortsMaxMs: SHORTS_LIMIT_MS + 1 },
+      }),
+    ).toThrow();
+    expect(
+      parseConfig({ sources: ["hn"], timeline: { shortsMaxMs: SHORTS_LIMIT_MS } }).timeline
+        .shortsMaxMs,
+    ).toBe(SHORTS_LIMIT_MS);
   });
 
   it("設定で目標・上限・話す速さを変えられる", () => {
@@ -239,9 +253,9 @@ describe("Shorts の長さの設定", () => {
     ).toThrow();
   });
 
-  it("同梱の設定は目標 30 秒・上限 35 秒", async () => {
+  it("同梱の設定は目標 50 秒・上限 58 秒", async () => {
     const config = await loadConfig("config/videoforge.json");
-    expect(config.timeline.shortsTargetMs).toBe(30_000);
-    expect(config.timeline.shortsMaxMs).toBe(35_000);
+    expect(config.timeline.shortsTargetMs).toBe(50_000);
+    expect(config.timeline.shortsMaxMs).toBe(58_000);
   });
 });

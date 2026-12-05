@@ -339,7 +339,7 @@ pnpm vf voices say "pnpm の CLI を試す" --engine voicevox --voice 3 --dict b
 
 ## Shorts の長さ
 
-Shorts は、目標 30 秒・上限 35 秒です。`config/videoforge.json` の `timeline` で変えます。
+Shorts は、1 分以内です (目標 50 秒・上限 58 秒。上限は 60 秒を超えられません)。`config/videoforge.json` の `timeline` で変えます。
 
 - `shortsTargetMs`: 目標の長さ (ミリ秒)。既定は 30000。
 - `shortsMaxMs`: 上限 (ミリ秒)。既定は 35000。`shortsTargetMs` 以下にはできません。

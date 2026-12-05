@@ -21,6 +21,12 @@ export class ConfigError extends Error {
 /** `articleBody.maxChars` に書ける最大の値 (台本の材料に入れるときの上限も、これ) */
 export const ARTICLE_BODY_MAX_CHARS_LIMIT = 30_000;
 
+/**
+ * Shorts の長さの上限 (ミリ秒)。持ち主の希望 (1 分以内、2026-12-05) で決めた値で、YouTube 側の上限ではない。
+ * YouTube の Shorts の長さの上限は、公式の資料で確かめてから見直す。
+ */
+export const SHORTS_LIMIT_MS = 60_000;
+
 /** モデルごとの thinking (Gemini)・effort (Claude)・タイムアウト */
 const ModelSettings = z.strictObject({
   /** Gemini の thinking の水準 (`low`・`medium`・`high` など。モデルが対応するもの) */
@@ -149,9 +155,12 @@ export const Config = z.strictObject({
       shortsLineGapMs: z.number().int().nonnegative().default(150),
       shortsSectionGapMs: z.number().int().nonnegative().default(400),
       /** Shorts の長さの目標。台本の生成で、節を選ぶ字数の目安 (目標 × 話す速さ) になる */
-      shortsTargetMs: z.number().int().positive().default(30_000),
-      /** Shorts の合計の上限。超えたら、選んだ節の後ろのセリフから外す。YouTube の Shorts は 60 秒までなので余裕を持たせる */
-      shortsMaxMs: z.number().int().positive().default(35_000),
+      shortsTargetMs: z.number().int().positive().default(50_000),
+      /**
+       * Shorts の合計の上限。超えたら、選んだ節の後ろのセリフから外す。
+       * 持ち主の希望は 1 分以内。YouTube の Shorts の上限 (`SHORTS_LIMIT_MS`) を超えないよう、設定の値も検証する。
+       */
+      shortsMaxMs: z.number().int().positive().max(SHORTS_LIMIT_MS).default(58_000),
       /**
        * 声の話す速さ (文字/秒)。春日部つむぎ (話速 1.0) の実測のおよその値。
        * 青山龍星 (抑揚 1.2) も、同じ文で春日部つむぎとほぼ同じ速さだった (2026-12-03 に確認)。

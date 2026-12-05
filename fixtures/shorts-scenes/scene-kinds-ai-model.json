@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Luma",
         "lit": [],
         "removed": [],
-        "caption": "始まり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "始まり",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "versus",
         "left": {
           "icon": "brain",
@@ -115,11 +119,15 @@
             "right": "同じ"
           }
         ],
-        "caption": "精度が上がり\n価格が下がる",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "精度が上がり\n価格が下がる",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "procedure",
         "stages": [
           {
@@ -139,20 +147,28 @@
             "label": "答えを得る"
           }
         ],
-        "caption": "取って 入れて\n質問する",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "取って 入れて\n質問する",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["長い文は答えがぶれる", "個人情報を入れない"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?",
-        "caption": "終わり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "終わり",
+            "highlights": []
+          }
+        ]
       }
     ]
   },

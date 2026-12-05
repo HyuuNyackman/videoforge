@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Config } from "../core/config.js";
+import { shortsTargetChars, type Config } from "../core/config.js";
 import type { StageDefinition } from "../core/runner.js";
 import { Topic } from "../core/types.js";
 import {
@@ -299,7 +299,13 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
             sentenceChars: ctx.config.script.sentenceChars,
             captionChars: ctx.config.script.captionChars,
             thumbnailChars: ctx.config.script.thumbnailChars,
-            titleLimits: { thumbnailMaxChars: ctx.config.script.thumbnailMaxChars },
+            titleLimits: {
+              thumbnailMaxChars: ctx.config.script.thumbnailMaxChars,
+              shortsMaxChars: shortsTargetChars({
+                shortsTargetMs: ctx.config.timeline.shortsMaxMs,
+                charsPerSecond: ctx.config.timeline.charsPerSecond,
+              }),
+            },
             log: ctx.log,
           });
           result = staged;

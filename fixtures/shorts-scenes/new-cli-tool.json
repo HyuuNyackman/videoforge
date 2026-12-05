@@ -93,7 +93,7 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "removed": [
           {
@@ -120,11 +120,15 @@
           }
         ],
         "title": "sift",
-        "caption": "設定ファイルは\nもういらない",
-        "highlights": ["もういらない"]
+        "captions": [
+          {
+            "caption": "設定ファイルは\nもういらない",
+            "highlights": ["もういらない"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "network",
         "nodes": [
           {
@@ -145,11 +149,15 @@
             "kind": "data"
           }
         ],
-        "caption": "コマンド 1 つで\nフォルダを調べる",
-        "highlights": ["コマンド 1 つ"]
+        "captions": [
+          {
+            "caption": "コマンド 1 つで\nフォルダを調べる",
+            "highlights": ["コマンド 1 つ"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "network",
         "nodes": [
           {
@@ -204,24 +212,36 @@
           }
         ],
         "merge": true,
-        "caption": "ログやデータから\n必要な行だけ探す",
-        "highlights": ["必要な行だけ"]
+        "captions": [
+          {
+            "caption": "ログやデータから\n必要な行だけ探す",
+            "highlights": ["必要な行だけ"]
+          }
+        ]
       },
       {
-        "lineId": "s3-l1",
+        "lineIds": ["s3-l1"],
         "component": "counter",
         "value": 12,
         "unit": "倍速い",
         "chips": ["Rust 製", "単体バイナリ", "Linux", "macOS"],
-        "caption": "従来のツールより\n検索が 12 倍速い",
-        "highlights": ["12 倍速い"]
+        "captions": [
+          {
+            "caption": "従来のツールより\n検索が 12 倍速い",
+            "highlights": ["12 倍速い"]
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "あなたなら、どこで使いますか?",
-        "caption": "あなたなら\nどこで使う?",
-        "highlights": ["どこで使う"]
+        "captions": [
+          {
+            "caption": "あなたなら\nどこで使う?",
+            "highlights": ["どこで使う"]
+          }
+        ]
       }
     ]
   },
