@@ -1,6 +1,7 @@
 import { random, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Rect } from "../layout.js";
 import type { RenderVisual } from "../schema.js";
+import { windSway } from "../expression-beats.js";
 import { hookLayout, networkLayout, wrapChips, type Pt } from "../scene-layout.js";
 import { dimmedOpacity } from "../motion-rules.js";
 import {
@@ -16,7 +17,7 @@ import {
   networkTiming,
 } from "../scene-timing.js";
 import { textWidth } from "../subtitle.js";
-import { Expression, HUB_DY } from "./expressions.js";
+import { Expression, HUB_DY, speedPassFrame } from "./expressions.js";
 import { Icon } from "./icons.js";
 import { C, alpha, boxGlow, flowColors, groupColors } from "./neon.js";
 import { useLook } from "./palette.js";
@@ -70,12 +71,15 @@ export function GlitchTitle({
   local,
   scale,
   slide = 0,
+  sway = 0,
 }: {
   text: string;
   rect: { x: number; y: number; width: number; height: number };
   local: number;
   scale: number;
   slide?: number;
+  /** 風で揺れる量 (px)。ロケットが横を通り過ぎたときの、文字の揺れ */
+  sway?: number;
 }) {
   const look = useLook();
   if (local < 0) return null;
@@ -124,7 +128,7 @@ export function GlitchTitle({
         width: rect.width,
         height: rect.height,
         opacity: show,
-        transform: `translateX(${slide}px)`,
+        transform: `translateX(${slide + sway}px) skewX(${sway * -0.4}deg)`,
         filter: slide === 0 ? undefined : `blur(${Math.min(10, Math.abs(slide) / 60)}px)`,
       }}
     >
@@ -250,6 +254,7 @@ export function HookScene({ visual, area, n }: SceneProps<Hook>) {
         local={frame - t.title}
         scale={Math.max(L.scale, 0.6) * 1.25}
         slide={-run * area.width}
+        sway={pattern === "speed" ? windSway(frame, speedPassFrame(t.items, area.width)) : 0}
       />
     </Stage>
   );

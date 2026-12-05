@@ -43,7 +43,10 @@ describe("背景の模様", () => {
     ["依存パッケージの悪い更新に備える 鍵", "shield"],
     ["起動が速い新しい実行環境", "speed"],
     ["ファイル 1 つで動くデータベース", "grid"],
-    ["分散して学習する仕組み", "network"],
+    ["通信がつながる仕組み", "network"],
+    ["新しい AI モデルが登場", "ai"],
+    ["サービスをつなぐ CI の自動化", "pipeline"],
+    ["高速なコマンドラインツール", "speed"],
     ["新しいエディタを試す", "dots"],
   ] as const)("%s は %s", (text, pattern) => {
     expect(patternFor(text)).toBe(pattern);

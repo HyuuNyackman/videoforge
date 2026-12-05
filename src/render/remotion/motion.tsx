@@ -19,7 +19,18 @@ export function wipesIn(visual: RenderVisual | undefined): boolean {
   if (visual === undefined) return false;
   if (visual.component === "mechanism") return visual.continued !== true;
   // つかみは、走査線を待たずに、題を最初から出す
-  return ["network", "versus", "procedure", "warning"].includes(visual.component);
+  return [
+    "network",
+    "versus",
+    "procedure",
+    "warning",
+    "chart",
+    "snippet",
+    "stack",
+    "timeline",
+    "beforeafter",
+    "browser",
+  ].includes(visual.component);
 }
 
 export function SceneMotion({

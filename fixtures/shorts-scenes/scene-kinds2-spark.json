@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample2/spark",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "使うときは、初期化して、実行するだけです。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "中身は、画面、処理、保存の層に分かれています。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、巨大なファイルでは、メモリの量に注意が必要です。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "検索が、一瞬で終わります。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたも、使ってみませんか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Spark",
+        "lit": [],
+        "removed": []
+      },
+      {
+        "component": "snippet",
+        "lang": "bash",
+        "lines": ["$ spark init", "$ spark run --fast", "# 一瞬で結果が出る"],
+        "marks": [1],
+        "lineId": "s2-l1"
+      },
+      {
+        "component": "stack",
+        "layers": [
+          {
+            "icon": "database",
+            "label": "保存"
+          },
+          {
+            "icon": "cpu",
+            "label": "処理"
+          },
+          {
+            "icon": "terminal",
+            "label": "画面"
+          }
+        ],
+        "focus": 1,
+        "lineId": "s2-l2"
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "points",
+        "items": ["巨大なファイルはメモリに注意", "手元で確かめる"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "高速なコマンドラインツール Spark",
+    "shortsTitle": "高速なコマンドラインツール Spark (Shorts)",
+    "summary": "第 2 弾の型の動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

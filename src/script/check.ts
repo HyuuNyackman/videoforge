@@ -9,6 +9,8 @@ export const COPY_RUN_LIMIT = 30;
 /** セリフの 5 文字の並びのうち、元の本文にもある割合の上限。初めの値で、使いながら見直す。 */
 export const COPY_NGRAM_MAX_RATIO = 0.2;
 const NGRAM = 5;
+/** コードの場面の 1 行が、元の本文にそのまま出ていたら写しとみなす字数 (空白を除く) */
+export const SNIPPET_COPY_MIN = 14;
 
 export interface CheckProblem {
   code:
@@ -76,6 +78,22 @@ export function checkCopy(script: Script, source: string): Pick<ScriptCheck, "pr
       }
     }
     for (const gram of grams(chars.join(""))) lineGrams.add(gram);
+  }
+
+  // コードの場面: 元の本文の写しにならない、短い例にする
+  for (const scene of script.shorts.scenes ?? []) {
+    if (scene.component !== "snippet") continue;
+    const copied = scene.lines.find((line) => {
+      const text = normalize(line);
+      return [...text].length >= SNIPPET_COPY_MIN && src.includes(text);
+    });
+    if (copied !== undefined) {
+      problems.push({
+        code: "copy-run",
+        lineId: scene.lineId,
+        message: `${scene.lineId}: コードの場面の行が、元の本文と同じです (「${copied}」)。説明のための短い例に変えてください`,
+      });
+    }
   }
 
   let shared = 0;

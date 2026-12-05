@@ -88,6 +88,8 @@ describe("主役の動きの予算", () => {
     ["つかみ (速度)", { ...hook, pattern: "speed" }],
     ["つかみ (データ)", { ...hook, pattern: "grid" }],
     ["つかみ (つながり)", { ...hook, pattern: "network" }],
+    ["つかみ (CI)", { ...hook, pattern: "pipeline" }],
+    ["つかみ (AI)", { ...hook, pattern: "ai" }],
     ["つかみ (予備)", { ...hook, pattern: "dots" }],
     ["つながりと通信", network],
     ["数字", counter],

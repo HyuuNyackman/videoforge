@@ -35,6 +35,22 @@ import {
   WARNING_ALERTS_MAX,
   WARNING_LABEL_MAX,
   WARNING_TITLE_MAX,
+  CHART_BARS_MAX,
+  CHART_LABEL_MAX,
+  SNIPPET_LANG_MAX,
+  SNIPPET_LINES_MAX,
+  SNIPPET_LINE_MAX,
+  SNIPPET_MARKS_MAX,
+  STACK_LAYERS_MAX,
+  TIMELINE_POINTS_MAX,
+  TIMELINE_WHEN_MAX,
+  BEFORE_AFTER_CELL_MAX,
+  BEFORE_AFTER_LABEL_MAX,
+  BEFORE_AFTER_ROWS_MAX,
+  BROWSER_ITEMS_MAX,
+  BROWSER_LABEL_MAX,
+  BROWSER_TITLE_MAX,
+  BROWSER_URL_MAX,
   SCENE_TYPES,
   Scene,
   pointsFromText,
@@ -42,15 +58,16 @@ import {
   type MechanismStep,
 } from "../render/scene.js";
 import { resolveMechanisms, stepActors } from "../render/mechanism.js";
-import { counterProblem } from "./counter-check.js";
+import { chartProblem, counterProblem } from "./counter-check.js";
+import { RISK_WORDS, WARNING_MAX_PER_VIDEO, warningProblem } from "./risk-words.js";
 
 /** LLM に見せる、場面の型の説明 (プロンプトに入れる)。`captionChars` はテロップの字数の上限 */
 export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string {
   return [
     "## Shorts の場面",
     "- `shorts.scenes` に、Shorts で読むセリフ (`hook`・`sectionIds` の節のセリフ・`outro`) の 1 文につき 1 つ、場面を入れる。`lineId` はそのセリフの `id`。",
-    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め。画面には題の言葉だけが小さく戻る。`question` は短く)、`versus` (比べる)、`procedure` (手順)、`warning` (警告)、`points` (要点。ほかに合う型がないとき)。",
-    "- `versus`・`procedure`・`warning` は、題材に合う文にだけ使う。毎回使わない。合う文がなければ使わず、1 本の中で同じ型を続けない。使い分け: 新旧や他のツールとの違いを語る文は `versus`、使い方や処理の順を語る文は `procedure`、注意点やセキュリティの危険を語る文は `warning`。仕組みの動き (誰が誰へ何を送るか) は `mechanism`。",
+    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め。画面には題の言葉だけが小さく戻る。`question` は短く)、`versus` (比べる)、`procedure` (手順)、`warning` (警告。リスクの語があるときだけ)、`chart` (グラフ)、`snippet` (コード)、`stack` (積み重ね)、`timeline` (年表)、`beforeafter` (前と後)、`browser` (ブラウザの枠)、`points` (要点。ほかに合う型がないとき)。",
+    "- `versus`・`procedure`・`warning` と、`chart`・`snippet`・`stack`・`timeline`・`beforeafter`・`browser` は、題材に合う文にだけ使う。毎回使わない。合う文がなければ使わず、1 本の中で同じ型を続けない。使い分け: 新旧や他のツールとの違いを語る文は `versus`、使い方や処理の順を語る文は `procedure`、リスク・脆弱性・非推奨・破壊的変更などの語がある文だけ `warning` (1 本の動画に最大 1 回。「注意してください」だけの文には使わない。ほかの注意点は `points`)、語りに出る数の比べ (性能・伸び) は `chart`、新しい書き方やコマンドは `snippet`、技術の構成 (層) は `stack`、発表までの経緯は `timeline`、改善の効果 (変わった所) は `beforeafter`、ツールやサービスの画面は `browser`。仕組みの動き (誰が誰へ何を送るか) は `mechanism`。",
     "- 記事の仕組みや流れを語る文には、`network` より `mechanism` を使う。記事ごとに、登場するものと手順を考え、同じ動きの繰り返しにしない。",
     "- 最初のセリフ (`hook`) は `hook` の型、最後のセリフ (`outro`) は `outro` の型にする。",
     `- アイコンは、次の名前だけで指定する。ここにない名前は使わない: ${ICON_NAMES.join("、")}`,
@@ -67,7 +84,13 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
     `  - \`counter\`: \`value\` (数。語りに出てくる量 (人数、件数、倍率、パラメータの数など) だけ。日付・年・版は使わない。語りの数と同じ値にする。例: 「約 6 億 5,800 万」なら 658000000)、\`unit\` (単位。空にしない)、\`chips\` (関連する語。${COUNTER_CHIPS_MAX} 個まで)。例: {"component":"counter","lineId":"c1","value":12,"unit":"倍速い","chips":["Rust 製","単体バイナリ"]}`,
     `  - \`versus\` (比べる): \`left\`・\`right\` (比べる 2 つ。{ icon, label })、\`rows\` (項目の行。${VERSUS_ROWS_MIN}〜${VERSUS_ROWS_MAX} 個。{ label (項目名。${VERSUS_ROW_LABEL_MAX} 字まで)、left・right (それぞれの値。${VERSUS_CELL_MAX} 字まで)、win (勝った側。"left" か "right"。優劣がなければ書かない) })。語りにない数字や事実は入れない。例: {"component":"versus","lineId":"v1","left":{"icon":"terminal","label":"新ツール"},"right":{"icon":"terminal","label":"従来"},"rows":[{"label":"速さ","left":"速い","right":"ふつう","win":"left"},{"label":"設定","left":"不要","right":"必要","win":"left"},{"label":"拡張","left":"少なめ","right":"豊富","win":"right"}]}`,
     `  - \`procedure\` (手順): \`stages\` (順に進む段。${PROCEDURE_STAGES_MIN}〜${PROCEDURE_STAGES_MAX} 個。{ icon, label })。語りの順に並べる。例: {"component":"procedure","lineId":"p1","stages":[{"icon":"download","label":"入れる"},{"icon":"terminal","label":"実行する"},{"icon":"check","label":"結果を見る"}]}`,
-    `  - \`warning\` (警告): \`alerts\` (注意の項目。1〜${WARNING_ALERTS_MAX} 個。{ icon (任意)、label (${WARNING_LABEL_MAX} 字まで。短い言い切り) })、\`title\` (見出し。${WARNING_TITLE_MAX} 字まで。任意で、無ければ「注意」)。例: {"component":"warning","lineId":"w1","alerts":[{"icon":"key","label":"鍵を公開しない"},{"icon":"lock","label":"権限は最小に"}]}`,
+    `  - \`warning\` (警告。使う条件: 語りに ${RISK_WORDS.slice(0, 8).join("・")} などの語があるときだけ。1 本の動画に最大 ${WARNING_MAX_PER_VIDEO} 回): \`alerts\` (注意の項目。1〜${WARNING_ALERTS_MAX} 個。{ icon (任意)、label (${WARNING_LABEL_MAX} 字まで。短い言い切り) })、\`title\` (見出し。${WARNING_TITLE_MAX} 字まで。任意で、無ければ「注意」)。例: {"component":"warning","lineId":"w1","alerts":[{"icon":"key","label":"鍵を公開しない"},{"icon":"lock","label":"権限は最小に"}]}`,
+    `  - \`chart\` (グラフ): \`bars\` (棒。2〜${CHART_BARS_MAX} 個。{ label (${CHART_LABEL_MAX} 字まで)、value (数) })、\`unit\` (単位。空でもよい)、\`better\` (良い方向。"high" = 大きいほうが良い (処理速度・件数など)、"low" = 小さいほうが良い (時間・遅延・料金・容量など)。決めかねるときは書かない。強調は良い方の棒に付く)。value は、語りに出てくる数と同じ値だけ (日付・年・版は使わない。語りにない数は入れない)。例: {"component":"chart","lineId":"g1","bars":[{"label":"旧版","value":800},{"label":"新版","value":300}],"unit":"ms","better":"low"}`,
+    `  - \`snippet\` (コード): \`lines\` (短い例の行。1〜${SNIPPET_LINES_MAX} 行、各 ${SNIPPET_LINE_MAX} 字まで)、\`lang\` (言語名。${SNIPPET_LANG_MAX} 字まで。任意)、\`marks\` (光らせる行の番号。0 始まり、${SNIPPET_MARKS_MAX} 個まで。任意)。記事のコードを写さず、説明のための短い自作の例にする。例: {"component":"snippet","lineId":"c1","lang":"bash","lines":["$ tool init","$ tool run --fast"],"marks":[1]}`,
+    `  - \`stack\` (積み重ね): \`layers\` (下から上の順の層。${2}〜${STACK_LAYERS_MAX} 個。{ icon, label })、\`focus\` (光らせる層の番号。0 始まり。任意)。例: {"component":"stack","lineId":"k1","layers":[{"icon":"server","label":"基盤"},{"icon":"layers","label":"実行環境"},{"icon":"code","label":"アプリ"}],"focus":1}`,
+    `  - \`timeline\` (年表): \`points\` (時間の順の点。2〜${TIMELINE_POINTS_MAX} 個。{ when (いつ。${TIMELINE_WHEN_MAX} 字まで。「最初」「半年後」「今」など)、label (出来事。${LABEL_MAX} 字まで) })。例: {"component":"timeline","lineId":"t1","points":[{"when":"最初","label":"試作"},{"when":"半年後","label":"公開"},{"when":"今","label":"新版"}]}`,
+    `  - \`beforeafter\` (前と後): \`rows\` (項目。1〜${BEFORE_AFTER_ROWS_MAX} 個。{ label (${BEFORE_AFTER_LABEL_MAX} 字まで)、before・after (${BEFORE_AFTER_CELL_MAX} 字まで。変わらない項目は同じ値) })、\`title\` (画面の名前。${BROWSER_TITLE_MAX} 字まで。任意)。変わった項目が光る。例: {"component":"beforeafter","lineId":"b1","title":"設定画面","rows":[{"label":"起動","before":"遅い","after":"速い"},{"label":"画面","before":"複雑","after":"すっきり"}]}`,
+    `  - \`browser\` (ブラウザの枠): \`url\` (見せるアドレス。${BROWSER_URL_MAX} 字まで。実在のものにせず、例のアドレスにする)、\`title\` (ページの見出し。${BROWSER_TITLE_MAX} 字まで。任意)、\`tiles\` (画面の要素。2〜${BROWSER_ITEMS_MAX} 個。{ icon, label (${BROWSER_LABEL_MAX} 字まで) })。例: {"component":"browser","lineId":"w1","url":"example.app/home","title":"ホーム","tiles":[{"icon":"search","label":"検索"},{"icon":"chart","label":"集計"}]}`,
     `  - \`outro\`: \`question\` (視聴者への問いの一文。${QUESTION_MAX} 字まで)。例: {"component":"outro","lineId":"o1","question":"あなたのPCも、参加できますか?"}`,
     `  - \`points\`: \`items\` (要点の語。${POINTS_MAX} 個まで、各 ${POINT_MAX} 字まで)`,
     "- 場面ごとに、画面に出すテロップ `caption` と、その中の光らせる語 `highlights` も入れる。語りの全文は画面に出さない。",
@@ -177,11 +200,38 @@ const SCENE_JSON_SCHEMA = {
           left: { type: "string" },
           right: { type: "string" },
           win: { type: "string", enum: ["left", "right"] },
+          // 前と後 (`beforeafter`) の行
+          before: { type: "string" },
+          after: { type: "string" },
         },
-        required: ["label", "left", "right"],
+        required: ["label"],
       },
     },
     stages: { type: "array", items: ITEM },
+    bars: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { label: { type: "string" }, value: { type: "number" } },
+        required: ["label", "value"],
+      },
+    },
+    better: { type: "string" },
+    lines: { type: "array", items: { type: "string" } },
+    lang: { type: "string" },
+    marks: { type: "array", items: { type: "integer" } },
+    layers: { type: "array", items: ITEM },
+    focus: { type: "integer" },
+    points: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { when: { type: "string" }, label: { type: "string" } },
+        required: ["when", "label"],
+      },
+    },
+    url: { type: "string" },
+    tiles: { type: "array", items: ITEM },
     alerts: {
       type: "array",
       items: {
@@ -339,6 +389,84 @@ function repairScene(raw: Json, lineId: string): unknown {
       const stages = items(raw["stages"], PROCEDURE_STAGES_MAX).flatMap((i) => iconItem(i) ?? []);
       return { component, lineId, stages };
     }
+    case "chart": {
+      const bars = items(raw["bars"], CHART_BARS_MAX).flatMap((bar) => {
+        const label = clip(str(bar["label"]), CHART_LABEL_MAX);
+        const value = bar["value"];
+        if (label === "" || typeof value !== "number" || !Number.isFinite(value) || value < 0)
+          return [];
+        return [{ label, value }];
+      });
+      const better =
+        raw["better"] === "high" || raw["better"] === "low" ? raw["better"] : undefined;
+      return {
+        component,
+        lineId,
+        bars,
+        unit: clip(str(raw["unit"]), LABEL_MAX),
+        ...(better === undefined ? {} : { better }),
+      };
+    }
+    case "snippet": {
+      const lines = (Array.isArray(raw["lines"]) ? raw["lines"] : [])
+        .filter((line): line is string => typeof line === "string")
+        .map((line) => [...line.replace(/\s+$/u, "")].slice(0, SNIPPET_LINE_MAX).join(""))
+        .filter((line) => line.trim() !== "")
+        .slice(0, SNIPPET_LINES_MAX);
+      const marks = [
+        ...new Set(
+          (Array.isArray(raw["marks"]) ? raw["marks"] : []).flatMap((m) => {
+            const i = intIn(m, lines.length - 1);
+            return i === undefined ? [] : [i];
+          }),
+        ),
+      ].slice(0, SNIPPET_MARKS_MAX);
+      const lang = clip(str(raw["lang"]), SNIPPET_LANG_MAX);
+      return {
+        component,
+        lineId,
+        lines,
+        ...(lang === "" ? {} : { lang }),
+        ...(marks.length === 0 ? {} : { marks }),
+      };
+    }
+    case "stack": {
+      const layers = items(raw["layers"], STACK_LAYERS_MAX).flatMap((i) => iconItem(i) ?? []);
+      const focus = intIn(raw["focus"], layers.length - 1);
+      return { component, lineId, layers, ...(focus === undefined ? {} : { focus }) };
+    }
+    case "timeline": {
+      const points = items(raw["points"], TIMELINE_POINTS_MAX).flatMap((point) => {
+        const when = clip(str(point["when"]), TIMELINE_WHEN_MAX);
+        const label = clip(str(point["label"]), LABEL_MAX);
+        return when === "" || label === "" ? [] : [{ when, label }];
+      });
+      return { component, lineId, points };
+    }
+    case "beforeafter": {
+      const rows = items(raw["rows"], BEFORE_AFTER_ROWS_MAX).flatMap((row) => {
+        const label = clip(str(row["label"]), BEFORE_AFTER_LABEL_MAX);
+        const before = clip(str(row["before"]), BEFORE_AFTER_CELL_MAX);
+        const after = clip(str(row["after"]), BEFORE_AFTER_CELL_MAX);
+        return label === "" || before === "" || after === "" ? [] : [{ label, before, after }];
+      });
+      const title = clip(str(raw["title"]), BROWSER_TITLE_MAX);
+      return { component, lineId, rows, ...(title === "" ? {} : { title }) };
+    }
+    case "browser": {
+      const tiles = items(raw["tiles"], BROWSER_ITEMS_MAX).flatMap((tile) => {
+        const label = clip(str(tile["label"]), BROWSER_LABEL_MAX);
+        return label === "" ? [] : [{ icon: resolveIconName(str(tile["icon"])), label }];
+      });
+      const title = clip(str(raw["title"]), BROWSER_TITLE_MAX);
+      return {
+        component,
+        lineId,
+        url: clip(str(raw["url"]), BROWSER_URL_MAX),
+        ...(title === "" ? {} : { title }),
+        tiles,
+      };
+    }
     case "warning": {
       const alerts = items(raw["alerts"], WARNING_ALERTS_MAX).flatMap((alert) => {
         const label = clip(str(alert["label"]), WARNING_LABEL_MAX);
@@ -467,6 +595,7 @@ export function normalizeScenes(
 
   const seen = new Set<string>();
   const scenes: unknown[] = [];
+  let warningsUsed = 0;
   (shorts["scenes"] as unknown[]).forEach((scene, index) => {
     const at = `shorts.scenes.${index}`;
     if (!isObject(scene) || typeof scene["lineId"] !== "string") {
@@ -505,22 +634,38 @@ export function normalizeScenes(
     let reason = `場面 (${JSON.stringify(scene["component"])}) の決まりを満たさない`;
     if (repaired !== undefined && Scene.safeParse(repaired).success) {
       const counter = repaired as Json;
-      const problem =
-        counter["component"] === "counter"
-          ? counterProblem(
+      const isChart = counter["component"] === "chart";
+      const isWarning = counter["component"] === "warning";
+      const problem = isWarning
+        ? warningProblem(line.text, warningsUsed)
+        : isChart
+          ? chartProblem(
               {
-                value: counter["value"] as number,
+                bars: counter["bars"] as { label: string; value: number }[],
                 unit: counter["unit"] as string,
-                chips: counter["chips"] as string[],
               },
               line.text,
             )
-          : undefined;
+          : counter["component"] === "counter"
+            ? counterProblem(
+                {
+                  value: counter["value"] as number,
+                  unit: counter["unit"] as string,
+                  chips: counter["chips"] as string[],
+                },
+                line.text,
+              )
+            : undefined;
       if (problem === undefined) {
+        if (isWarning) warningsUsed++;
         scenes.push(repaired);
         return;
       }
-      reason = `数字の場面 (${String(counter["value"])}): ${problem}`;
+      reason = isWarning
+        ? `警告: ${problem}`
+        : isChart
+          ? `グラフ: ${problem}`
+          : `数字の場面 (${String(counter["value"])}): ${problem}`;
     }
     warnings.push(`${at}: ${reason}ので、要点に替えました`);
     scenes.push({

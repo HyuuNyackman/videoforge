@@ -35,6 +35,28 @@ export const WARNING_ALERTS_MAX = 4;
 export const WARNING_LABEL_MAX = 14;
 export const WARNING_TITLE_MAX = 6;
 
+/** グラフ・コード・積み重ね・年表・前と後・ブラウザの枠の、個数と字数の上限 */
+export const CHART_BARS_MIN = 2;
+export const CHART_BARS_MAX = 5;
+export const CHART_LABEL_MAX = 8;
+export const SNIPPET_LINES_MAX = 6;
+export const SNIPPET_LINE_MAX = 36;
+export const SNIPPET_LANG_MAX = 8;
+export const SNIPPET_MARKS_MAX = 2;
+export const STACK_LAYERS_MIN = 2;
+export const STACK_LAYERS_MAX = 5;
+export const TIMELINE_POINTS_MIN = 2;
+export const TIMELINE_POINTS_MAX = 5;
+export const TIMELINE_WHEN_MAX = 6;
+export const BEFORE_AFTER_ROWS_MAX = 4;
+export const BEFORE_AFTER_LABEL_MAX = 8;
+export const BEFORE_AFTER_CELL_MAX = 10;
+export const BROWSER_ITEMS_MIN = 2;
+export const BROWSER_ITEMS_MAX = 6;
+export const BROWSER_URL_MAX = 24;
+export const BROWSER_TITLE_MAX = 12;
+export const BROWSER_LABEL_MAX = 12;
+
 /** 仕組みの場面: 登場するものと手順の上限、ラベルの字数の上限 */
 export const MECH_ACTORS_MIN = 2;
 export const MECH_ACTORS_MAX = 6;
@@ -108,7 +130,7 @@ export const HookScene = z.object({
   /** グリッチで現れる題 (製品や技術の名前)。無ければ題材の名前 */
   title: z.string().min(1).max(TITLE_MAX).optional(),
   /** 題材の背景の模様。つかみの通信・流れの表現を選ぶ。台本は書かず、描画の入力を作るときに題材から決める */
-  pattern: z.enum(["dots", "shield", "speed", "grid", "network"]).optional(),
+  pattern: z.enum(["dots", "shield", "speed", "grid", "network", "pipeline", "ai"]).optional(),
 });
 
 /** つながりと通信: 中央と周りの節点を線で結び、光の粒が流れる。`reject` は弾く、`merge` は合わせる */
@@ -212,6 +234,96 @@ export const WarningScene = z.object({
   title: z.string().min(1).max(WARNING_TITLE_MAX).optional(),
 });
 
+/** グラフ: 棒が伸びる。数は語りと照らす。良い方の棒が強調される */
+export const ChartScene = z.object({
+  component: z.literal("chart"),
+  bars: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(CHART_LABEL_MAX),
+        value: z.number().finite().nonnegative(),
+      }),
+    )
+    .min(CHART_BARS_MIN)
+    .max(CHART_BARS_MAX),
+  unit: z.string().max(LABEL_MAX),
+  /**
+   * 良い方向。大きいほうが良い (`high`)、小さいほうが良い (`low`)。決めかねるときは書かない (強調しない)。
+   * 強調は、良い方の棒に付く。
+   */
+  better: z.enum(["high", "low"]).optional(),
+});
+
+/** コード: 短い例が打ち込まれ、要所 (`marks`: 行の番号) が光る。記事のコードを写さない、説明のための短い例 */
+export const SnippetScene = z.object({
+  component: z.literal("snippet"),
+  lines: z.array(z.string().min(1).max(SNIPPET_LINE_MAX)).min(1).max(SNIPPET_LINES_MAX),
+  lang: z.string().max(SNIPPET_LANG_MAX).optional(),
+  marks: z
+    .array(
+      z
+        .number()
+        .int()
+        .min(0)
+        .max(SNIPPET_LINES_MAX - 1),
+    )
+    .max(SNIPPET_MARKS_MAX)
+    .optional(),
+});
+
+/** 積み重ね: 層が下から積み上がる (`layers` は下から上)。`focus` の層 (無ければ最後) が光る */
+export const StackScene = z.object({
+  component: z.literal("stack"),
+  layers: z.array(SceneItem).min(STACK_LAYERS_MIN).max(STACK_LAYERS_MAX),
+  focus: z
+    .number()
+    .int()
+    .min(0)
+    .max(STACK_LAYERS_MAX - 1)
+    .optional(),
+});
+
+/** 年表: 時間の線に沿って点が進む。今の点が光る */
+export const TimelineScene = z.object({
+  component: z.literal("timeline"),
+  points: z
+    .array(
+      z.object({
+        when: z.string().min(1).max(TIMELINE_WHEN_MAX),
+        label: z.string().min(1).max(LABEL_MAX),
+      }),
+    )
+    .min(TIMELINE_POINTS_MIN)
+    .max(TIMELINE_POINTS_MAX),
+});
+
+/** 前と後: 画面が切り替わり、変わった所が光る */
+export const BeforeAfterScene = z.object({
+  component: z.literal("beforeafter"),
+  rows: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(BEFORE_AFTER_LABEL_MAX),
+        before: z.string().min(1).max(BEFORE_AFTER_CELL_MAX),
+        after: z.string().min(1).max(BEFORE_AFTER_CELL_MAX),
+      }),
+    )
+    .min(1)
+    .max(BEFORE_AFTER_ROWS_MAX),
+  title: z.string().min(1).max(BROWSER_TITLE_MAX).optional(),
+});
+
+/** ブラウザの枠: 画面風の枠の中に、ツールやサービスの画面の要素 (アイコンと短い文字) を出す */
+export const BrowserScene = z.object({
+  component: z.literal("browser"),
+  url: z.string().min(1).max(BROWSER_URL_MAX),
+  title: z.string().min(1).max(BROWSER_TITLE_MAX).optional(),
+  tiles: z
+    .array(z.object({ icon: Icon, label: z.string().min(1).max(BROWSER_LABEL_MAX) }))
+    .min(BROWSER_ITEMS_MIN)
+    .max(BROWSER_ITEMS_MAX),
+});
+
 /** 数字: 数え上がり、下に文字のチップ */
 export const CounterScene = z.object({
   component: z.literal("counter"),
@@ -244,6 +356,12 @@ export const RenderSceneVisuals = [
   VersusScene,
   ProcedureScene,
   WarningScene,
+  ChartScene,
+  SnippetScene,
+  StackScene,
+  TimelineScene,
+  BeforeAfterScene,
+  BrowserScene,
 ] as const;
 
 export const SCENE_TYPES = [
@@ -255,6 +373,12 @@ export const SCENE_TYPES = [
   "versus",
   "procedure",
   "warning",
+  "chart",
+  "snippet",
+  "stack",
+  "timeline",
+  "beforeafter",
+  "browser",
   "points",
 ] as const;
 export type SceneType = (typeof SCENE_TYPES)[number];
@@ -282,6 +406,12 @@ export const Scene = z.discriminatedUnion("component", [
   VersusScene.extend(OfLine),
   ProcedureScene.extend(OfLine),
   WarningScene.extend(OfLine),
+  ChartScene.extend(OfLine),
+  SnippetScene.extend(OfLine),
+  StackScene.extend(OfLine),
+  TimelineScene.extend(OfLine),
+  BeforeAfterScene.extend(OfLine),
+  BrowserScene.extend(OfLine),
   PointsScene.extend(OfLine),
 ]);
 export type Scene = z.infer<typeof Scene>;
@@ -296,6 +426,12 @@ export const SCENE_COMPONENTS: readonly string[] = [
   "versus",
   "procedure",
   "warning",
+  "chart",
+  "snippet",
+  "stack",
+  "timeline",
+  "beforeafter",
+  "browser",
 ];
 
 /**
@@ -312,6 +448,12 @@ export function sceneToVisual(
   | z.infer<typeof VersusScene>
   | z.infer<typeof ProcedureScene>
   | z.infer<typeof WarningScene>
+  | z.infer<typeof ChartScene>
+  | z.infer<typeof SnippetScene>
+  | z.infer<typeof StackScene>
+  | z.infer<typeof TimelineScene>
+  | z.infer<typeof BeforeAfterScene>
+  | z.infer<typeof BrowserScene>
   | { component: "bullets"; items: string[] }
   | undefined {
   switch (scene.component) {
@@ -345,6 +487,41 @@ export function sceneToVisual(
         component: "warning",
         alerts: scene.alerts,
         ...(scene.title === undefined ? {} : { title: scene.title }),
+      };
+    case "chart":
+      return {
+        component: "chart",
+        bars: scene.bars,
+        unit: scene.unit,
+        ...(scene.better === undefined ? {} : { better: scene.better }),
+      };
+    case "snippet":
+      return {
+        component: "snippet",
+        lines: scene.lines,
+        ...(scene.lang === undefined ? {} : { lang: scene.lang }),
+        ...(scene.marks === undefined ? {} : { marks: scene.marks }),
+      };
+    case "stack":
+      return {
+        component: "stack",
+        layers: scene.layers,
+        ...(scene.focus === undefined ? {} : { focus: scene.focus }),
+      };
+    case "timeline":
+      return { component: "timeline", points: scene.points };
+    case "beforeafter":
+      return {
+        component: "beforeafter",
+        rows: scene.rows,
+        ...(scene.title === undefined ? {} : { title: scene.title }),
+      };
+    case "browser":
+      return {
+        component: "browser",
+        url: scene.url,
+        ...(scene.title === undefined ? {} : { title: scene.title }),
+        tiles: scene.tiles,
       };
     case "points":
       return { component: "bullets", items: scene.items };

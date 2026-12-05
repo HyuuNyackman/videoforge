@@ -44,7 +44,7 @@ describe("normalizeScenes", () => {
         lineId: "sh-hook",
         component: "hook",
         removed: [],
-        lit: Array.from({ length: 9 }, () => ({ icon: "rocket", label: "あ".repeat(30) })),
+        lit: Array.from({ length: 9 }, () => ({ icon: "no-such-icon", label: "あ".repeat(30) })),
       },
     ]);
     const scene = scenesOf(normalizeScenes(raw).value)[0]!;
@@ -217,8 +217,12 @@ describe("プロンプトの場面の説明", () => {
 describe("normalizeScenes: 比べる・手順・警告", () => {
   const caption = "動作確認の台本を短くお見せします";
   const lineIds = ["sh-hook", "sh-outro"];
-  const run = (scene: Record<string, unknown>) => {
+  // 警告の場面は、語りにリスクの語があるときだけ使える。この節の確認は、語りにその語を入れて行う
+  const RISKY = "この更新にはリスクがあるので、動作を確かめましょう。";
+  const run = (scene: Record<string, unknown>, narration = RISKY) => {
     const raw = withScenesRaw([{ lineId: lineIds[0], caption, ...scene }]);
+    const shorts = (raw as { shorts: { hook: { text: string } } }).shorts;
+    shorts.hook = { ...shorts.hook, text: narration };
     const { value, warnings } = normalizeScenes(raw);
     return { scene: scenesOf(value)[0]!, warnings, value };
   };
@@ -285,6 +289,23 @@ describe("normalizeScenes: 比べる・手順・警告", () => {
     expect(procedure.scene["stages"]).toHaveLength(5);
   });
 
+  it("警告は、語りにリスクの語があるときだけ。1 本に 1 回まで", () => {
+    const warning = { component: "warning", alerts: [{ label: "鍵を公開しない" }] };
+    expect(run(warning).scene["component"]).toBe("warning");
+    const plain = run(warning, "気をつけて使いましょう。");
+    expect(plain.scene["component"]).toBe("points");
+    expect(plain.warnings.join()).toContain("リスク");
+    // 2 つめ以降は、リスクの語があっても要点に替える
+    const two = withScenesRaw([
+      { lineId: "sh-hook", caption, ...warning },
+      { lineId: "sh-outro", caption, ...warning },
+    ]) as { shorts: { hook: { text: string }; outro: { text: string } } };
+    two.shorts.hook.text = RISKY;
+    two.shorts.outro.text = "脆弱性にも備えましょう。";
+    const out = scenesOf(normalizeScenes(two).value);
+    expect(out.map((x) => x["component"])).toEqual(["warning", "points"]);
+  });
+
   it("崩れたデータは、要点に落とす", () => {
     for (const bad of [
       { component: "versus", left: { icon: "x", label: "新" }, rows: [] },
@@ -304,7 +325,7 @@ describe("normalizeScenes: 仕組み (mechanism)", () => {
   const actors = [
     { id: "srv", icon: "server", label: "サーバー", group: 0 },
     { id: "pc1", icon: "laptop", label: "PC1", group: 1 },
-    { id: "pc2", icon: "rocket", label: "とても長いラベルの名前", group: 1 },
+    { id: "pc2", icon: "no-such-icon", label: "とても長いラベルの名前", group: 1 },
   ];
   const steps = [
     {

@@ -145,19 +145,8 @@
       },
       {
         "lineId": "bd-l1",
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "zap",
-            "label": "電源の容量を確認"
-          },
-          {
-            "icon": "alert",
-            "label": "冷却を十分にとる"
-          }
-        ],
-        "caption": "発熱に注意",
-        "highlights": []
+        "component": "points",
+        "items": ["電源の容量を確認", "冷却を十分にとる"]
       },
       {
         "lineId": "sh-outro",

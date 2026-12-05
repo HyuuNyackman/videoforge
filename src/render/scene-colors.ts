@@ -33,13 +33,18 @@ export function paletteFor(topicName: string): ScenePalette {
 }
 
 /** 題材の背景の模様 */
-export type BackdropPattern = "dots" | "shield" | "speed" | "grid" | "network";
+export type BackdropPattern = "dots" | "shield" | "speed" | "grid" | "network" | "pipeline" | "ai";
 
 const PATTERN_WORDS: readonly (readonly [BackdropPattern, RegExp])[] = [
   [
     "shield",
     /安全|セキュリティ|脆弱|攻撃|認証|暗号|鍵|権限|漏洩|漏れ|悪意|マルウェア|security|auth|vulnerab|crypto/i,
   ],
+  [
+    "pipeline",
+    /CI|自動化|ビルド|デプロイ|パイプライン|ワークフロー|リリース作業|pipeline|workflow|deploy/u,
+  ],
+  ["ai", /(?<![A-Za-z])AI(?![a-z])|モデル|推論|生成|LLM|機械学習|学習|inference/u],
   ["network", /ネットワーク|通信|分散|つながり|接続|P2P|network|distributed/i],
   ["speed", /速|高速|パフォーマンス|軽量|レイテンシ|起動|ビルド|fast|speed|perf|latency/i],
   ["grid", /データ|DB|ベース|ストレージ|テーブル|SQL|ログ|data|storage|table/i],
@@ -58,6 +63,8 @@ export const BACKDROP_ICONS: Record<BackdropPattern, readonly string[]> = {
   speed: ["zap", "clock", "cpu", "terminal"],
   grid: ["database", "chart", "file", "folder"],
   network: ["network", "globe", "server", "wifi", "cloud"],
+  pipeline: ["git-branch", "git-merge", "check", "package", "terminal"],
+  ai: ["bot", "brain", "message", "cpu", "zap"],
   dots: ["code", "terminal", "cpu", "package"],
 };
 
