@@ -14,15 +14,7 @@ import {
   versusWinner,
   warningTiming,
 } from "./scene-timing.js";
-import {
-  PROCEDURE_PALETTES,
-  VERSUS_PALETTES,
-  pickIndex,
-  procedureVariant,
-  seedOf,
-  versusVariant,
-  warningVariant,
-} from "./scene-variants.js";
+import { pickIndex, seedOf, versusVariant, warningVariant } from "./scene-variants.js";
 import { buildSfxCues } from "./sfx.js";
 import { timelineSceneEvents } from "./scene-timing.js";
 import { sanitizeRenderInput } from "./text.js";
@@ -135,26 +127,49 @@ describe("手順", () => {
     expect(events.filter((e) => e.kind === "arrowGo")).toHaveLength(4);
   });
 
-  it("縦の画面は縦に、横の画面は横に並べ、どちらも領域に収まる", () => {
-    for (const zigzag of [false, true]) {
-      for (const count of [2, 3, 5]) {
-        for (const [w, h, horizontal] of [
-          [940, 1100, false],
-          [1700, 800, true],
-        ] as const) {
-          const L = procedureLayout(w, h, count, zigzag);
-          expect(L.horizontal).toBe(horizontal);
-          expect(L.cards).toHaveLength(count);
-          expect(L.arrows).toHaveLength(count - 1);
-          for (const r of L.cards) {
-            expect(r.x).toBeGreaterThanOrEqual(-0.001);
-            expect(r.x + r.width).toBeLessThanOrEqual(w + 0.001);
-            expect(r.y).toBeGreaterThanOrEqual(-0.001);
-            expect(r.y + r.height).toBeLessThanOrEqual(h + 0.001);
-          }
+  it("縦の画面は縦にまっすぐ、横の画面は横に並べ、どちらも領域に収まる", () => {
+    for (const count of [2, 3, 5]) {
+      for (const [w, h, horizontal] of [
+        [940, 1100, false],
+        [940, 1500, false],
+        [1700, 800, true],
+      ] as const) {
+        const L = procedureLayout(w, h, count);
+        expect(L.horizontal).toBe(horizontal);
+        expect(L.folded).toBe(false);
+        expect(L.cards).toHaveLength(count);
+        expect(L.arrows).toHaveLength(count - 1);
+        for (const r of L.cards) {
+          expect(r.x).toBeGreaterThanOrEqual(-0.001);
+          expect(r.x + r.width).toBeLessThanOrEqual(w + 0.001);
+          expect(r.y).toBeGreaterThanOrEqual(-0.001);
+          expect(r.y + r.height).toBeLessThanOrEqual(h + 0.001);
         }
+        // 縦のときは、段が同じ x にそろう (斜めにずらさない)
+        if (!horizontal) expect(new Set(L.cards.map((c) => c.x)).size).toBe(1);
       }
     }
+  });
+
+  it("縦に収まらないときだけ、Z に折る (2 列で、行ごとに下へ)", () => {
+    const L = procedureLayout(600, 700, 5);
+    expect(L.folded).toBe(true);
+    expect(L.cards[0]!.x).toBeLessThan(L.cards[1]!.x);
+    expect(L.cards[2]!.x).toBe(L.cards[0]!.x);
+    expect(L.cards[2]!.y).toBeGreaterThan(L.cards[0]!.y);
+    for (const r of L.cards) {
+      expect(r.x + r.width).toBeLessThanOrEqual(600.001);
+      expect(r.y + r.height).toBeLessThanOrEqual(700.001);
+    }
+    expect(L.arrows).toHaveLength(4);
+  });
+
+  it("領域が広いと、図は大きくなる (上限あり)", () => {
+    const tall = procedureLayout(940, 1500, 5).cards[0]!.height;
+    const short = procedureLayout(940, 1100, 5).cards[0]!.height;
+    expect(tall).toBeGreaterThan(short);
+    expect(versusLayout(940, 1500, 3).scale).toBeGreaterThan(versusLayout(940, 800, 3).scale);
+    expect(versusLayout(940, 4000, 3).scale).toBeLessThanOrEqual(1.3);
   });
 });
 
@@ -220,24 +235,18 @@ describe("主役の動きの決まり", () => {
 describe("題材ごとの見せ方の違い", () => {
   it("同じ中身なら、何度でも同じ見た目になる", () => {
     expect(versusVariant(versus)).toEqual(versusVariant(structuredClone(versus)));
-    expect(procedureVariant(procedure)).toEqual(procedureVariant(structuredClone(procedure)));
     expect(warningVariant(warning)).toEqual(warningVariant(structuredClone(warning)));
   });
 
-  it("中身が違えば、見た目はばらける (範囲の中の、すべての選択肢が出る)", () => {
+  it("中身が違えば、配置の違いはばらける。色は変えない", () => {
     const labels = Array.from({ length: 80 }, (_, i) => `題材${i}`);
-    const palettes = new Set(
-      labels.map((l) => versusVariant({ ...versus, left: item(l) }).palette),
-    );
-    expect(palettes.size).toBe(VERSUS_PALETTES);
-    const procedures = labels.map((l) =>
-      procedureVariant({ ...procedure, stages: [item(l), item("x")] }),
-    );
-    expect(new Set(procedures.map((v) => v.palette)).size).toBe(PROCEDURE_PALETTES);
-    expect(new Set(procedures.map((v) => v.zigzag))).toEqual(new Set([true, false]));
-    const warnings = labels.map((l) => warningVariant({ ...warning, alerts: [{ label: l }] }));
-    expect(new Set(warnings.map((v) => v.accent))).toEqual(new Set(["red", "ember"]));
-    expect(new Set(warnings.map((v) => v.frame))).toEqual(new Set(["stripes", "brackets"]));
+    const entries = labels.map((l) => versusVariant({ ...versus, left: item(l) }).entry);
+    expect(new Set(entries)).toEqual(new Set(["slide", "rise"]));
+    const frames = labels.map((l) => warningVariant({ ...warning, alerts: [{ label: l }] }).frame);
+    expect(new Set(frames)).toEqual(new Set(["stripes", "brackets"]));
+    // 色の項目は持たない (警告は常に赤、そのほかは動画の主色)
+    expect(Object.keys(warningVariant(warning))).toEqual(["frame"]);
+    expect(Object.keys(versusVariant(versus))).toEqual(["entry"]);
   });
 
   it("選ぶ項目の名前が違えば、独立に決まる。種は範囲に収まる", () => {

@@ -1,5 +1,5 @@
 /** 行頭に置かない文字 (句読点・閉じ括弧・長音など) */
-const NO_LINE_START =
+export const NO_LINE_START =
   /^[、。，．,.!?！？…：:；;）」』】〉》〕］｝)\]}ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ]/u;
 /** 行末に置かない文字 (開き括弧) */
 const NO_LINE_END = /[（「『【〈《〔［｛([{]$/u;
@@ -87,6 +87,42 @@ function glueCompounds(parts: string[]): string[] {
   return glued;
 }
 
+/** 文節の終わりになる助詞 */
+const PARTICLES = new Set([
+  "の",
+  "は",
+  "が",
+  "を",
+  "に",
+  "で",
+  "と",
+  "も",
+  "へ",
+  "や",
+  "から",
+  "まで",
+  "より",
+  "など",
+  "って",
+  "ので",
+  "けど",
+]);
+
+/** 語の並びを、助詞の後ろで分ける */
+function splitAfterParticles(parts: string[]): string[] {
+  const out: string[] = [];
+  let current = "";
+  for (const part of parts) {
+    current += part;
+    if (PARTICLES.has(part)) {
+      out.push(current);
+      current = "";
+    }
+  }
+  if (current !== "") out.push(current);
+  return out;
+}
+
 /** 文節の近似: ひらがなで始まる語 (助詞・活用語尾) は、前の語にくっつける */
 function phrases(parts: string[], maxWidth: number): string[] {
   const groups: string[][] = [];
@@ -95,8 +131,26 @@ function phrases(parts: string[], maxWidth: number): string[] {
     if (last && /^\p{Script=Hiragana}/u.test(part)) last.push(part);
     else groups.push([part]);
   }
-  // 上限より長くなる塊 (ひらがなが続く文など) は、語ごとに戻す
-  return groups.flatMap((g) => (textWidth(g.join("")) > maxWidth ? g : [g.join("")]));
+  // 上限より長くなる塊 (ひらがなが続く文など) は、助詞の後ろで分ける。分けても入りきらない塊は、語ごとに戻す
+  return groups.flatMap((g) => {
+    if (textWidth(g.join("")) <= maxWidth) return [g.join("")];
+    const pieces = splitAfterParticles(g);
+    return pieces.flatMap((piece) => (textWidth(piece) > maxWidth ? piecesOf(g, piece) : [piece]));
+  });
+}
+
+/** 助詞の後ろで分けた塊 `piece` を、元の語 (`g` のうち、その塊に入る語) に戻す */
+function piecesOf(g: string[], piece: string): string[] {
+  const words: string[] = [];
+  let joined = "";
+  for (const word of g) {
+    if (joined.length >= piece.length) break;
+    if (piece.startsWith(joined) && piece.slice(joined.length).startsWith(word)) {
+      words.push(word);
+      joined += word;
+    }
+  }
+  return words;
 }
 
 /**

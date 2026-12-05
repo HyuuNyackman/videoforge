@@ -19,12 +19,14 @@ import {
   type Rect,
 } from "../layout.js";
 import type { Bgm, RenderInput, Timeline } from "../schema.js";
+import { lookOf, withTopicLook } from "../scene-look.js";
 import { hasScenes, timelineSceneEvents } from "../scene-timing.js";
 import { SFX_SECONDS, buildSfxCues, speechFrameRanges, type SfxCue } from "../sfx.js";
 import { sanitizeRenderInput } from "../text.js";
 import { NEON_THEME, pickTheme } from "../theme.js";
 import { Caption } from "./caption.js";
-import { DotField, SceneMotion } from "./motion.js";
+import { DotField, PatternLayer, SceneMotion } from "./motion.js";
+import { LookProvider, useLook } from "./palette.js";
 import { C, alpha } from "./neon.js";
 import { SFX_URLS } from "./sfx.js";
 import { SIZES, background, type Layout } from "./style.js";
@@ -124,12 +126,27 @@ function Backdrop({
   width,
   height,
   frozen,
+  emphasis,
 }: {
   width: number;
   height: number;
   frozen: readonly [number, number][];
+  /** 背景の模様を強める区間 (締め) */
+  emphasis: readonly [number, number][];
 }) {
   const frame = useCurrentFrame();
+  // 模様は、ふだんは弱く、締めの区間では強くする
+  const strength = emphasis.reduce(
+    (best, [from, to]) =>
+      Math.max(
+        best,
+        interpolate(frame, [from, from + 20, to], [0.5, 1, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        }),
+      ),
+    0.5,
+  );
   const stopped = frozen.reduce(
     (sum, [from, to]) => sum + Math.max(0, Math.min(frame, to) - from),
     0,
@@ -140,6 +157,7 @@ function Backdrop({
         background: `radial-gradient(ellipse 85% 62% at 50% 40%, ${C.glow} 0%, ${C.bg} 100%)`,
       }}
     >
+      <PatternLayer width={width} height={height} t={frame - stopped} strength={strength} />
       <DotField width={width} height={height} t={frame - stopped} />
     </AbsoluteFill>
   );
@@ -148,6 +166,7 @@ function Backdrop({
 /** 走査線と、ゆっくり流れる明るい帯、周辺の暗がり */
 function Scanlines({ height }: { height: number }) {
   const frame = useCurrentFrame();
+  const look = useLook();
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       <AbsoluteFill
@@ -163,7 +182,7 @@ function Scanlines({ height }: { height: number }) {
           width: "100%",
           height: 220,
           top: ((frame * 7) % (height + 500)) - 300,
-          background: `linear-gradient(180deg, transparent, ${alpha(C.cyan, 0.05)}, transparent)`,
+          background: `linear-gradient(180deg, transparent, ${alpha(look.main, 0.05)}, transparent)`,
         }}
       />
       <AbsoluteFill
@@ -199,9 +218,12 @@ export function VideoComposition({
   // 画面に出す文字から、文字参照やタグなどのマークアップを取り除く
   const input = sanitizeRenderInput(rawInput);
   const layout: Layout = format === "landscape" ? "landscape" : "portrait";
-  const timeline = timelineOf(input, format);
+  const rawTimeline = timelineOf(input, format);
   // 場面の型を使う Shorts は、ネオン HUD の見た目にする
-  const neon = format === "shorts" && hasScenes(timeline);
+  const neon = format === "shorts" && hasScenes(rawTimeline);
+  // 題材から、動画の主色・背景の模様と、つかみ・締めの題の言葉を決める
+  const look = lookOf(input.topic);
+  const timeline = neon ? withTopicLook(rawTimeline, look) : rawTimeline;
   const theme = neon ? NEON_THEME : pickTheme(input.theme, input.topic.title);
   const s = SIZES[layout];
   // 効果音は、場面の型を使う Shorts にだけ付ける (横の本編にはまだ場面の型が無い)
@@ -212,7 +234,8 @@ export function VideoComposition({
           ...input.sfx,
         })
       : [];
-  const showText = input.subtitles !== false;
+  // 字幕・テロップの帯: 場面の Shorts は既定で出さない (画面だけで分かるようにする)。入力で戻せる
+  const showText = input.subtitles ?? !neon;
   const captions = timeline.segments.flatMap((segment) =>
     segment.lines.flatMap((line) => (line.caption === undefined ? [] : [line.caption])),
   );
@@ -221,129 +244,142 @@ export function VideoComposition({
       ? undefined
       : captionBandHeight(maxCaptionRows(captions, CANVAS[layout].width - s.pad * 2));
   return (
-    <AbsoluteFill style={background(theme)}>
-      {neon ? (
-        <Backdrop
-          width={CANVAS[layout].width}
-          height={CANVAS[layout].height}
-          frozen={timeline.segments.flatMap((segment, i) => {
-            if (segment.visual?.component !== "counter") return [];
-            const span = segmentSpan(segment);
-            const next = timeline.segments[i + 1];
-            const end =
-              next === undefined ? span.from + span.durationInFrames : segmentSpan(next).from;
-            return [[span.from, end] as [number, number]];
-          })}
-        />
-      ) : null}
-      {input.bgm ? <Background bgm={input.bgm} /> : null}
-      {sfxCues.length > 0 ? <SoundEffects cues={sfxCues} /> : null}
-      {timeline.segments.map((segment, segmentIndex) => {
-        const span = segmentSpan(segment);
-        // 場面の Shorts は、次の区間が始まるまで、いまの場面を出し続ける (区間の間に空白を出さない)
-        const next = timeline.segments[segmentIndex + 1];
-        const extend =
-          neon && next !== undefined
-            ? Math.max(0, segmentSpan(next).from - (span.from + span.durationInFrames))
-            : 0;
-        const subtitleLines = Math.max(
-          1,
-          ...segment.lines.map((line) => subtitleRows(line.text, layout).length),
-        );
-        const place = segmentLayout({
-          layout,
-          kind: panelKind(segment.visual),
-          heading: segment.heading,
-          subtitleLines,
-          ...(bandHeight === undefined ? {} : { subtitleHeight: bandHeight }),
-        });
-        return (
-          <Sequence
-            key={segment.id}
-            from={span.from}
-            durationInFrames={span.durationInFrames + extend}
-          >
-            <AbsoluteFill>
-              {place.heading === null ? null : (
+    <LookProvider value={look}>
+      <AbsoluteFill style={background(theme)}>
+        {neon ? (
+          <Backdrop
+            width={CANVAS[layout].width}
+            height={CANVAS[layout].height}
+            emphasis={timeline.segments.flatMap((segment) =>
+              segment.visual?.component === "outro"
+                ? [
+                    [
+                      segmentSpan(segment).from,
+                      segmentSpan(segment).from + segmentSpan(segment).durationInFrames,
+                    ] as [number, number],
+                  ]
+                : [],
+            )}
+            frozen={timeline.segments.flatMap((segment, i) => {
+              if (segment.visual?.component !== "counter") return [];
+              const span = segmentSpan(segment);
+              const next = timeline.segments[i + 1];
+              const end =
+                next === undefined ? span.from + span.durationInFrames : segmentSpan(next).from;
+              return [[span.from, end] as [number, number]];
+            })}
+          />
+        ) : null}
+        {input.bgm ? <Background bgm={input.bgm} /> : null}
+        {sfxCues.length > 0 ? <SoundEffects cues={sfxCues} /> : null}
+        {timeline.segments.map((segment, segmentIndex) => {
+          const span = segmentSpan(segment);
+          // 場面の Shorts は、次の区間が始まるまで、いまの場面を出し続ける (区間の間に空白を出さない)
+          const next = timeline.segments[segmentIndex + 1];
+          const extend =
+            neon && next !== undefined
+              ? Math.max(0, segmentSpan(next).from - (span.from + span.durationInFrames))
+              : 0;
+          const subtitleLines = Math.max(
+            1,
+            ...segment.lines.map((line) => subtitleRows(line.text, layout).length),
+          );
+          const place = segmentLayout({
+            layout,
+            kind: panelKind(segment.visual),
+            heading: segment.heading,
+            subtitleLines,
+            ...(showText ? {} : { noSubtitle: true }),
+            ...(bandHeight === undefined ? {} : { subtitleHeight: bandHeight }),
+          });
+          return (
+            <Sequence
+              key={segment.id}
+              from={span.from}
+              durationInFrames={span.durationInFrames + extend}
+            >
+              <AbsoluteFill>
+                {place.heading === null ? null : (
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: place.heading.x,
+                      top: place.heading.y,
+                      width: place.heading.width,
+                      fontSize: s.heading,
+                      lineHeight: HEADING_LINE_HEIGHT,
+                      fontWeight: 800,
+                      color: theme.accent,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {place.headingRows.map((row, i) => (
+                      <div key={i}>{row}</div>
+                    ))}
+                  </div>
+                )}
                 <div
                   style={{
                     position: "absolute",
-                    left: place.heading.x,
-                    top: place.heading.y,
-                    width: place.heading.width,
-                    fontSize: s.heading,
-                    lineHeight: HEADING_LINE_HEIGHT,
-                    fontWeight: 800,
-                    color: theme.accent,
-                    whiteSpace: "nowrap",
+                    left: place.panel.x,
+                    top: place.panel.y,
+                    width: place.panel.width,
+                    height: place.panel.height,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "center",
                   }}
                 >
-                  {place.headingRows.map((row, i) => (
-                    <div key={i}>{row}</div>
-                  ))}
+                  <SceneMotion visual={neon ? segment.visual : undefined} area={place.panel}>
+                    <VisualView
+                      visual={segment.visual}
+                      topic={input.topic}
+                      theme={theme}
+                      layout={layout}
+                      area={place.panel}
+                      frames={span.durationInFrames}
+                    />
+                  </SceneMotion>
                 </div>
-              )}
-              <div
-                style={{
-                  position: "absolute",
-                  left: place.panel.x,
-                  top: place.panel.y,
-                  width: place.panel.width,
-                  height: place.panel.height,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "center",
-                }}
-              >
-                <SceneMotion visual={neon ? segment.visual : undefined} area={place.panel}>
-                  <VisualView
-                    visual={segment.visual}
-                    topic={input.topic}
-                    theme={theme}
-                    layout={layout}
-                    area={place.panel}
-                    frames={span.durationInFrames}
-                  />
-                </SceneMotion>
-              </div>
-            </AbsoluteFill>
-            {segment.lines.map((line) => {
-              const lineSpan = lineSpanInSegment(segment, line);
-              return (
-                <Fragment key={line.id}>
-                  <Sequence from={lineSpan.from} durationInFrames={lineSpan.durationInFrames}>
-                    <Html5Audio src={staticFile(`audio/${line.id}.wav`)} />
-                  </Sequence>
-                  {!showText ? null : (
-                    // 字幕とテロップは、次の区間が始まるまで出し続ける
-                    <Sequence
-                      from={lineSpan.from}
-                      durationInFrames={lineSpan.durationInFrames + extend}
-                    >
-                      {line.caption === undefined ? (
-                        <Subtitle
-                          text={line.text}
-                          layout={layout}
-                          color={theme.text}
-                          area={place.subtitle}
-                        />
-                      ) : (
-                        <Caption
-                          caption={line.caption}
-                          highlights={line.highlights ?? []}
-                          area={place.subtitle}
-                        />
-                      )}
+              </AbsoluteFill>
+              {segment.lines.map((line) => {
+                const lineSpan = lineSpanInSegment(segment, line);
+                return (
+                  <Fragment key={line.id}>
+                    <Sequence from={lineSpan.from} durationInFrames={lineSpan.durationInFrames}>
+                      <Html5Audio src={staticFile(`audio/${line.id}.wav`)} />
                     </Sequence>
-                  )}
-                </Fragment>
-              );
-            })}
-          </Sequence>
-        );
-      })}
-      {neon ? <Scanlines height={CANVAS[layout].height} /> : null}
-      <Progress total={timelineFrames(timeline)} color={theme.accent} />
-    </AbsoluteFill>
+                    {!showText ? null : (
+                      // 字幕とテロップは、次の区間が始まるまで出し続ける
+                      <Sequence
+                        from={lineSpan.from}
+                        durationInFrames={lineSpan.durationInFrames + extend}
+                      >
+                        {line.caption === undefined ? (
+                          <Subtitle
+                            text={line.text}
+                            layout={layout}
+                            color={theme.text}
+                            area={place.subtitle}
+                          />
+                        ) : (
+                          <Caption
+                            caption={line.caption}
+                            highlights={line.highlights ?? []}
+                            area={place.subtitle}
+                          />
+                        )}
+                      </Sequence>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </Sequence>
+          );
+        })}
+        {neon ? <Scanlines height={CANVAS[layout].height} /> : null}
+        <Progress total={timelineFrames(timeline)} color={neon ? look.main : theme.accent} />
+      </AbsoluteFill>
+    </LookProvider>
   );
 }

@@ -79,20 +79,11 @@
       {
         "lineId": "sh-hook",
         "component": "hook",
-        "removed": [
-          {
-            "icon": "server",
-            "label": "専用のサーバー"
-          }
-        ],
+        "removed": [],
         "lit": [
           {
             "icon": "file",
             "label": "ファイル 1 つ"
-          },
-          {
-            "icon": "database",
-            "label": "全部入り"
           }
         ],
         "title": "MiniDB",

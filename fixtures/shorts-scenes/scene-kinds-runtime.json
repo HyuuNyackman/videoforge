@@ -79,20 +79,11 @@
       {
         "lineId": "sh-hook",
         "component": "hook",
-        "removed": [
-          {
-            "icon": "clock",
-            "label": "長い起動"
-          }
-        ],
+        "removed": [],
         "lit": [
           {
             "icon": "zap",
             "label": "すぐ起動"
-          },
-          {
-            "icon": "package",
-            "label": "1 つで動く"
           }
         ],
         "title": "Bolt",
@@ -187,8 +178,8 @@
     ]
   },
   "metadata": {
-    "title": "新しい実行環境 Bolt を従来と比べる",
-    "shortsTitle": "新しい実行環境 Bolt を従来と比べる (Shorts)",
+    "title": "起動が速い新しい実行環境 Bolt を従来と比べる",
+    "shortsTitle": "起動が速い新しい実行環境 Bolt を従来と比べる (Shorts)",
     "summary": "新旧の実行環境を比べ、導入の手順と注意点を並べる、動作確認用の台本です。",
     "tags": ["サンプル"]
   }

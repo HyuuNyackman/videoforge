@@ -136,10 +136,9 @@ async function main(): Promise<void> {
       }
     }
   }
-  // つかみの × (付いて 1 秒あと)・題 (出た直後と、1.5 秒あと)・数え上がりの終わりの静止画
+  // つかみの題 (出た直後と、1.5 秒あと)・数え上がりの終わりの静止画
   for (const event of timelineSceneEvents(timeline)) {
     const name = `${event.segmentId}-${event.kind}`;
-    if (event.kind === "cross" && event.index === 0) await still(event.frame + 30, `${name}.png`);
     if (event.kind === "titleGlitch") {
       await still(event.frame + 8, `${name}.png`);
       await still(event.frame + 45, `${name}-late.png`);

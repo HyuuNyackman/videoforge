@@ -756,6 +756,14 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "minLength": 1,
                     "type": "string",
                   },
+                  "ring": {
+                    "type": "boolean",
+                  },
+                  "title": {
+                    "maxLength": 16,
+                    "minLength": 1,
+                    "type": "string",
+                  },
                 },
                 "required": [
                   "component",

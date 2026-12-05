@@ -24,10 +24,9 @@ export function pickIndex(seed: number, salt: number, count: number): number {
 
 type Visual<K extends string> = Extract<RenderVisual, { component: K }>;
 
-/** 比べるの色の組の数。左と右で別の色になる */
-export const VERSUS_PALETTES = 3;
+// 色は、動画の主色 (`scene-colors.ts`) にそろえるので、ここでは変えない。変えるのは、配置と動きの向きだけ。
+
 export interface VersusVariant {
-  palette: number;
   /** 行の入り方。横から滑り込む (`slide`) か、下からせり上がる (`rise`) か */
   entry: "slide" | "rise";
 }
@@ -38,39 +37,15 @@ export function versusVariant(visual: Visual<"versus">): VersusVariant {
     visual.right.label,
     ...visual.rows.flatMap((row) => [row.label, row.left, row.right]),
   ]);
-  return {
-    palette: pickIndex(seed, 0, VERSUS_PALETTES),
-    entry: pickIndex(seed, 1, 2) === 0 ? "slide" : "rise",
-  };
-}
-
-/** 手順の色の数 */
-export const PROCEDURE_PALETTES = 4;
-export interface ProcedureVariant {
-  palette: number;
-  /** 縦に並べるとき、段を左右に振る (ジグザグ) か、まっすぐ並べるか */
-  zigzag: boolean;
-}
-
-export function procedureVariant(visual: Visual<"procedure">): ProcedureVariant {
-  const seed = seedOf(visual.stages.map((stage) => stage.label));
-  return {
-    palette: pickIndex(seed, 0, PROCEDURE_PALETTES),
-    zigzag: pickIndex(seed, 1, 2) === 0,
-  };
+  return { entry: pickIndex(seed, 1, 2) === 0 ? "slide" : "rise" };
 }
 
 export interface WarningVariant {
-  /** 警告の色。赤 (`red`) か、橙がかった赤 (`ember`) か */
-  accent: "red" | "ember";
-  /** 枠の飾り。斜めの縞 (`stripes`) か、四隅の括弧 (`brackets`) か */
+  /** 枠の飾り。斜めの縞 (`stripes`) か、四隅の括弧 (`brackets`) か。色は、警告なので常に赤 */
   frame: "stripes" | "brackets";
 }
 
 export function warningVariant(visual: Visual<"warning">): WarningVariant {
   const seed = seedOf([visual.title ?? "", ...visual.alerts.map((alert) => alert.label)]);
-  return {
-    accent: pickIndex(seed, 0, 2) === 0 ? "red" : "ember",
-    frame: pickIndex(seed, 1, 2) === 0 ? "stripes" : "brackets",
-  };
+  return { frame: pickIndex(seed, 1, 2) === 0 ? "stripes" : "brackets" };
 }

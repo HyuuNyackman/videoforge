@@ -1,5 +1,4 @@
 import { random, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { wrapToWidth } from "../fit.js";
 import type { Rect } from "../layout.js";
 import type { RenderVisual } from "../schema.js";
 import { hookLayout, networkLayout, outroRing, wrapChips, type Pt } from "../scene-layout.js";
@@ -11,8 +10,8 @@ import {
   REJECT_AT,
   REJECT_MARKS,
   REJECT_REACH,
+  OUTRO_TITLE_IN,
   TITLE_GLITCH_FRAMES,
-  VANISH_FRAMES,
   counterTiming,
   hookTiming,
   networkTiming,
@@ -20,7 +19,8 @@ import {
 } from "../scene-timing.js";
 import { textWidth } from "../subtitle.js";
 import { Icon } from "./icons.js";
-import { C, FLOW_COLORS, GROUP_COLORS, alpha, boxGlow } from "./neon.js";
+import { C, alpha, boxGlow, flowColors, groupColors } from "./neon.js";
+import { useLook } from "./palette.js";
 import {
   Bloom,
   CenterText,
@@ -76,6 +76,7 @@ function GlitchTitle({
   local: number;
   scale: number;
 }) {
+  const look = useLook();
   if (local < 0) return null;
   const frame = local;
   // 題のグリッチは、出るときの 1 回だけ。そのあとは動かさない
@@ -122,20 +123,20 @@ function GlitchTitle({
         height: rect.height,
         opacity: show,
         boxSizing: "border-box",
-        border: `3px solid ${alpha(C.cyan, 0.7 + 0.3 * breathe)}`,
+        border: `3px solid ${alpha(look.main, 0.7 + 0.3 * breathe)}`,
         background: alpha(C.bg, 0.82),
-        boxShadow: `0 0 ${50 + 40 * breathe}px ${alpha(C.cyan, 0.45)}, inset 0 0 40px ${alpha(C.magenta, 0.2)}`,
+        boxShadow: `0 0 ${50 + 40 * breathe}px ${alpha(look.main, 0.45)}, inset 0 0 40px ${alpha(look.sub, 0.2)}`,
         overflow: "hidden",
       }}
     >
       <Bloom
         at={{ x: rect.width / 2, y: rect.height / 2 }}
         radius={rect.width * 0.55}
-        color={C.cyan}
+        color={look.main}
         strength={0.35 + 0.15 * breathe}
       />
-      {layer(C.magenta, split, { mixBlendMode: "screen" })}
-      {layer(C.cyan, -split, { mixBlendMode: "screen" })}
+      {layer(look.sub, split, { mixBlendMode: "screen" })}
+      {layer(look.main, -split, { mixBlendMode: "screen" })}
       <div
         style={{
           position: "absolute",
@@ -222,114 +223,38 @@ export function Tile({
   );
 }
 
-export function HookScene({ visual, area, n }: SceneProps<Hook>) {
+export function HookScene({ visual, area }: SceneProps<Hook>) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const t = hookTiming(visual, n);
-  const L = hookLayout(
-    area.width,
-    area.height,
-    visual.removed.length,
-    visual.lit.length,
-    visual.title !== undefined,
-  );
+  const look = useLook();
+  const t = hookTiming();
+  // 補助は 1 つだけ。題が無いとき (描画の入力を作るときに題材の名前を入れる) でも、題と補助は重ならない
+  const support = visual.lit[0];
+  const L = hookLayout(area.width, area.height, support !== undefined);
   const enter = prog(frame, 0, 8);
-  // 題が出たら、題が主役。ほかのものは少し弱める
-  const titleFocus = t.title === undefined ? 0 : prog(frame, t.title, t.title + 8);
-  const dim = dimmedOpacity(titleFocus);
+  // 題が出たら題が主役。補助は、題が出てから灯る
+  const k = Math.min(1, springAt(frame, fps, t.support, 9, 190));
+  const flash = hump(prog(frame, t.support - 2, t.support + 14));
   return (
     <Stage area={area}>
-      {visual.removed.map((item, i) => {
-        const rect = L.removed[i]!;
-        const crossAt = t.cross[i] ?? 0;
-        const x = springAt(frame, fps, crossAt, 8, 260);
-        // × が付いてから 1.5 秒以上は残し、題が出たあとで、順に消える
-        const vanishAt = t.vanish[i] ?? 0;
-        const out = prog(frame, vanishAt, vanishAt + VANISH_FRAMES, easeOut);
-        const shake = frame >= crossAt && out < 1 ? Math.sin(frame * 2.4) * 6 * (1 - out) : 0;
-        const crossed = x > 0.1;
-        const col = crossed ? C.muted : C.cyan;
-        const size = Math.min(rect.width, rect.height);
-        return (
-          <div
-            key={i}
-            style={{
-              opacity: enter * (1 - out) * dim,
-              transform: `translate(${shake}px, 0) scale(${1 - 0.3 * out})`,
-              transformOrigin: `${rect.x + rect.width / 2}px ${rect.y + rect.height / 2}px`,
-            }}
-          >
-            <Tile
-              rect={rect}
-              icon={item.icon}
-              label={item.label}
-              color={col}
-              iconSize={Math.round(rect.height * 0.42)}
-              labelSize={fitSize(item.label, rect.width - 24, 34 * L.scale)}
-              layout="column"
-            />
-            {x > 0.01 && (
-              <div
-                style={{
-                  position: "absolute",
-                  left: rect.x + rect.width / 2 - size * 0.55,
-                  top: rect.y + rect.height / 2 - size * 0.55,
-                  transform: `scale(${x})`,
-                }}
-              >
-                <Icon name="x" size={size * 1.1} color={C.red} glow strokeWidth={2.4} />
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {L.arrow !== null && (
-        <svg
-          width={area.width}
-          height={area.height}
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            opacity: prog(frame, t.lit[0] ?? 6, (t.lit[0] ?? 6) + 8) * dim,
-          }}
-        >
-          {[0, 1].map((k) => (
-            <polyline
-              key={k}
-              points={`${L.arrow!.x - 30},${L.arrow!.y - 14 + k * 18} ${L.arrow!.x},${L.arrow!.y + 6 + k * 18} ${L.arrow!.x + 30},${L.arrow!.y - 14 + k * 18}`}
-              fill="none"
-              stroke={C.cyan}
-              strokeWidth={5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={0.75}
-            />
-          ))}
-        </svg>
-      )}
-      {visual.lit.map((item, i) => {
-        const rect = L.lit[i]!;
-        const k = Math.min(1, springAt(frame, fps, t.lit[i] ?? 0, 9, 190));
-        const flash = hump(prog(frame, (t.lit[i] ?? 0) - 2, (t.lit[i] ?? 0) + 14));
-        const iconSize = Math.round(rect.height * 0.46);
-        return (
-          <Tile
-            key={i}
-            rect={rect}
-            icon={item.icon}
-            label={item.label}
-            color={k > 0.05 ? C.cyan : C.muted}
-            iconSize={iconSize}
-            labelSize={fitSize(item.label, rect.width - iconSize - 72, 38 * L.scale)}
-            layout="row"
-            glow={k * (0.5 + flash * 0.8)}
-            opacity={enter * (0.28 + 0.72 * k) * dim}
-          />
-        );
-      })}
-      {L.title !== null && visual.title !== undefined && t.title !== undefined && (
-        <GlitchTitle text={visual.title} rect={L.title} local={frame - t.title} scale={L.scale} />
+      <GlitchTitle
+        text={visual.title ?? support?.label ?? ""}
+        rect={L.title}
+        local={frame - t.title}
+        scale={Math.max(L.scale, 0.6) * 1.25}
+      />
+      {L.support !== null && support !== undefined && (
+        <Tile
+          rect={L.support}
+          icon={support.icon}
+          label={support.label}
+          color={k > 0.05 ? look.main : C.muted}
+          iconSize={Math.round(L.support.height * 0.46)}
+          labelSize={fitSize(support.label, L.support.width - L.support.height - 60, 46 * L.scale)}
+          layout="row"
+          glow={k * (0.4 + flash * 0.8)}
+          opacity={enter * (0.28 + 0.72 * k)}
+        />
       )}
     </Stage>
   );
@@ -342,6 +267,9 @@ const LABEL_FONT = 32;
 export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const look = useLook();
+  const flows = flowColors(look);
+  const groups = groupColors(look);
   const t = networkTiming(visual, n);
   const labelWidth = Math.max(
     ...visual.nodes.map((node) => textWidth(node.label) * LABEL_FONT * 1.04),
@@ -350,8 +278,8 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
   const pos = (k: number): Pt => L.nodes[k] ?? L.nodes[0]!;
   const colorOf = (k: number): string =>
     k === 0 && visual.nodes[0]?.group === undefined
-      ? C.cyan
-      : (GROUP_COLORS[visual.nodes[k]?.group ?? 0] ?? C.cyan);
+      ? look.main
+      : (groups[visual.nodes[k]?.group ?? 0] ?? look.main);
   const reverse = (j: number): boolean =>
     visual.flows.some(
       (o, q) => q !== j && o.from === visual.flows[j]!.to && o.to === visual.flows[j]!.from,
@@ -426,7 +354,7 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
         })}
         {visual.flows.map((flow, j) => {
           const rejected = j === t.rejectFlow;
-          const color = rejected ? C.red : FLOW_COLORS[flow.kind ?? "data"];
+          const color = rejected ? C.red : flows[flow.kind ?? "data"];
           return (
             <Flow
               key={`f${j}`}
@@ -479,7 +407,7 @@ export function NetworkScene({ visual, area, n }: SceneProps<Network>) {
         const size = 26;
         const w = Math.ceil(monoW(flow.label) * size + 36);
         const rejected = j === t.rejectFlow;
-        const color = rejected ? C.red : FLOW_COLORS[flow.kind ?? "data"];
+        const color = rejected ? C.red : flows[flow.kind ?? "data"];
         // ラベルは、粒が届き、弾く動きが終わるまで出し、まとめて消す
         const at = t.flowStart[j] ?? 0;
         const k =
@@ -587,6 +515,7 @@ export function formatCount(value: number): string {
 export function CounterScene({ visual, area, n }: SceneProps<Counter>) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const look = useLook();
   const t = counterTiming(visual, n);
   const finalText = formatCount(visual.value);
   const decimals = (finalText.split(".")[1] ?? "").length;
@@ -624,9 +553,9 @@ export function CounterScene({ visual, area, n }: SceneProps<Counter>) {
           width: area.width,
           height: boxH,
           boxSizing: "border-box",
-          border: `2px solid ${alpha(C.cyan, 0.5)}`,
+          border: `2px solid ${alpha(look.main, 0.5)}`,
           background: alpha(C.bg, 0.75),
-          boxShadow: `0 0 36px ${alpha(C.cyan, 0.2)}`,
+          boxShadow: `0 0 36px ${alpha(look.main, 0.2)}`,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -693,7 +622,7 @@ export function CounterScene({ visual, area, n }: SceneProps<Counter>) {
               width={chipW[i]!}
               height={chipH}
               size={chipSize}
-              color={C.cyan}
+              color={look.main}
               opacity={pop}
             />
           </div>
@@ -707,129 +636,127 @@ export function CounterScene({ visual, area, n }: SceneProps<Counter>) {
 
 const RING_ICONS = ["laptop", "monitor", "smartphone", "cpu"] as const;
 
+/**
+ * 締め: 中央に文の箱は出さない。題材の背景の模様 (動画の背景が強まる) の中に、冒頭の題の言葉を小さく戻す。
+ * つながりが主題のとき (`ring`) だけ、周りの節点の輪を灯す。
+ */
 export function OutroScene({ visual, area, n }: SceneProps<Outro>) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const t = outroTiming(n);
+  const look = useLook();
+  const t = outroTiming(n, visual.ring === true);
   const ring = outroRing(area.width, area.height, t.lit.length);
   const center: Pt = { x: area.width / 2, y: area.height / 2 };
-  const panelW = Math.round(area.width * 0.7);
-  const inner = panelW - 80;
-  const size =
-    [56, 52, 48, 44, 40].find((s) => wrapToWidth(visual.question, inner, s).length <= 4) ?? 40;
-  const rows = wrapToWidth(visual.question, inner, size);
-  const panelH = Math.round(rows.length * size * 1.4 + 70);
-  const show = prog(frame, t.question, t.question + 10);
+  const text = visual.title ?? "";
+  const show = prog(frame, t.title, t.title + OUTRO_TITLE_IN, easeOut);
+  const size = fitSize(text, area.width - 120, 104);
   return (
     <Stage area={area}>
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          // 問いが出たら、問いが主役。輪は少し弱める
-          opacity: dimmedOpacity(show),
-        }}
-      >
-        <svg
-          width={area.width}
-          height={area.height}
-          style={{ position: "absolute", left: 0, top: 0 }}
-        >
+      {t.lit.length > 0 && (
+        <>
+          <svg
+            width={area.width}
+            height={area.height}
+            style={{ position: "absolute", left: 0, top: 0 }}
+          >
+            {ring.map((p, i) => {
+              const at = t.lit[i] ?? 0;
+              const draw = prog(frame, at, at + 14, easeOut);
+              const end = pointOn(p, center, draw);
+              return (
+                <g key={i}>
+                  <line
+                    x1={p.x}
+                    y1={p.y}
+                    x2={end.x}
+                    y2={end.y}
+                    stroke={alpha(look.main, 0.3)}
+                    strokeWidth={2}
+                  />
+                  <Flow
+                    frame={frame}
+                    from={p}
+                    to={center}
+                    color={look.main}
+                    start={at + 14 + (i % 4) * 6}
+                    travel={44}
+                    count={3}
+                    gap={16}
+                    size={5}
+                  />
+                </g>
+              );
+            })}
+          </svg>
           {ring.map((p, i) => {
-            const at = t.lit[i] ?? 0;
-            const draw = prog(frame, at, at + 14, easeOut);
-            const end = pointOn(p, center, draw);
+            const k = Math.min(1, springAt(frame, fps, t.lit[i] ?? 0, 9, 190));
+            const flash = hump(prog(frame, (t.lit[i] ?? 0) - 1, (t.lit[i] ?? 0) + 12));
             return (
-              <g key={i}>
-                <line
-                  x1={p.x}
-                  y1={p.y}
-                  x2={end.x}
-                  y2={end.y}
-                  stroke={alpha(C.cyan, 0.3)}
-                  strokeWidth={2}
+              <div
+                key={i}
+                style={{
+                  position: "absolute",
+                  left: p.x - 34,
+                  top: p.y - 34,
+                  width: 68,
+                  height: 68,
+                  borderRadius: 34,
+                  boxSizing: "border-box",
+                  border: `2px solid ${alpha(look.main, 0.3 + 0.7 * k)}`,
+                  background: alpha(C.bg, 0.85),
+                  boxShadow: `0 0 ${10 + 26 * flash}px ${alpha(look.main, 0.5 * k)}`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  transform: `scale(${0.5 + 0.5 * k})`,
+                  opacity: 0.25 + 0.75 * k,
+                }}
+              >
+                <Icon
+                  name={RING_ICONS[i % RING_ICONS.length]!}
+                  size={36}
+                  color={look.main}
+                  strokeWidth={1.8}
                 />
-                <Flow
-                  frame={frame}
-                  from={p}
-                  to={center}
-                  color={i % 3 === 0 ? C.green : C.cyan}
-                  start={at + 14 + (i % 4) * 6}
-                  travel={44}
-                  count={3}
-                  gap={16}
-                  size={5}
-                />
-              </g>
+              </div>
             );
           })}
-        </svg>
-        {ring.map((p, i) => {
-          const k = Math.min(1, springAt(frame, fps, t.lit[i] ?? 0, 9, 190));
-          const flash = hump(prog(frame, (t.lit[i] ?? 0) - 1, (t.lit[i] ?? 0) + 12));
-          const color = i % 3 === 0 ? C.green : C.cyan;
-          return (
-            <div
-              key={i}
-              style={{
-                position: "absolute",
-                left: p.x - 34,
-                top: p.y - 34,
-                width: 68,
-                height: 68,
-                borderRadius: 34,
-                boxSizing: "border-box",
-                border: `2px solid ${alpha(color, 0.3 + 0.7 * k)}`,
-                background: alpha(C.bg, 0.85),
-                boxShadow: `0 0 ${10 + 26 * flash}px ${alpha(color, 0.5 * k)}`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                transform: `scale(${0.5 + 0.5 * k})`,
-                opacity: 0.25 + 0.75 * k,
-              }}
-            >
-              <Icon
-                name={RING_ICONS[i % RING_ICONS.length]!}
-                size={36}
-                color={color}
-                strokeWidth={1.8}
-              />
-            </div>
-          );
-        })}
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          left: center.x - panelW / 2,
-          top: center.y - panelH / 2,
-          width: panelW,
-          height: panelH,
-          boxSizing: "border-box",
-          border: `2px solid ${alpha(C.cyan, 0.6)}`,
-          background: alpha(C.bg, 0.88),
-          boxShadow: `0 0 40px ${alpha(C.cyan, 0.3)}, inset 0 0 24px ${alpha(C.cyan, 0.12)}`,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: show,
-          transform: `scale(${0.94 + 0.06 * show})`,
-        }}
-      >
-        {rows.map((row, i) => (
-          <CenterText
-            key={i}
-            text={row}
-            size={size}
-            color={C.text}
-            weight={800}
-            glow={0.5}
-            style={{ lineHeight: 1.4 }}
-          />
-        ))}
-      </div>
+        </>
+      )}
+      {text !== "" && (
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            top: center.y - size,
+            width: area.width,
+            height: size * 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: show,
+            transform: `translateY(${(1 - show) * 14}px)`,
+          }}
+        >
+          <CenterText text={text} size={size} color={look.main} weight={900} glow={1.1} />
+        </div>
+      )}
+      {text !== "" && (
+        <div
+          style={{
+            position: "absolute",
+            left: center.x - 70,
+            top: center.y + size * 0.9,
+            width: 140,
+            height: 6,
+            borderRadius: 3,
+            background: look.main,
+            boxShadow: `0 0 18px ${alpha(look.main, 0.8)}`,
+            opacity: show,
+            transform: `scaleX(${show})`,
+          }}
+        />
+      )}
     </Stage>
   );
 }

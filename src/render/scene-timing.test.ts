@@ -3,8 +3,7 @@ import type { RenderVisual, Timeline } from "./schema.js";
 import {
   counterTiming,
   hasScenes,
-  X_HOLD_FRAMES,
-  TITLE_SHOW_FRAMES,
+  TITLE_GLITCH_FRAMES,
   hookTiming,
   networkTiming,
   sceneEvents,
@@ -39,25 +38,12 @@ const frames = (events: { frame: number }[]) => events.map((e) => e.frame);
 const sorted = (xs: number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]!);
 
 describe("場面の動きの時刻", () => {
-  it("つかみは、× が付いてから灯り、そのあとに題が出る", () => {
-    const t = hookTiming(hook, 150);
-    expect(t.cross).toHaveLength(2);
-    expect(t.lit).toHaveLength(3);
-    expect(Math.max(...t.cross)).toBeLessThan(t.lit[0]!);
-    expect(t.title).toBeGreaterThan(t.lit[2]!);
-    expect(sorted(t.lit)).toBe(true);
-  });
-
-  it("× は付いてから 1.5 秒以上残り、題は 2.5 秒ほど見せる (文が十分長いとき)", () => {
-    expect(X_HOLD_FRAMES / 30).toBeGreaterThanOrEqual(1.5);
-    expect(TITLE_SHOW_FRAMES / 30).toBeGreaterThanOrEqual(2.5);
-    for (const n of [150, 200, 300]) {
-      const t = hookTiming(hook, n);
-      expect(n - t.title!).toBeGreaterThanOrEqual(TITLE_SHOW_FRAMES);
-    }
-    // 文が短くても、題は新しいものが灯ってから出る
-    const short = hookTiming(hook, 80);
-    expect(short.title).toBeGreaterThan(short.lit[0]!);
+  it("つかみは、題を先に出し、補助は題のグリッチが終わってから 1 つだけ灯る", () => {
+    const t = hookTiming();
+    expect(t.support).toBeGreaterThanOrEqual(t.title + TITLE_GLITCH_FRAMES);
+    const events = sceneEvents(hook, 240);
+    expect(events.filter((e) => e.kind === "titleGlitch")).toHaveLength(1);
+    expect(events.filter((e) => e.kind === "nodeLit")).toHaveLength(1);
   });
 
   it("つながりは、節点が現れてから流れ、弾く・合わせるは流れのあと", () => {
@@ -95,13 +81,17 @@ describe("場面の動きの時刻", () => {
 describe("動きのイベント", () => {
   it("場面ごとに、決まった種類のイベントが出る", () => {
     const kinds = (v: RenderVisual) => new Set(sceneEvents(v, 240).map((e) => e.kind));
-    expect(kinds(hook)).toEqual(new Set(["sceneStart", "cross", "nodeLit", "titleGlitch"]));
+    expect(kinds(hook)).toEqual(new Set(["sceneStart", "nodeLit", "titleGlitch"]));
     expect(kinds(network)).toEqual(
       new Set(["sceneStart", "nodeLit", "particleArrive", "reject", "merge"]),
     );
     expect(kinds(counter)).toEqual(new Set(["sceneStart", "countStart", "countEnd", "chip"]));
-    expect(kinds({ component: "outro", question: "?" })).toEqual(
+    expect(kinds({ component: "outro", question: "?", title: "題" })).toEqual(
       new Set(["sceneStart", "question"]),
+    );
+    // 輪の節点は、つながりが主題のときだけ
+    expect(kinds({ component: "outro", question: "?", title: "題", ring: true })).toEqual(
+      new Set(["sceneStart", "nodeLit", "question"]),
     );
   });
 

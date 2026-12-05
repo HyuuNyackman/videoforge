@@ -215,10 +215,14 @@ export const CounterScene = z.object({
   chips: z.array(Label).max(COUNTER_CHIPS_MAX),
 });
 
-/** 締め: 全体を引きで、問いの一文 */
+/** 締め: 題材の見た目 (背景の模様) の中に、冒頭の題の言葉を小さく戻す。問いの文は画面に出さない */
 export const OutroScene = z.object({
   component: z.literal("outro"),
   question: z.string().min(1).max(QUESTION_MAX),
+  /** 小さく戻す、冒頭の題の言葉。台本は書かず、描画の入力を作るときに、つかみの題か題材の名前から入れる */
+  title: z.string().min(1).max(TITLE_MAX).optional(),
+  /** 輪の節点を出すか (つながりが主題のときだけ)。描画の入力を作るときに決める */
+  ring: z.boolean().optional(),
 });
 
 /** 予備: 要点 (今の箇条書きの見せ方) */

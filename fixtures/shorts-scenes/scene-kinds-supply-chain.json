@@ -79,20 +79,11 @@
       {
         "lineId": "sh-hook",
         "component": "hook",
-        "removed": [
-          {
-            "icon": "shield",
-            "label": "安全なはず"
-          }
-        ],
+        "removed": [],
         "lit": [
           {
             "icon": "alert",
             "label": "悪い更新"
-          },
-          {
-            "icon": "key",
-            "label": "鍵が漏れる"
           }
         ],
         "title": "供給網",
@@ -182,8 +173,8 @@
     ]
   },
   "metadata": {
-    "title": "依存パッケージの悪い更新に備える",
-    "shortsTitle": "依存パッケージの悪い更新に備える (Shorts)",
+    "title": "依存パッケージの悪い更新から安全を守る",
+    "shortsTitle": "依存パッケージの悪い更新から安全を守る (Shorts)",
     "summary": "供給網への攻撃と、固定・確認・鍵の入れ替えの手順を並べる、動作確認用の台本です。",
     "tags": ["サンプル"]
   }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Rect } from "../layout.js";
-import { mechanismSeed, stepActors, stepSubjects } from "../mechanism.js";
+import { stepActors, stepSubjects } from "../mechanism.js";
 import {
   actorExtents,
   edgeBend,
@@ -14,7 +14,8 @@ import type { MechVerb, MechanismStep, MechanismVisual } from "../scene.js";
 import type { Pt } from "../scene-layout.js";
 import { textWidth } from "../subtitle.js";
 import { Icon } from "./icons.js";
-import { C, GROUP_COLORS, alpha } from "./neon.js";
+import { C, alpha, groupColors } from "./neon.js";
+import { useLook } from "./palette.js";
 import { Bloom, CenterText, easeInOut, easeOut, hump, lerp, prog, pulse } from "./scene-parts.js";
 
 // 仕組みの図。登場するもの (actors) を配置し、手順 (steps) の動き (verb) を、文の時刻の中で順に見せる。
@@ -39,7 +40,6 @@ interface VStep {
 }
 
 const REPEATS = 3;
-const ITEM_COLORS = [C.cyan, C.violet, C.yellow, C.green, C.magenta] as const;
 const TAG_FONT = 22;
 const monoW = (text: string): number =>
   [...text].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) < 0x80 ? 0.6 : 1), 0);
@@ -148,24 +148,18 @@ export function MechanismView({ visual, area, n }: Props) {
   const { fps } = useVideoConfig();
   const timing = mechanismTiming(visual, n);
   const layout = mechanismLayout(visual.actors, visual.steps, area.width, area.height);
-  const seed = mechanismSeed(visual.actors);
+  const look = useLook();
+  const groups = groupColors(look);
   const { positions: P, radius: R } = layout;
   const idx = (id: string | undefined): number =>
     id === undefined ? -1 : visual.actors.findIndex((actor) => actor.id === id);
   const vsteps = virtualSteps(visual, timing.steps).filter((v) => v.timing.phase !== "later");
 
-  // 色: 組は題材ごとにずらした色、組のないものは 1 つずつ別の色。運ぶものは、名前ごとに 1 色
-  const actorColor = (i: number): string =>
-    GROUP_COLORS[((visual.actors[i]?.group ?? i) + (seed % 4)) % GROUP_COLORS.length]!;
-  const itemNames: string[] = [];
-  for (const step of visual.steps) {
-    if (step.item !== undefined && !itemNames.includes(step.item)) itemNames.push(step.item);
-  }
+  // 色: 動画の主色と補助 (組が違うものだけ、補助・白・灰で分ける)。運ぶものは主色、散るかけらは補助
+  const actorColor = (i: number): string => groups[(visual.actors[i]?.group ?? 0) % groups.length]!;
   const itemColor = (item: string | undefined, fallback: string): string =>
-    item === undefined
-      ? fallback
-      : ITEM_COLORS[((seed >>> 3) + itemNames.indexOf(item)) % ITEM_COLORS.length]!;
-  const shardColor = (r: number): string => ITEM_COLORS[(seed + r) % ITEM_COLORS.length]!;
+    item === undefined ? fallback : look.main;
+  const shardColor = (): string => look.sub;
   // 手順の前に運んでいたもの (形が変わる前の名前)
   const carried: (string | undefined)[] = [];
   let last: string | undefined;
@@ -348,7 +342,7 @@ export function MechanismView({ visual, area, n }: Props) {
           link(from, t, tm.start, color);
           const win = windowOf(p, r, targets.length, 0.45);
           if (from >= 0) {
-            dot(`${key}-${r}`, from, t, win, v.verb === "split" ? shardColor(r) : color);
+            dot(`${key}-${r}`, from, t, win, v.verb === "split" ? shardColor() : color);
           }
           arrive(t, tm.start + d * windowEnd(r, targets.length, 0.45));
         });
@@ -367,7 +361,7 @@ export function MechanismView({ visual, area, n }: Props) {
         targets.forEach((s, r) => {
           link(s, to, tm.start, color);
           const win = windowOf(p, r, targets.length, 0.45);
-          if (to >= 0) dot(`${key}-${r}`, s, to, win, v.verb === "merge" ? shardColor(r) : color);
+          if (to >= 0) dot(`${key}-${r}`, s, to, win, v.verb === "merge" ? shardColor() : color);
           arrive(to, tm.start + d * windowEnd(r, targets.length, 0.45), 0.8);
         });
         if (to >= 0 && targets[0] !== undefined) tag(key, targets[0], to, step.item, color, tm);

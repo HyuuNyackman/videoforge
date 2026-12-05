@@ -12,9 +12,10 @@ import {
   versusWinner,
   warningTiming,
 } from "../scene-timing.js";
-import { procedureVariant, versusVariant, warningVariant } from "../scene-variants.js";
+import { versusVariant, warningVariant } from "../scene-variants.js";
 import { Icon } from "./icons.js";
 import { C, alpha, boxGlow } from "./neon.js";
+import { useLook } from "./palette.js";
 import { CenterText, easeOut, hump, prog, pulse } from "./scene-parts.js";
 import { Stage, Tile, fitSize, springAt, type SceneProps } from "./scenes.js";
 
@@ -38,19 +39,15 @@ const box = (rect: Rect): React.CSSProperties => ({
 
 // ---- 比べる ----
 
-const VERSUS_PAIRS = [
-  [C.cyan, C.magenta],
-  [C.green, C.violet],
-  [C.yellow, C.cyan],
-] as const;
-
 export function VersusScene({ visual, area, n }: SceneProps<Versus>) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = versusTiming(visual, n);
   const variant = versusVariant(visual);
   const L = versusLayout(area.width, area.height, visual.rows.length);
-  const [leftColor, rightColor] = VERSUS_PAIRS[variant.palette] ?? VERSUS_PAIRS[0];
+  // 左は主色、右は補助 (同系の淡い色)。勝ちは、良い意味の緑
+  const look = useLook();
+  const [leftColor, rightColor] = [look.main, look.sub];
   const colorOf = (side: "left" | "right") => (side === "left" ? leftColor : rightColor);
   const winner = versusWinner(visual);
   const crown = t.winner === undefined ? 0 : springAt(frame, fps, t.winner.at, 9, 170);
@@ -97,7 +94,7 @@ export function VersusScene({ visual, area, n }: SceneProps<Versus>) {
                 style={{
                   ...box(rect),
                   borderRadius: 20,
-                  border: `3px solid ${alpha(colorOf(side), 1 - crownRing)}`,
+                  border: `3px solid ${alpha(C.green, 1 - crownRing)}`,
                   transform: `scale(${1 + 0.18 * crownRing})`,
                 }}
               />
@@ -157,7 +154,7 @@ export function VersusScene({ visual, area, n }: SceneProps<Versus>) {
               const rect = L.rows[i]![side];
               const win = verdictAt !== undefined && row.win === side;
               const lose = verdictAt !== undefined && row.win !== undefined && row.win !== side;
-              const color = colorOf(side);
+              const color = win ? C.green : colorOf(side);
               const dx = variant.entry === "slide" ? (side === "left" ? -offset : offset) : 0;
               const dy = variant.entry === "rise" ? offset * 0.6 : 0;
               const text = side === "left" ? row.left : row.right;
@@ -217,15 +214,12 @@ export function VersusScene({ visual, area, n }: SceneProps<Versus>) {
 
 // ---- 手順 ----
 
-const PROCEDURE_COLORS = [C.cyan, C.green, C.magenta, C.yellow] as const;
-
 export function ProcedureScene({ visual, area, n }: SceneProps<Procedure>) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = procedureTiming(visual, n);
-  const variant = procedureVariant(visual);
-  const L = procedureLayout(area.width, area.height, visual.stages.length, variant.zigzag);
-  const accent = PROCEDURE_COLORS[variant.palette] ?? C.cyan;
+  const accent = useLook().main;
+  const L = procedureLayout(area.width, area.height, visual.stages.length);
   const active = activeStage(t, frame);
   const enter = prog(frame, 0, 8);
   const last = visual.stages.length - 1;
@@ -368,8 +362,6 @@ export function ProcedureScene({ visual, area, n }: SceneProps<Procedure>) {
 
 // ---- 警告 ----
 
-const WARNING_COLORS = { red: C.red, ember: "#ff6a3d" } as const;
-
 /** 四隅の括弧 */
 function Brackets({ rect, color }: { rect: Rect; color: string }) {
   const len = 34;
@@ -404,7 +396,8 @@ export function WarningScene({ visual, area, n }: SceneProps<Warning>) {
   const t = warningTiming(visual, n);
   const variant = warningVariant(visual);
   const L = warningLayout(area.width, area.height, visual.alerts.length);
-  const color = WARNING_COLORS[variant.accent];
+  // 警告は、常に赤 (題材の色にしない)
+  const color = C.red;
   const title = visual.title ?? "注意";
   const bannerK = springAt(frame, fps, t.banner, 8, 230);
   const bannerRing = prog(frame, t.banner, t.banner + 12, easeOut);

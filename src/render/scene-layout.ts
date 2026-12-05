@@ -12,94 +12,30 @@ export interface Pt {
 export interface HookLayout {
   /** 全体の縮み具合 (1 で基準の大きさ)。字や絵の大きさに掛ける */
   scale: number;
-  removed: Rect[];
-  /** 古いものから新しいものへの矢印の位置 (中心) */
-  arrow: Pt | null;
-  lit: Rect[];
-  title: Rect | null;
+  /** 題の枠。領域の中央に大きく置く */
+  title: Rect;
+  /** 補助の 1 つの枠 (題の下)。補助がなければ無し */
+  support: Rect | null;
 }
 
-const HOOK = {
-  removedH: 210,
-  arrowH: 64,
-  litH: 176,
-  litGap: 22,
-  titleH: 280,
-  gap: 34,
-  tileGap: 24,
-};
+const HOOK = { titleH: 340, supportH: 150, gap: 60, supportMaxW: 640 };
 
-export function hookLayout(
-  width: number,
-  height: number,
-  removedCount: number,
-  litCount: number,
-  hasTitle: boolean,
-): HookLayout {
-  const litRows = Math.ceil(litCount / 2);
-  const litBlock = litRows * HOOK.litH + Math.max(0, litRows - 1) * HOOK.litGap;
-  const removedBlock = removedCount > 0 ? HOOK.removedH + HOOK.arrowH + HOOK.gap : 0;
-
-  // 題があるときは、題を領域の真ん中に大きく置き、上に古いもの、下に新しいものを置く
-  let scale: number;
-  if (hasTitle) {
-    const half = height / 2;
-    const above = removedBlock > 0 ? removedBlock + HOOK.gap : 0;
-    scale = Math.min(
-      1,
-      half / (HOOK.titleH / 2 + above + 1),
-      half / (HOOK.titleH / 2 + HOOK.gap + litBlock),
-    );
-  } else {
-    const parts = [...(removedCount > 0 ? [HOOK.removedH, HOOK.arrowH] : []), litBlock];
-    const natural = parts.reduce((x, y) => x + y, 0) + HOOK.gap * parts.length;
-    scale = Math.min(1, height / natural);
-  }
+/** 題を大きく真ん中に、補助を 1 つだけ下に置く。領域が低ければ縮める */
+export function hookLayout(width: number, height: number, hasSupport: boolean): HookLayout {
+  const natural = HOOK.titleH + (hasSupport ? HOOK.gap + HOOK.supportH : 0);
+  const scale = Math.min(1, height / natural);
   const k = (v: number) => v * scale;
-
-  const title: Rect | null = hasTitle
-    ? { x: 0, y: (height - k(HOOK.titleH)) / 2, width, height: k(HOOK.titleH) }
+  const top = (height - k(natural)) / 2;
+  const title: Rect = { x: 0, y: top, width, height: k(HOOK.titleH) };
+  const support: Rect | null = hasSupport
+    ? {
+        x: (width - Math.min(width, HOOK.supportMaxW)) / 2,
+        y: top + k(HOOK.titleH + HOOK.gap),
+        width: Math.min(width, HOOK.supportMaxW),
+        height: k(HOOK.supportH),
+      }
     : null;
-  let y = hasTitle
-    ? (title?.y ?? 0) - k(HOOK.gap) - k(removedBlock - HOOK.gap)
-    : (height - (k(removedBlock) + litBlock * scale)) / 2;
-
-  const removed: Rect[] = [];
-  let arrow: Pt | null = null;
-  if (removedCount > 0) {
-    const tileW = Math.min(300, (width - HOOK.tileGap * (removedCount - 1)) / removedCount);
-    const total = tileW * removedCount + HOOK.tileGap * (removedCount - 1);
-    for (let i = 0; i < removedCount; i++) {
-      removed.push({
-        x: (width - total) / 2 + i * (tileW + HOOK.tileGap),
-        y,
-        width: tileW,
-        height: k(HOOK.removedH),
-      });
-    }
-    y += k(HOOK.removedH) + k(HOOK.gap);
-    arrow = { x: width / 2, y: y + k(HOOK.arrowH) / 2 };
-    y += k(HOOK.arrowH) + k(HOOK.gap);
-  }
-  if (title !== null) y = title.y + title.height + k(HOOK.gap);
-
-  const lit: Rect[] = [];
-  const cols = litCount === 1 ? 1 : 2;
-  const tileW = cols === 1 ? Math.min(width, 560) : (width - HOOK.tileGap) / 2;
-  for (let i = 0; i < litCount; i++) {
-    const row = Math.floor(i / cols);
-    const col = i % cols;
-    // 最後の行が 1 つだけのときは、中央に置く
-    const inLast = row === litRows - 1 ? litCount - row * cols : cols;
-    const rowW = tileW * inLast + HOOK.tileGap * (inLast - 1);
-    lit.push({
-      x: (width - rowW) / 2 + col * (tileW + HOOK.tileGap),
-      y: y + row * (k(HOOK.litH) + k(HOOK.litGap)),
-      width: tileW,
-      height: k(HOOK.litH),
-    });
-  }
-  return { scale, removed, arrow, lit, title };
+  return { scale, title, support };
 }
 
 // ---- つながりと通信 ----
@@ -197,6 +133,9 @@ export interface VersusLayout {
   rows: { label: Rect; left: Rect; right: Rect }[];
 }
 
+/** 字幕の帯を外して領域が広いとき、図を大きくする上限の倍率 */
+const FIGURE_GROW = 1.3;
+
 const VERSUS = { headH: 190, labelH: 48, cellH: 108, rowGap: 22, gap: 26, headGap: 30 };
 
 /** 左右に 2 列を並べ、上に見出し、下に行を積む。領域が低ければ、縮める */
@@ -206,7 +145,7 @@ export function versusLayout(width: number, height: number, rowCount: number): V
     VERSUS.headGap +
     rowCount * (VERSUS.labelH + VERSUS.cellH) +
     Math.max(0, rowCount - 1) * VERSUS.rowGap;
-  const scale = Math.min(1, height / natural);
+  const scale = Math.min(FIGURE_GROW, height / natural);
   const k = (v: number) => v * scale;
   const colW = (width - VERSUS.gap) / 2;
   const top = (height - k(natural)) / 2;
@@ -232,8 +171,10 @@ export function versusLayout(width: number, height: number, rowCount: number): V
 // ---- 手順 ----
 
 export interface ProcedureLayout {
-  /** 横に並べるか (領域が横長のとき)。縦に並べるときは上から下へ */
+  /** 横に並べるか (領域が横長のとき) */
   horizontal: boolean;
+  /** 縦に収まらず、Z の形に折ったか (左から右へ、行ごとに下へ) */
+  folded: boolean;
   /** 段の枠 */
   cards: Rect[];
   /** 矢印 (段 i の端から段 i+1 の端へ) */
@@ -243,20 +184,14 @@ export interface ProcedureLayout {
   labelSize: number;
 }
 
-const PROCEDURE = { cardH: 150, cardW: 700, arrowMin: 44 };
+const PROCEDURE = { cardH: 150, cardW: 700, arrowMin: 44, arrowMax: 90, minCardH: 104 };
 
 /**
- * 段を 1 列に並べる。領域が横長 (幅が高さの 1.25 倍以上) なら横へ、そうでなければ縦へ。
- * 縦で `zigzag` なら、段を交互に左右へ振る。矢印は、段の端どうしを結ぶ。
+ * 段を 1 列に並べる。領域が横長 (幅が高さの 1.25 倍以上) なら横へ、そうでなければ縦へまっすぐ。
+ * 縦に収まらないとき (段が低くなりすぎるとき) だけ、Z に折る (2 列で、左から右、行ごとに下へ)。
  */
-export function procedureLayout(
-  width: number,
-  height: number,
-  count: number,
-  zigzag: boolean,
-): ProcedureLayout {
-  const horizontal = width >= height * 1.25;
-  if (horizontal) {
+export function procedureLayout(width: number, height: number, count: number): ProcedureLayout {
+  if (width >= height * 1.25) {
     const gap = Math.max(PROCEDURE.arrowMin, width * 0.04);
     const cardW = (width - gap * (count - 1)) / count;
     const cardH = Math.min(height * 0.7, 300);
@@ -271,32 +206,80 @@ export function procedureLayout(
       from: { x: cards[i]!.x + cardW + 6, y: y + cardH / 2 },
       to: { x: card.x - 6, y: y + cardH / 2 },
     }));
-    return { horizontal, cards, arrows, iconSize: Math.round(cardH * 0.34), labelSize: 36 };
+    return {
+      horizontal: true,
+      folded: false,
+      cards,
+      arrows,
+      iconSize: Math.round(cardH * 0.34),
+      labelSize: 36,
+    };
   }
-  const cardW = Math.min(width * (zigzag ? 0.78 : 0.9), PROCEDURE.cardW);
-  const arrowGap = clampNum(
-    (height - count * PROCEDURE.cardH) / Math.max(1, count - 1),
-    PROCEDURE.arrowMin,
-    90,
-  );
-  const cardH = Math.min(PROCEDURE.cardH, (height - arrowGap * (count - 1)) / count);
-  const total = cardH * count + arrowGap * (count - 1);
-  const top = (height - total) / 2;
-  const swing = zigzag ? (width - cardW) / 2 : 0;
+  const gapFor = (cardH: number) =>
+    clampNum(
+      (height - count * cardH) / Math.max(1, count - 1),
+      PROCEDURE.arrowMin,
+      PROCEDURE.arrowMax,
+    );
+  // 縦にまっすぐ並べたときの、段の高さ。字幕の帯がなく領域が高ければ、基準より大きくする
+  const wantH = Math.min(PROCEDURE.cardH * FIGURE_GROW, height / count - PROCEDURE.arrowMin);
+  const cardH = Math.min(wantH, (height - PROCEDURE.arrowMin * (count - 1)) / count);
+  if (cardH >= PROCEDURE.minCardH) {
+    const cardW = Math.min(width * 0.9, PROCEDURE.cardW * FIGURE_GROW);
+    const gap = gapFor(cardH);
+    const top = (height - (cardH * count + gap * (count - 1))) / 2;
+    const cards = Array.from({ length: count }, (_, i) => ({
+      x: (width - cardW) / 2,
+      y: top + i * (cardH + gap),
+      width: cardW,
+      height: cardH,
+    }));
+    const arrows = cards.slice(1).map((card, i) => ({
+      from: { x: card.x + cardW / 2, y: cards[i]!.y + cardH + 6 },
+      to: { x: card.x + cardW / 2, y: card.y - 6 },
+    }));
+    return {
+      horizontal: false,
+      folded: false,
+      cards,
+      arrows,
+      iconSize: Math.round(cardH * 0.52),
+      labelSize: Math.round(44 * Math.min(1.2, cardH / PROCEDURE.cardH)),
+    };
+  }
+  // Z に折る: 2 列、行ごとに下へ
+  const rows = Math.ceil(count / 2);
+  const gapX = 56;
+  const cardW = (width - gapX) / 2;
+  const rowGap = PROCEDURE.arrowMin;
+  const foldedH = Math.min(PROCEDURE.cardH, (height - rowGap * (rows - 1)) / rows);
+  const top = (height - (foldedH * rows + rowGap * (rows - 1))) / 2;
   const cards = Array.from({ length: count }, (_, i) => ({
-    x: (width - cardW) / 2 + (i % 2 === 0 ? -swing : swing),
-    y: top + i * (cardH + arrowGap),
+    x: (i % 2) * (cardW + gapX),
+    y: top + Math.floor(i / 2) * (foldedH + rowGap),
     width: cardW,
-    height: cardH,
+    height: foldedH,
   }));
   const arrows = cards.slice(1).map((card, i) => {
     const prev = cards[i]!;
-    return {
-      from: { x: prev.x + prev.width / 2, y: prev.y + prev.height + 6 },
-      to: { x: card.x + card.width / 2, y: card.y - 6 },
-    };
+    return i % 2 === 0
+      ? {
+          from: { x: prev.x + cardW + 6, y: prev.y + foldedH / 2 },
+          to: { x: card.x - 6, y: card.y + foldedH / 2 },
+        }
+      : {
+          from: { x: prev.x + cardW / 2, y: prev.y + foldedH + 6 },
+          to: { x: card.x + cardW / 2, y: card.y - 6 },
+        };
   });
-  return { horizontal, cards, arrows, iconSize: Math.round(cardH * 0.52), labelSize: 44 };
+  return {
+    horizontal: false,
+    folded: true,
+    cards,
+    arrows,
+    iconSize: Math.round(foldedH * 0.46),
+    labelSize: 34,
+  };
 }
 
 const clampNum = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -315,7 +298,7 @@ const WARNING = { bannerH: 170, rowH: 142, gap: 26, bannerGap: 40, maxW: 980 };
 export function warningLayout(width: number, height: number, count: number): WarningLayout {
   const natural =
     WARNING.bannerH + WARNING.bannerGap + count * WARNING.rowH + (count - 1) * WARNING.gap;
-  const scale = Math.min(1, height / natural);
+  const scale = Math.min(FIGURE_GROW, height / natural);
   const k = (v: number) => v * scale;
   const w = Math.min(width, WARNING.maxW);
   const x = (width - w) / 2;

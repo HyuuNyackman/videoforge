@@ -112,6 +112,8 @@ export interface SegmentLayoutArgs {
   subtitleLines: number;
   /** 字幕の領域の高さ (px)。指定すれば、行数からは計算しない (テロップの帯) */
   subtitleHeight?: number;
+  /** 字幕を出さない。部品の領域が、字幕の領域のぶん広がる (下端は、動画の下から `subtitleBottom` 上) */
+  noSubtitle?: boolean;
 }
 
 export interface SegmentLayout {
@@ -153,7 +155,10 @@ export function segmentLayout(args: SegmentLayoutArgs): SegmentLayout {
     top += height + HEADING_GAP;
   }
 
-  const bottom = subtitle.y - SUBTITLE_CLEARANCE[kind];
+  const bottom =
+    args.noSubtitle === true
+      ? canvas.height - s.subtitleBottom
+      : subtitle.y - SUBTITLE_CLEARANCE[kind];
   const panel: Rect = { x: s.pad, y: top, width, height: Math.max(MIN_PANEL_HEIGHT, bottom - top) };
   return { heading, headingRows: rows, panel, subtitle };
 }

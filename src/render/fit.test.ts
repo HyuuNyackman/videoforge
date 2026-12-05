@@ -56,3 +56,17 @@ describe("コードの表示", () => {
     expect(fitted.rows.at(-1)?.endsWith("…")).toBe(true);
   });
 });
+
+describe("折り返しは、語の途中で折らない", () => {
+  it("助詞の後ろで折り、「悪/い更新」のような折れ方をしない", () => {
+    expect(wrapToWidth("人気の部品に悪い更新", 360, 72)).toEqual(["人気の", "部品に悪い", "更新"]);
+    expect(wrapToWidth("悪い更新に注意しましょう", 360, 72)[0]).toBe("悪い更新に");
+  });
+
+  it("1 語が行に入らないときは、行数で等分し、行頭に小さい仮名や長音を置かない", () => {
+    const rows = hardWrap(["注意しましょう"], 5);
+    expect(rows).toEqual(["注意しま", "しょう"]);
+    for (const row of hardWrap(["ああああああいゃゃゃ"], 5))
+      expect(row).not.toMatch(/^[ゃゅょっー]/u);
+  });
+});

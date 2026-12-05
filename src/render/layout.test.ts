@@ -14,6 +14,23 @@ import {
 const layouts: Layout[] = ["landscape", "portrait"];
 const kinds = Object.keys(SUBTITLE_CLEARANCE) as PanelKind[];
 
+describe("字幕を出さないときの配置", () => {
+  it("部品の領域が、字幕の領域のぶん広がる。下端は動画の下から決まった余白", () => {
+    const withBand = segmentLayout({ layout: "portrait", kind: "versus", subtitleLines: 2 });
+    const without = segmentLayout({
+      layout: "portrait",
+      kind: "versus",
+      subtitleLines: 2,
+      noSubtitle: true,
+    });
+    expect(without.panel.height).toBeGreaterThan(withBand.panel.height);
+    expect(without.panel.y).toBe(withBand.panel.y);
+    expect(without.panel.y + without.panel.height).toBe(
+      CANVAS.portrait.height - SIZES.portrait.subtitleBottom,
+    );
+  });
+});
+
 describe("segmentLayout", () => {
   for (const layout of layouts) {
     for (const kind of kinds) {
