@@ -4,8 +4,12 @@ import type { Script } from "../core/script-schema.js";
 import type { Topic } from "../core/types.js";
 import { findTerm } from "../select/vet.js";
 
-/** 元の本文と、これ以上の長さで同じ文字列が続いたら写しとみなす (文字数)。 */
+/** 元の本文と、これ以上の長さで同じ文字列が続いたら写しの候補とみなす (文字数)。 */
 export const COPY_RUN_LIMIT = 30;
+/** 候補の一致のうち、日本語の字がこれ以上含まれるものを写しとみなす (製品名や語の並びを通すため)。 */
+export const COPY_RUN_JP_MIN = 15;
+/** 日本語の字が少ない一致 (英数字の並び) は、これ以上の長さのときだけ写しとみなす (文字数)。 */
+export const COPY_RUN_ASCII_LIMIT = 50;
 /** セリフの 5 文字の並びのうち、元の本文にもある割合の上限。初めの値で、使いながら見直す。 */
 export const COPY_NGRAM_MAX_RATIO = 0.2;
 const NGRAM = 5;
@@ -41,6 +45,19 @@ function normalize(text: string): string {
   return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
 }
 
+const JAPANESE_CHAR = /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u;
+
+function japaneseCount(text: string): number {
+  return [...text].filter((char) => JAPANESE_CHAR.test(char)).length;
+}
+
+/** `chars` の `start` から、元の本文 `src` にそのまま出ている最長の並びの字数。最初の `COPY_RUN_LIMIT` 字は一致している前提。 */
+function matchedRunLength(chars: string[], start: number, src: string): number {
+  let end = start + COPY_RUN_LIMIT;
+  while (end < chars.length && src.includes(chars.slice(start, end + 1).join(""))) end++;
+  return end - start;
+}
+
 function grams(text: string): string[] {
   const chars = [...text];
   const out: string[] = [];
@@ -68,14 +85,17 @@ export function checkCopy(script: Script, source: string): Pick<ScriptCheck, "pr
     const chars = [...normalize(line.text)];
     for (let i = 0; i + COPY_RUN_LIMIT <= chars.length; i++) {
       const window = chars.slice(i, i + COPY_RUN_LIMIT).join("");
-      if (src.includes(window)) {
-        problems.push({
-          code: "copy-run",
-          lineId: line.id,
-          message: `${line.id}: 元の本文と ${COPY_RUN_LIMIT} 字以上同じ文字列が続いています (「${window}」)。自分の言葉で言い換えてください`,
-        });
-        break;
-      }
+      if (!src.includes(window)) continue;
+      const length = matchedRunLength(chars, i, src);
+      const run = chars.slice(i, i + length).join("");
+      const japanese = japaneseCount(run);
+      if (japanese < COPY_RUN_JP_MIN && length < COPY_RUN_ASCII_LIMIT) continue;
+      problems.push({
+        code: "copy-run",
+        lineId: line.id,
+        message: `${line.id}: 元の本文と同じ文字列が ${length} 字続いています (日本語 ${japanese} 字、「${run}」)。自分の言葉で言い換えてください`,
+      });
+      break;
     }
     for (const gram of grams(chars.join(""))) lineGrams.add(gram);
   }

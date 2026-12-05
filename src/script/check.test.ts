@@ -45,6 +45,34 @@ describe("checkCopy", () => {
     expect(problems.some((p) => p.code === "copy-run")).toBe(true);
   });
 
+  it("製品名の並びだけの一致は写しとしない", () => {
+    const shared = "Apple Virtualization Framework などの仮想化の仕組み";
+    const { problems } = checkCopy(
+      withLine("macOS では Apple Virtualization Framework など を使えます"),
+      shared,
+    );
+    expect(problems.filter((p) => p.code === "copy-run")).toEqual([]);
+  });
+
+  it("英数字だけの一致は 50 字以上なら写しとみなす", () => {
+    const phrase = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";
+    const { problems } = checkCopy(
+      withLine(`ええと、${phrase}らしいです。`),
+      `設定は ${phrase} です`,
+    );
+    expect(problems.some((p) => p.code === "copy-run" && p.lineId === "s2-l1")).toBe(true);
+  });
+
+  it("弾く理由に一致した長さと日本語の字数を出す", () => {
+    const { problems } = checkCopy(
+      withLine(`ええと、${[...source].slice(5, 40).join("")}らしい`),
+      source,
+    );
+    const run = problems.find((p) => p.code === "copy-run");
+    expect(run?.message).toContain("35 字続いています");
+    expect(run?.message).toContain("日本語 34 字");
+  });
+
   it("5 文字の並びの重なりが多いと報告する", () => {
     const script = fixtureScript(topic.key);
     const all = script.sections.flatMap((s) => s.lines).map((l) => l.text);
