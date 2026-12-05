@@ -10,6 +10,47 @@ export const INBOX_USAGE = `手元のメモ (題材の候補):
     暗号化して state ブランチの待ち行列に足す。本文のほかの文は読まず、持たない。
     環境変数 VF_INBOX_KEY (base64 の 32 バイト) と、state の置き場 (STATE_REMOTE など) が要る。`;
 
+export interface LocalInboxArgs {
+  command: string;
+  /** `--inbox-vault` (vault のパス) */
+  vault: string | undefined;
+  /** `--inbox` (Inbox のディレクトリ名。既定は Inbox) */
+  inbox: string | undefined;
+  /** `--inbox-note` (メモのファイル名) */
+  note: string | undefined;
+}
+
+/**
+ * 手元の実行で、vault の Inbox を直接読む指定を作る。指定がなければ undefined。
+ * GitHub Actions では使えない (環境変数 GITHUB_ACTIONS があれば拒否する)。
+ * 理由には、メモの題・ファイル名・URL を入れない。
+ */
+export async function localInboxFromArgs(
+  args: LocalInboxArgs,
+  env: Record<string, string | undefined>,
+): Promise<{ dir: string; note?: string } | undefined> {
+  if (args.vault === undefined) {
+    if (args.note !== undefined) throw new Error("--inbox-note には --inbox-vault が要ります");
+    if (args.inbox !== undefined) throw new Error("--inbox は --inbox-vault と一緒に使います");
+    return undefined;
+  }
+  if (env.GITHUB_ACTIONS !== undefined) {
+    throw new Error("--inbox-vault は手元の実行だけで使えます (GitHub Actions では使えません)");
+  }
+  if (args.command !== "generate") {
+    throw new Error("--inbox-vault は generate だけで使えます");
+  }
+  const dir = join(args.vault, args.inbox ?? "Inbox");
+  try {
+    if (!(await stat(dir)).isDirectory()) throw new Error("not a directory");
+  } catch {
+    throw new Error(
+      "Inbox のディレクトリが見つかりません (--inbox-vault と --inbox を確かめてください)",
+    );
+  }
+  return args.note === undefined ? { dir } : { dir, note: args.note };
+}
+
 export interface InboxCommandArgs {
   action: string | undefined;
   vault: string | undefined;

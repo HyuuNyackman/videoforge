@@ -13,7 +13,8 @@ import { collectCandidates, type Source, type SourceContext } from "../sources/i
 import { recordSelected, toDateString, type StateData } from "../state/index.js";
 import type { ExcludeConfig } from "./exclude.js";
 import type { TopicChooser } from "./model.js";
-import { selectTopic } from "./select.js";
+import { canonicalKey } from "./keys.js";
+import { selectTopic, type SelectResult } from "./select.js";
 import type { VetConfig } from "./vet.js";
 import type { RepoFacts } from "../sources/index.js";
 import type { InboxCandidates } from "../inbox/index.js";
@@ -50,6 +51,20 @@ export interface SelectDeps {
    * (メモの URL を、実行の成果物に残さないため)。鍵がないときなどは undefined を返す。
    */
   inbox?: (ctx: StageContext) => Promise<InboxCandidates | undefined>;
+  /**
+   * メモで題材を指定したとき (手元の実行だけ)。選ぶ段は飛ばし、`inbox` の候補の先頭を使う。
+   * この指定では、メモの候補を読めないときに、ニュースへは戻らず失敗する。
+   */
+  inboxFixed?: boolean;
+}
+
+/** メモで指定したときの題材。候補の先頭 (メモの URL の順で、公開の情報を取れた最初のもの)。 */
+function fixedPick(inbox: InboxCandidates | undefined): SelectResult {
+  const first = inbox?.candidates[0];
+  if (!first) {
+    throw new Error("指定のメモの URL から、公開の情報を取れませんでした");
+  }
+  return { candidate: first, key: canonicalKey(first.key), reason: "メモで指定", method: "fixed" };
 }
 
 function sourceContext(deps: SelectDeps, ctx: StageContext): SourceContext {
@@ -108,6 +123,7 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
       try {
         inbox = await deps.inbox?.(ctx);
       } catch (error) {
+        if (deps.inboxFixed) throw error;
         // 理由には、メモの題・URL が入らない。メモの候補なしで続ける
         ctx.log(
           `警告: メモの候補を読めなかったので、ニュースだけで続けます: ${
@@ -116,25 +132,27 @@ export function createSelectStage(deps: SelectDeps): StageDefinition {
         );
       }
       if (inbox) ctx.log(`select: メモの候補 ${inbox.candidates.length} 件を加えます`);
-      const picked = await selectTopic({
-        reserved: new Set(inbox?.candidates.map((c) => c.key) ?? []),
-        candidates: [...candidates, ...(inbox?.candidates ?? [])],
-        history,
-        exclude: await deps.loadExclude(),
-        dedupe: ctx.config.dedupe,
-        today: toDateString(now),
-        now,
-        chooser: deps.chooser,
-        vet: deps.loadVet
-          ? {
-              config: await deps.loadVet(),
-              loadFacts: deps.factsLoader?.(sourceContext(deps, ctx)),
-            }
-          : undefined,
-        runId: ctx.runId,
-        ...(deps.runIdFor ? { retryDate: ctx.runId } : {}),
-        log: ctx.log,
-      });
+      const picked: SelectResult = deps.inboxFixed
+        ? fixedPick(inbox)
+        : await selectTopic({
+            reserved: new Set(inbox?.candidates.map((c) => c.key) ?? []),
+            candidates: [...candidates, ...(inbox?.candidates ?? [])],
+            history,
+            exclude: await deps.loadExclude(),
+            dedupe: ctx.config.dedupe,
+            today: toDateString(now),
+            now,
+            chooser: deps.chooser,
+            vet: deps.loadVet
+              ? {
+                  config: await deps.loadVet(),
+                  loadFacts: deps.factsLoader?.(sourceContext(deps, ctx)),
+                }
+              : undefined,
+            runId: ctx.runId,
+            ...(deps.runIdFor ? { retryDate: ctx.runId } : {}),
+            log: ctx.log,
+          });
 
       const sourceCtx = sourceContext(deps, ctx);
       const source = (await deps.sources(ctx)).find((s) => s.id === picked.candidate.sourceId);
