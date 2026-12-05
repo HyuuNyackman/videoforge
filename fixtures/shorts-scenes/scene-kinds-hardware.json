@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample/new-chip",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "前の世代と比べて、電力は少なく、価格は少し高く、メモリは倍になりました。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "使うときは、電源を確認し、取り付けて、ドライバーを入れ、動作を試します。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "発熱が大きいので、冷却を十分にとり、電源の容量も確認してください。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "新しいチップが、登場しました。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの機材も、替えますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Atlas",
+        "lit": [],
+        "removed": [],
+        "caption": "始まり",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "versus",
+        "left": {
+          "icon": "cpu",
+          "label": "Atlas"
+        },
+        "right": {
+          "icon": "cpu",
+          "label": "前の世代"
+        },
+        "rows": [
+          {
+            "label": "電力",
+            "left": "少ない",
+            "right": "多い",
+            "win": "left"
+          },
+          {
+            "label": "メモリ",
+            "left": "倍",
+            "right": "基準",
+            "win": "left"
+          },
+          {
+            "label": "価格",
+            "left": "少し高い",
+            "right": "安い",
+            "win": "right"
+          }
+        ],
+        "caption": "電力は少なく\nメモリは倍",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "procedure",
+        "stages": [
+          {
+            "icon": "zap",
+            "label": "電源を確認"
+          },
+          {
+            "icon": "cpu",
+            "label": "取り付ける"
+          },
+          {
+            "icon": "download",
+            "label": "ドライバー"
+          },
+          {
+            "icon": "check",
+            "label": "試す"
+          }
+        ],
+        "caption": "確認して 付けて\n試す",
+        "highlights": []
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "zap",
+            "label": "電源の容量を確認"
+          },
+          {
+            "icon": "alert",
+            "label": "冷却を十分にとる"
+          }
+        ],
+        "caption": "発熱に注意",
+        "highlights": []
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?",
+        "caption": "終わり",
+        "highlights": []
+      }
+    ]
+  },
+  "metadata": {
+    "title": "新しい GPU チップ Atlas が登場",
+    "shortsTitle": "新しい GPU チップ Atlas が登場 (Shorts)",
+    "summary": "ハードウェアの新製品を扱う、動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

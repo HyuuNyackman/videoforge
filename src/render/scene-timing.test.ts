@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RenderVisual, Timeline } from "./schema.js";
 import {
+  HOOK_FIRST_ITEM,
+  HOOK_ITEMS,
   HOOK_READABLE_BY,
   HOOK_VISIBLE_BY,
   counterTiming,
@@ -8,6 +10,7 @@ import {
   TITLE_GLITCH_FRAMES,
   hookTiming,
   networkTiming,
+  outroTiming,
   sceneEvents,
   sceneLeads,
   timelineSceneEvents,
@@ -37,23 +40,33 @@ const counter: Extract<RenderVisual, { component: "counter" }> = {
   chips: ["a", "b"],
 };
 
+const PATTERNS = ["dots", "shield", "speed", "grid", "network"] as const;
 const frames = (events: { frame: number }[]) => events.map((e) => e.frame);
 const sorted = (xs: number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]!);
 
 describe("場面の動きの時刻", () => {
-  it("つかみの題は、最初の 0.5 秒以内に見え始め、1 秒までに読める", () => {
-    const t = hookTiming();
-    expect(t.title).toBeLessThanOrEqual(HOOK_VISIBLE_BY);
-    expect(t.title + TITLE_GLITCH_FRAMES).toBeLessThanOrEqual(HOOK_READABLE_BY);
-    // 場面の切り替えの走査線を待たない (題の前に、ほかの動きがない)
-    expect(sceneLeads(hook, 240)).toHaveLength(1);
+  it("つかみの題は、最初の 0.5 秒以内に見え始め、1 秒までに読める (どの表現でも)", () => {
+    for (const pattern of PATTERNS) {
+      const t = hookTiming(240, pattern);
+      expect(t.title).toBeLessThanOrEqual(HOOK_VISIBLE_BY);
+      expect(t.title + TITLE_GLITCH_FRAMES).toBeLessThanOrEqual(HOOK_READABLE_BY);
+    }
   });
 
-  it("つかみは、題のグリッチだけ。補助の動きはない", () => {
-    expect(Object.keys(hookTiming())).toEqual(["title"]);
-    const events = sceneEvents(hook, 240);
-    expect(events.filter((e) => e.kind === "titleGlitch")).toHaveLength(1);
-    expect(events.map((e) => e.kind)).toEqual(["sceneStart", "titleGlitch"]);
+  it("つかみの表現の部品は、題のグリッチの終わり近くから、6 フレーム以上あけて 1 つずつ出る", () => {
+    for (const pattern of PATTERNS) {
+      const t = hookTiming(240, pattern);
+      expect(t.items).toHaveLength(HOOK_ITEMS[pattern]);
+      expect(t.items[0]).toBe(HOOK_FIRST_ITEM);
+      t.items.forEach((at, i) => {
+        if (i > 0) expect(at - t.items[i - 1]!).toBeGreaterThanOrEqual(6);
+      });
+    }
+  });
+
+  it("締めは、題の言葉だけ", () => {
+    expect(Object.keys(outroTiming(240))).toEqual(["title"]);
+    expect(sceneLeads({ component: "outro", question: "?", title: "題" }, 240)).toHaveLength(1);
   });
 
   it("つながりは、節点が現れてから流れ、弾く・合わせるは流れのあと", () => {
@@ -91,18 +104,18 @@ describe("場面の動きの時刻", () => {
 describe("動きのイベント", () => {
   it("場面ごとに、決まった種類のイベントが出る", () => {
     const kinds = (v: RenderVisual) => new Set(sceneEvents(v, 240).map((e) => e.kind));
-    expect(kinds(hook)).toEqual(new Set(["sceneStart", "titleGlitch"]));
+    // 題材の表現がないつかみ (輪が広がる) は、題のグリッチと輪の部品が 1 つ
+    expect(kinds(hook)).toEqual(new Set(["sceneStart", "titleGlitch", "nodeLit"]));
+    // 題材の表現 (つながりなら、節点が順に灯り、最後に中央が合わさる)
+    expect(kinds({ ...hook, pattern: "network" })).toEqual(
+      new Set(["sceneStart", "titleGlitch", "nodeLit", "merge"]),
+    );
     expect(kinds(network)).toEqual(
       new Set(["sceneStart", "nodeLit", "particleArrive", "reject", "merge"]),
     );
     expect(kinds(counter)).toEqual(new Set(["sceneStart", "countStart", "countEnd", "chip"]));
-    // 題材の表現がない締め (輪が広がる) は、輪の部品が 1 つ
     expect(kinds({ component: "outro", question: "?", title: "題" })).toEqual(
-      new Set(["sceneStart", "question", "nodeLit"]),
-    );
-    // 題材の表現 (つながりなら、節点が順に灯り、最後に中央が合わさる)
-    expect(kinds({ component: "outro", question: "?", title: "題", pattern: "network" })).toEqual(
-      new Set(["sceneStart", "nodeLit", "merge", "question"]),
+      new Set(["sceneStart", "question"]),
     );
   });
 

@@ -73,13 +73,15 @@ describe("題の言葉", () => {
     expect(b[1]!.visual).toMatchObject({ title: "sift を試す" });
   });
 
-  it("締めには、題材の背景の模様を入れる (通信の表現を選ぶ)", () => {
+  it("つかみには、題材の背景の模様を入れる (通信の表現を選ぶ)。締めには入れない", () => {
+    const hook: RenderVisual = { component: "hook", removed: [], lit: [] };
     const outro: RenderVisual = { component: "outro", question: "?" };
-    const plain = withTopicLook(timeline([outro]), lookOf(topic("新しいエディタ")));
-    expect(plain.segments[0]!.visual).toMatchObject({ pattern: "dots" });
-    const net = withTopicLook(timeline([outro]), lookOf(topic("分散ネットワークの話")));
-    expect(net.segments[0]!.visual).toMatchObject({ pattern: "network" });
-    const safe = withTopicLook(timeline([outro]), lookOf(topic("認証の安全")));
-    expect(safe.segments[0]!.visual).toMatchObject({ pattern: "shield" });
+    const pattern = (title: string) =>
+      withTopicLook(timeline([hook, outro]), lookOf(topic(title))).segments[0]!.visual;
+    expect(pattern("新しいエディタ")).toMatchObject({ pattern: "dots" });
+    expect(pattern("分散ネットワークの話")).toMatchObject({ pattern: "network" });
+    expect(pattern("認証の安全")).toMatchObject({ pattern: "shield" });
+    const closing = withTopicLook(timeline([hook, outro]), lookOf(topic("認証の安全")));
+    expect(closing.segments[1]!.visual).not.toHaveProperty("pattern");
   });
 });

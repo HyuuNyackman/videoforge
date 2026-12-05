@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample/cloud-outage",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "障害の前は、1 か所に集めて安く、障害のあとは、分けて置いて少し高くなります。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "備えは、失敗を想定し、別の場所に複製し、切り替えを練習し、記録を残す順で進めます。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "復旧の手順は、人に頼らず書いておくことと、鍵を安全に保管することが大事です。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "クラウドが止まると、あなたのサービスも止まります。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの備えは、足りていますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "障害",
+        "lit": [],
+        "removed": [],
+        "caption": "始まり",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l1",
+        "component": "versus",
+        "left": {
+          "icon": "cloud",
+          "label": "1 か所"
+        },
+        "right": {
+          "icon": "globe",
+          "label": "分けて置く"
+        },
+        "rows": [
+          {
+            "label": "費用",
+            "left": "安い",
+            "right": "少し高い",
+            "win": "left"
+          },
+          {
+            "label": "止まる",
+            "left": "全部",
+            "right": "一部",
+            "win": "right"
+          },
+          {
+            "label": "手間",
+            "left": "少ない",
+            "right": "多い",
+            "win": "left"
+          }
+        ],
+        "caption": "集めると安く\n分けると安全",
+        "highlights": []
+      },
+      {
+        "lineId": "s2-l2",
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "cloud",
+            "label": "1 か所に集めない"
+          },
+          {
+            "icon": "database",
+            "label": "別の場所に複製"
+          },
+          {
+            "icon": "clock",
+            "label": "切り替えを練習"
+          }
+        ],
+        "caption": "集めすぎに注意",
+        "highlights": []
+      },
+      {
+        "lineId": "bd-l1",
+        "component": "procedure",
+        "stages": [
+          {
+            "icon": "file",
+            "label": "手順を書く"
+          },
+          {
+            "icon": "key",
+            "label": "鍵を保管"
+          },
+          {
+            "icon": "check",
+            "label": "練習する"
+          }
+        ],
+        "caption": "書いて 守って\n練習する",
+        "highlights": []
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?",
+        "caption": "終わり",
+        "highlights": []
+      }
+    ]
+  },
+  "metadata": {
+    "title": "クラウドの障害と安全対策",
+    "shortsTitle": "クラウドの障害と安全対策 (Shorts)",
+    "summary": "クラウドの障害と料金を扱う、動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

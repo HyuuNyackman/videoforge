@@ -27,7 +27,7 @@ export function lookOf(topic: TopicCard): TopicLook {
 /**
  * 場面の入力に、題材から決まる値を入れる。
  * - 題の無いつかみには、題材の名前を題にする。
- * - 締めには、冒頭の題の言葉と、題材の背景の模様 (通信の表現を選ぶ) を入れる。
+ * - つかみには、題材の背景の模様 (通信の表現を選ぶ) も入れる。締めには、冒頭の題の言葉を入れる。
  */
 export function withTopicLook(timeline: Timeline, look: TopicLook): Timeline {
   const hookTitle = timeline.segments
@@ -39,7 +39,10 @@ export function withTopicLook(timeline: Timeline, look: TopicLook): Timeline {
     segments: timeline.segments.map((segment) => {
       const visual = segment.visual;
       if (visual?.component === "hook") {
-        return { ...segment, visual: { ...visual, title: visual.title ?? look.name } };
+        return {
+          ...segment,
+          visual: { ...visual, title: visual.title ?? look.name, pattern: look.pattern },
+        };
       }
       if (visual?.component === "outro") {
         return {
@@ -47,7 +50,6 @@ export function withTopicLook(timeline: Timeline, look: TopicLook): Timeline {
           visual: {
             ...visual,
             title: visual.title ?? title,
-            pattern: look.pattern,
           },
         };
       }

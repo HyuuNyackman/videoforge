@@ -80,12 +80,7 @@
         "lineId": "sh-hook",
         "component": "hook",
         "removed": [],
-        "lit": [
-          {
-            "icon": "file",
-            "label": "ファイル 1 つ"
-          }
-        ],
+        "lit": [],
         "title": "MiniDB",
         "caption": "サーバーなしで\nデータを扱う",
         "highlights": ["サーバーなし"]

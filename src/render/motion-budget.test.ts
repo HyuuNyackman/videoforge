@@ -84,6 +84,11 @@ const LENGTHS = [45, 60, 90, 120, 180, 240, 360, 600];
 describe("主役の動きの予算", () => {
   const visuals: [string, RenderVisual][] = [
     ["つかみ", hook],
+    ["つかみ (安全)", { ...hook, pattern: "shield" }],
+    ["つかみ (速度)", { ...hook, pattern: "speed" }],
+    ["つかみ (データ)", { ...hook, pattern: "grid" }],
+    ["つかみ (つながり)", { ...hook, pattern: "network" }],
+    ["つかみ (予備)", { ...hook, pattern: "dots" }],
     ["つながりと通信", network],
     ["数字", counter],
     ["締め", outro],

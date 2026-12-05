@@ -16,6 +16,7 @@ import {
   networkTiming,
 } from "../scene-timing.js";
 import { textWidth } from "../subtitle.js";
+import { Expression, HUB_DY } from "./expressions.js";
 import { Icon } from "./icons.js";
 import { C, alpha, boxGlow, flowColors, groupColors } from "./neon.js";
 import { useLook } from "./palette.js";
@@ -62,16 +63,19 @@ export function Stage({ area, children }: { area: Rect; children: React.ReactNod
 
 // ---- つかみ ----
 
-function GlitchTitle({
+/** 題のグリッチ。枠は付けず、文字の色ずれと帯のずれだけで出す。`slide` は、横へずらす量 (px。走り抜ける出方) */
+export function GlitchTitle({
   text,
   rect,
   local,
   scale,
+  slide = 0,
 }: {
   text: string;
   rect: { x: number; y: number; width: number; height: number };
   local: number;
   scale: number;
+  slide?: number;
 }) {
   const look = useLook();
   if (local < 0) return null;
@@ -120,11 +124,8 @@ function GlitchTitle({
         width: rect.width,
         height: rect.height,
         opacity: show,
-        boxSizing: "border-box",
-        border: `3px solid ${alpha(look.main, 0.7 + 0.3 * breathe)}`,
-        background: alpha(C.bg, 0.82),
-        boxShadow: `0 0 ${50 + 40 * breathe}px ${alpha(look.main, 0.45)}, inset 0 0 40px ${alpha(look.sub, 0.2)}`,
-        overflow: "hidden",
+        transform: `translateX(${slide}px)`,
+        filter: slide === 0 ? undefined : `blur(${Math.min(10, Math.abs(slide) / 60)}px)`,
       }}
     >
       <Bloom
@@ -221,18 +222,34 @@ export function Tile({
   );
 }
 
-export function HookScene({ visual, area }: SceneProps<Hook>) {
+export function HookScene({ visual, area, n }: SceneProps<Hook>) {
   const frame = useCurrentFrame();
-  const t = hookTiming();
+  const { fps } = useVideoConfig();
+  const look = useLook();
+  const pattern = visual.pattern ?? "dots";
+  const t = hookTiming(n, pattern);
   const L = hookLayout(area.width, area.height);
-  // 題の言葉を大きく中央に 1 つだけ。題が無いときは、描画の入力を作るときに題材の名前が入る
+  const text = visual.title ?? visual.lit[0]?.label ?? "";
+  // 速度は、題が左から走り抜けて止まる。ほかは、その場でグリッチ
+  const run = pattern === "speed" ? 1 - prog(frame, t.title, t.title + 14, easeOut) : 0;
   return (
     <Stage area={area}>
+      <Expression
+        pattern={pattern}
+        frame={frame}
+        fps={fps}
+        area={area}
+        items={t.items}
+        main={look.main}
+        sub={look.sub}
+        hub={{ x: area.width / 2, y: area.height / 2 + HUB_DY }}
+      />
       <GlitchTitle
-        text={visual.title ?? visual.lit[0]?.label ?? ""}
+        text={text}
         rect={L.title}
         local={frame - t.title}
         scale={Math.max(L.scale, 0.6) * 1.25}
+        slide={-run * area.width}
       />
     </Stage>
   );

@@ -397,6 +397,16 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "maxItems": 4,
                     "type": "array",
                   },
+                  "pattern": {
+                    "enum": [
+                      "dots",
+                      "shield",
+                      "speed",
+                      "grid",
+                      "network",
+                    ],
+                    "type": "string",
+                  },
                   "removed": {
                     "items": {
                       "additionalProperties": false,
@@ -748,16 +758,6 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                   "lineId": {
                     "maxLength": 40,
                     "minLength": 1,
-                    "type": "string",
-                  },
-                  "pattern": {
-                    "enum": [
-                      "dots",
-                      "shield",
-                      "speed",
-                      "grid",
-                      "network",
-                    ],
                     "type": "string",
                   },
                   "question": {
