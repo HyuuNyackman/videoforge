@@ -93,7 +93,7 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "removed": [
           {
@@ -120,11 +120,15 @@
           }
         ],
         "title": "CrowdGPT",
-        "caption": "データセンター\nなしで AI を育てる",
-        "highlights": ["なしで AI を育てる"]
+        "captions": [
+          {
+            "caption": "データセンター\nなしで AI を育てる",
+            "highlights": ["なしで AI を育てる"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "network",
         "nodes": [
           {
@@ -177,11 +181,15 @@
             "kind": "model"
           }
         ],
-        "caption": "サーバーが仕事を配り\n世界中のPCが学習",
-        "highlights": ["世界中のPC"]
+        "captions": [
+          {
+            "caption": "サーバーが仕事を配り\n世界中のPCが学習",
+            "highlights": ["世界中のPC"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "network",
         "nodes": [
           {
@@ -236,24 +244,36 @@
         ],
         "reject": true,
         "merge": true,
-        "caption": "3 つの差分を比べて\n外れ値は捨てる",
-        "highlights": ["外れ値は捨てる"]
+        "captions": [
+          {
+            "caption": "3 つの差分を比べて\n外れ値は捨てる",
+            "highlights": ["外れ値は捨てる"]
+          }
+        ]
       },
       {
-        "lineId": "s3-l1",
+        "lineIds": ["s3-l1"],
         "component": "counter",
         "value": 658000000,
         "unit": "パラメータ",
         "chips": ["CUDA", "ROCm", "DirectML", "XPU", "MPS"],
-        "caption": "パラメータは\n6 億 5800 万",
-        "highlights": ["6 億 5800 万"]
+        "captions": [
+          {
+            "caption": "パラメータは\n6 億 5800 万",
+            "highlights": ["6 億 5800 万"]
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "あなたのPCも、参加しますか?",
-        "caption": "あなたのPCも\n参加してみませんか",
-        "highlights": ["参加"]
+        "captions": [
+          {
+            "caption": "あなたのPCも\n参加してみませんか",
+            "highlights": ["参加"]
+          }
+        ]
       }
     ]
   },

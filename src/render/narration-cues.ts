@@ -86,3 +86,39 @@ export function withCues(visual: RenderVisual | undefined, text: string): Render
   }
   return visual;
 }
+
+/** 場面がまたがる文の 1 つ。`chars` は語りの字数、時刻は動画の先頭から (ミリ秒) */
+export interface CueLine {
+  chars: number;
+  startMs: number;
+  durationMs: number;
+}
+
+/**
+ * 複数の文にまたがる場面の位置を直す。`cues` は、またがる文の語りを続けて 1 つの文とみなしたときの位置 (字数の割合) で、
+ * これを、区間 (`segmentStartMs` から `segmentDurationMs`) の中の時刻の割合にする。
+ * 文の間の空きや、文ごとの話す速さの違いを入れて、項目が出る時刻を、その項目を語る時刻に合わせるため。
+ */
+export function cuesToTime(
+  cues: readonly number[],
+  lines: readonly CueLine[],
+  segmentStartMs: number,
+  segmentDurationMs: number,
+): number[] {
+  const total = lines.reduce((sum, line) => sum + line.chars, 0);
+  if (total === 0 || segmentDurationMs <= 0) return [...cues];
+  return cues.map((cue) => {
+    let rest = Math.min(1, Math.max(0, cue)) * total;
+    for (const line of lines) {
+      if (rest <= line.chars || line === lines[lines.length - 1]) {
+        const within = line.chars === 0 ? 0 : Math.min(1, rest / line.chars);
+        const ms = line.startMs + within * line.durationMs;
+        return Number(
+          Math.min(1, Math.max(0, (ms - segmentStartMs) / segmentDurationMs)).toFixed(4),
+        );
+      }
+      rest -= line.chars;
+    }
+    return cue;
+  });
+}

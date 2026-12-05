@@ -1,8 +1,8 @@
 import type { Script } from "../core/script-schema.js";
 import { CAPTION_CHARS_DEFAULT, fallbackCaption } from "../render/caption.js";
 import { resolveMechanisms } from "../render/mechanism.js";
-import { withCues } from "../render/narration-cues.js";
-import { pointsFromText, sceneToVisual } from "../render/scene.js";
+import { cuesToTime, withCues } from "../render/narration-cues.js";
+import { pointsFromText, sceneToVisual, scenesByLine, type Scene } from "../render/scene.js";
 import type { RenderVisual, Timeline } from "../render/schema.js";
 
 /** タイムラインの 1 区間の元。`visual` を持たない区間は、Shorts の始め・終わりの一言。 */
@@ -50,6 +50,33 @@ export function totalMs(parts: readonly Part[], durations: Durations, gaps: Gaps
 }
 
 /**
+ * 複数の文にまたがる区間の、項目が出る位置 (`cues`) を、語りの字数の割合から、区間の中の時刻の割合に直す。
+ * 文が 1 つの区間は、そのまま。
+ */
+function alignCues(
+  part: Part,
+  lines: readonly { text: string; startMs: number; durationMs: number }[],
+  startMs: number,
+  durationMs: number,
+): RenderVisual | undefined {
+  const visual = part.visual;
+  if (visual === undefined || lines.length < 2) return visual;
+  if (visual.component !== "beforeafter" && visual.component !== "benefits") return visual;
+  if (visual.cues === undefined) return visual;
+  const cues = cuesToTime(
+    visual.cues,
+    lines.map((line) => ({
+      chars: [...line.text].length,
+      startMs: line.startMs,
+      durationMs: line.durationMs,
+    })),
+    startMs,
+    durationMs,
+  );
+  return { ...visual, cues };
+}
+
+/**
  * 音声の長さからタイムラインを作る。セリフの間に `lineMs`、区間の間に `sectionMs` を足す。
  * 最初のセリフは 0 秒から始まる。
  */
@@ -74,12 +101,14 @@ export function buildTimeline(parts: readonly Part[], durations: Durations, gaps
         durationMs,
       };
     });
+    const durationMs = cursor - startMs;
+    const visual = alignCues(part, lines, startMs, durationMs);
     return {
       id: part.id,
       ...(part.heading === undefined ? {} : { heading: part.heading }),
-      ...(part.visual === undefined ? {} : { visual: part.visual }),
+      ...(visual === undefined ? {} : { visual }),
       startMs,
-      durationMs: cursor - startMs,
+      durationMs,
       lines,
     };
   });
@@ -124,55 +153,101 @@ export function buildShorts(
 ): ShortsResult {
   const { hook, outro, sectionIds } = script.shorts;
   const sections = landscapeParts(script).filter((part) => sectionIds.includes(part.id));
-  const scenes = new Map((script.shorts.scenes ?? []).map((scene) => [scene.lineId, scene]));
-  // 場面があるときは、語りの文ごとに 1 つの区間にして、その文の場面とテロップを出す
-  const sceneMode = scenes.size > 0;
+  const sceneList = script.shorts.scenes ?? [];
+  // 場面は、またがる文の先頭の文で引く
+  const sceneAt = new Map(sceneList.map((scene) => [scene.lineIds[0]!, scene]));
+  // 場面があるときは、場面ごとに 1 つの区間にして、その場面の文のテロップを出す
+  const sceneMode = sceneList.length > 0;
   const captionChars = options.captionChars ?? CAPTION_CHARS_DEFAULT;
 
-  // 仕組みの図は、続く文の場面をまとめて決める (文を外したときは、その文の手順も外す)
-  let mechanisms = resolveMechanisms([], scenes);
-  const scenePart = (
-    line: { id: string; text: string },
-    fallbackVisual: (text: string) => RenderVisual | undefined,
-  ): Part => {
-    const scene = scenes.get(line.id);
-    const caption = scene?.caption ?? fallbackCaption(line.text, captionChars);
-    const highlights = scene?.caption === undefined ? [] : (scene.highlights ?? []);
-    const visual =
-      scene === undefined
-        ? fallbackVisual(line.text)
-        : scene.component === "mechanism"
-          ? (mechanisms.visuals.get(line.id) ?? fallbackVisual(line.text))
-          : withCues(sceneToVisual(scene), line.text);
+  // 仕組みの図は、続く文の場面をまとめて決める (文を外したときは、その文の手順も外す)。
+  // 図は文ごとに区間を分けて、文ごとの手順を動かす
+  let mechanisms = resolveMechanisms([], scenesByLine(sceneList));
+  const captionOf = (
+    scene: Scene | undefined,
+    line: { text: string },
+    k: number,
+  ): { caption: string; highlights: string[] } => {
+    const given = scene?.captions?.[k];
     return {
-      id: line.id,
-      ...(visual === undefined ? {} : { visual }),
-      lines: [{ id: line.id, text: line.text, caption, highlights }],
+      caption: given?.caption ?? fallbackCaption(line.text, captionChars),
+      highlights: given === undefined ? [] : (given.highlights ?? []),
     };
   };
+  const lineOf = (
+    scene: Scene | undefined,
+    line: { id: string; text: string },
+    k: number,
+  ): PartLine => ({ id: line.id, text: line.text, ...captionOf(scene, line, k) });
   const bulletsFor = (text: string): RenderVisual => ({
     component: "bullets",
     items: pointsFromText(text),
   });
 
-  const assemble = (): Part[] => {
-    if (sceneMode) {
-      const order = [hook, ...sections.flatMap((section) => section.lines), outro].map((l) => l.id);
-      mechanisms = resolveMechanisms(order, scenes, { dropMissing: true });
+  /** 語りの順の文を、場面ごとの区間にする。場面のない文は、1 文ずつの区間 */
+  const scenePartsOf = (
+    order: readonly { id: string; text: string }[],
+    fallbackVisual: (line: { id: string; text: string }) => RenderVisual | undefined,
+  ): Part[] => {
+    const parts: Part[] = [];
+    let i = 0;
+    while (i < order.length) {
+      const first = order[i]!;
+      const scene = sceneAt.get(first.id);
+      if (scene === undefined) {
+        const visual = fallbackVisual(first);
+        parts.push({
+          id: first.id,
+          ...(visual === undefined ? {} : { visual }),
+          lines: [lineOf(undefined, first, 0)],
+        });
+        i += 1;
+        continue;
+      }
+      // 外した文 (後ろから) があれば、場面は残った先頭の文だけにまたがる
+      const group = scene.lineIds.flatMap((id, k) =>
+        order[i + k]?.id === id ? [order[i + k]!] : [],
+      );
+      if (scene.component === "mechanism") {
+        group.forEach((line, k) => {
+          const visual = mechanisms.visuals.get(line.id) ?? fallbackVisual(line);
+          parts.push({
+            id: line.id,
+            ...(visual === undefined ? {} : { visual }),
+            lines: [lineOf(scene, line, k)],
+          });
+        });
+      } else {
+        const visual = withCues(sceneToVisual(scene), group.map((line) => line.text).join(""));
+        parts.push({
+          id: first.id,
+          ...(visual === undefined ? {} : { visual }),
+          lines: group.map((line, k) => lineOf(scene, line, k)),
+        });
+      }
+      i += group.length;
     }
-    return sceneMode
-      ? [
-          scenePart(hook, () => undefined),
-          ...sections.flatMap((section) =>
-            section.lines.map((line) => scenePart(line, bulletsFor)),
-          ),
-          scenePart(outro, () => undefined),
-        ]
-      : [
-          { id: "shorts-hook", lines: [{ id: hook.id, text: hook.text }] },
-          ...sections.filter((section) => section.lines.length > 0),
-          { id: "shorts-outro", lines: [{ id: outro.id, text: outro.text }] },
-        ];
+    return parts;
+  };
+
+  const assemble = (): Part[] => {
+    if (!sceneMode) {
+      return [
+        { id: "shorts-hook", lines: [{ id: hook.id, text: hook.text }] },
+        ...sections.filter((section) => section.lines.length > 0),
+        { id: "shorts-outro", lines: [{ id: outro.id, text: outro.text }] },
+      ];
+    }
+    const order = [hook, ...sections.flatMap((section) => section.lines), outro];
+    mechanisms = resolveMechanisms(
+      order.map((l) => l.id),
+      scenesByLine(sceneList),
+      { dropMissing: true },
+    );
+    const bodyIds = new Set(sections.flatMap((section) => section.lines.map((l) => l.id)));
+    return scenePartsOf(order, (line) =>
+      bodyIds.has(line.id) ? bulletsFor(line.text) : undefined,
+    );
   };
   // 場面のときは、区間の間も文の間と同じ間にする
   const partGaps = sceneMode ? { lineMs: gaps.lineMs, sectionMs: gaps.lineMs } : gaps;

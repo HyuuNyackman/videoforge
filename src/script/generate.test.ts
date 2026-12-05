@@ -507,10 +507,10 @@ describe("generateScript: Shorts の字数の目安", () => {
     return prompts[0]!;
   }
 
-  it("既定では約 30 秒・約 150 字がプロンプトに入る", async () => {
+  it("既定では 1 分以内 (約 50 秒)・約 250 字がプロンプトに入る", async () => {
     const prompt = await promptFor();
-    expect(prompt).toContain("約 30 秒");
-    expect(prompt).toContain("約 150 字");
+    expect(prompt).toContain("約 50 秒");
+    expect(prompt).toContain("約 250 字");
   });
 
   it("設定の目標と話す速さから字数を出す", async () => {

@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "障害",
         "lit": [],
         "removed": [],
-        "caption": "始まり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "始まり",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "versus",
         "left": {
           "icon": "cloud",
@@ -116,11 +120,15 @@
             "win": "left"
           }
         ],
-        "caption": "集めると安く\n分けると安全",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "集めると安く\n分けると安全",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "warning",
         "alerts": [
           {
@@ -136,11 +144,15 @@
             "label": "切り替えを練習"
           }
         ],
-        "caption": "集めすぎに注意",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "集めすぎに注意",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "procedure",
         "stages": [
           {
@@ -156,15 +168,23 @@
             "label": "練習する"
           }
         ],
-        "caption": "書いて 守って\n練習する",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "書いて 守って\n練習する",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?",
-        "caption": "終わり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "終わり",
+            "highlights": []
+          }
+        ]
       }
     ]
   },

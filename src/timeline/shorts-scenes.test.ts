@@ -43,13 +43,17 @@ describe("buildShorts (場面)", () => {
         ...base.shorts,
         scenes: [
           {
-            lineId: "sh-hook",
+            lineIds: ["sh-hook"],
             component: "outro",
             question: "問い",
-            caption: "つかみの要点",
-            highlights: ["要点"],
+            captions: [{ caption: "つかみの要点", highlights: ["要点"] }],
           },
-          { lineId: "s3-l1", component: "points", items: ["a", "b"], caption: "使いどころ" },
+          {
+            lineIds: ["s3-l1"],
+            component: "points",
+            items: ["a", "b"],
+            captions: [{ caption: "使いどころ" }],
+          },
         ],
       },
     };
@@ -82,7 +86,7 @@ describe("buildShorts (場面)", () => {
       ...base,
       shorts: {
         ...base.shorts,
-        scenes: [{ lineId: "sh-hook", component: "points", items: ["a", "b"] }],
+        scenes: [{ lineIds: ["sh-hook"], component: "points", items: ["a", "b"] }],
       },
     };
     const result = buildShorts(script, durations(script, 5000), gaps, 16_000);
@@ -96,8 +100,8 @@ describe("buildShorts (仕組み)", () => {
   const caption = "要点の短いテロップ";
   const mechanism = {
     component: "mechanism" as const,
-    lineId: "s3-l1",
-    caption,
+    lineIds: ["s3-l1"],
+    captions: [{ caption }],
     actors: [
       { id: "a", icon: "server", label: "サーバー" },
       { id: "b", icon: "laptop", label: "PC" },
@@ -115,7 +119,13 @@ describe("buildShorts (仕組み)", () => {
   it("続く文は 1 つの図の続きになり、前の文の手順は終わった状態で出る", () => {
     const script = withScenes([
       mechanism,
-      { component: "mechanism", lineId: "s4-l1", caption, actors: [], steps: [] },
+      {
+        component: "mechanism",
+        lineIds: ["s4-l1"],
+        captions: [{ caption }],
+        actors: [],
+        steps: [],
+      },
     ]);
     const { timeline } = buildShorts(script, durations(script), gaps, 60_000);
     const [, first, second] = timeline!.segments;
@@ -146,7 +156,13 @@ describe("buildShorts (仕組み)", () => {
   it("長さの上限で続きの文を外すと、その文の手順も図から外れる", () => {
     const script = withScenes([
       mechanism,
-      { component: "mechanism", lineId: "s4-l1", caption, actors: [], steps: [] },
+      {
+        component: "mechanism",
+        lineIds: ["s4-l1"],
+        captions: [{ caption }],
+        actors: [],
+        steps: [],
+      },
     ]);
     const result = buildShorts(script, durations(script, 5000), gaps, 16_000);
     expect(result.droppedLineIds).toEqual(["s4-l1"]);

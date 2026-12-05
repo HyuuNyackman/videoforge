@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Atlas",
         "lit": [],
         "removed": [],
-        "caption": "始まり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "始まり",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "versus",
         "left": {
           "icon": "cpu",
@@ -116,11 +120,15 @@
             "win": "right"
           }
         ],
-        "caption": "電力は少なく\nメモリは倍",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "電力は少なく\nメモリは倍",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "procedure",
         "stages": [
           {
@@ -140,20 +148,28 @@
             "label": "試す"
           }
         ],
-        "caption": "確認して 付けて\n試す",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "確認して 付けて\n試す",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["電源の容量を確認", "冷却を十分にとる"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?",
-        "caption": "終わり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "終わり",
+            "highlights": []
+          }
+        ]
       }
     ]
   },

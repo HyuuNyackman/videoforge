@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { mechanismProblem, mechanismSeed, resolveMechanisms, stepSubjects } from "./mechanism.js";
 import { AUTH, PIPELINE, TRAINING } from "./mechanism-testing.js";
-import { Scene, type MechanismActor, type MechanismStep, type MechanismVisual } from "./scene.js";
+import {
+  Scene,
+  scenesByLine,
+  type MechanismActor,
+  type MechanismStep,
+  type MechanismVisual,
+} from "./scene.js";
 
 const mech = (
   lineId: string,
@@ -9,8 +15,7 @@ const mech = (
   steps: readonly MechanismStep[],
 ): Scene => Scene.parse({ component: "mechanism", lineId, actors, steps, caption: "テロップ" });
 
-const scenesOf = (...list: Scene[]): Map<string, Scene> =>
-  new Map(list.map((scene) => [scene.lineId, scene]));
+const scenesOf = (...list: Scene[]): Map<string, Scene> => scenesByLine(list);
 
 describe("mechanismProblem: 図の決まり", () => {
   it("性質の違う 3 つの図は通る", () => {

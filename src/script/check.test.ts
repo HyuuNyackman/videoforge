@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Scene } from "../render/scene.js";
 import {
   DEFAULT_TITLE_LIMITS,
   checkCopy,
@@ -9,6 +10,7 @@ import {
   checkScenes,
   checkVoice,
   checkScript,
+  checkShorts,
   checkTitles,
 } from "./check.js";
 import { fixtureScript } from "./fixture.js";
@@ -368,7 +370,7 @@ describe("checkScenes", () => {
     const script = fixtureScript(topic.key);
     script.shorts.scenes = Array.from({ length: count }, (_, i) => ({
       component: "points" as const,
-      lineId: `p${i}`,
+      lineIds: [`p${i}`],
       items: ["要点"],
     }));
     return script;
@@ -380,7 +382,7 @@ describe("checkScenes", () => {
   });
 
   const scene = (component: string, extra: Record<string, unknown>, lineId = "x1") =>
-    ({ component, lineId, ...extra }) as never;
+    ({ component, lineIds: [lineId], ...extra }) as never;
   const benefits = scene("benefits", {
     benefits: [
       { icon: "zap", head: "速さ", text: "速くなる" },
@@ -447,5 +449,50 @@ describe("checkScenes", () => {
     const bad = checkScenes(withScenes(rows(row("遅い", "とても速くなった"), row("A", "B"))));
     expect(bad.map((p) => p.code)).toEqual(["beforeafter-unbalanced"]);
     expect(bad[0]!.message).toContain("短く言い換えて");
+  });
+});
+
+describe("checkShorts: 1 分以内・場面の数・つかみ", () => {
+  const withHook = (text: string) => {
+    const script = fixtureScript(topic.key);
+    return { ...script, shorts: { ...script.shorts, hook: { ...script.shorts.hook, text } } };
+  };
+
+  it("語りが上限の字数を超えたら作り直させる", () => {
+    const script = fixtureScript(topic.key);
+    expect(checkShorts(script, { thumbnailMaxChars: 18, shortsMaxChars: 10_000 })).toEqual([]);
+    expect(
+      checkShorts(script, { thumbnailMaxChars: 18, shortsMaxChars: 5 }).map((p) => p.code),
+    ).toContain("shorts-too-long");
+  });
+
+  it("場面は 4〜6 個", () => {
+    const script = fixtureScript(topic.key);
+    const scenes = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        Scene.parse({ component: "points", lineIds: [`p${i}`], items: ["a", "b"] }),
+      );
+    const codes = (count: number) =>
+      checkShorts(
+        { ...script, shorts: { ...script.shorts, scenes: scenes(count) } },
+        { thumbnailMaxChars: 18 },
+      ).map((p) => p.code);
+    expect(codes(3)).toContain("scenes-count");
+    expect(codes(4)).not.toContain("scenes-count");
+    expect(codes(6)).not.toContain("scenes-count");
+    expect(codes(7)).toContain("scenes-count");
+  });
+
+  it("つかみの 1 文目が「一般提供になりました」だけなら断り、得られることを言えば通る", () => {
+    const limits = { thumbnailMaxChars: 18 };
+    expect(
+      checkShorts(withHook("Docker VMM が一般提供になりました。"), limits).map((p) => p.code),
+    ).toContain("hook-announce-only");
+    expect(
+      checkShorts(withHook("Docker VMM で、どの OS でも Docker が同じ仕組みで動きます。"), limits),
+    ).toEqual([]);
+    expect(
+      checkShorts(withHook("Docker VMM の一般提供で、OS ごとの違いが 1 つで済みます。"), limits),
+    ).toEqual([]);
   });
 });

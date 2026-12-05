@@ -34,7 +34,7 @@ export interface GenerateScriptOptions {
   dictionary: PronunciationDictionary;
   /** 台本の検査の設定 (侮辱の語)。省くと語の検査はしない */
   policy?: ScriptPolicy;
-  /** Shorts の目標の長さ (ミリ秒) と話す速さ (文字/秒)。省くと設定の既定 (30 秒・5 文字/秒) */
+  /** Shorts の目標の長さ (ミリ秒) と話す速さ (文字/秒)。省くと設定の既定 (50 秒・5 文字/秒) */
   shorts?: { targetMs: number; charsPerSecond: number };
   /** 1 文の長さの目安 (字数)。省くとプロンプトの既定 */
   sentenceChars?: number;
@@ -112,7 +112,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
   const { clients, topic, dictionary } = options;
   const jsonSchema = withScenes(withVisualComponentEnum(toLlmJsonSchema(scriptJsonSchema())));
   const dictionarySurfaces = dictionary.entries.map((entry) => entry.surface);
-  const shorts = options.shorts ?? { targetMs: 30_000, charsPerSecond: 5 };
+  const shorts = options.shorts ?? { targetMs: 50_000, charsPerSecond: 5 };
 
   const stage = await runLlmStage<Extract<Attempt, { ok: true }>>({
     clients,

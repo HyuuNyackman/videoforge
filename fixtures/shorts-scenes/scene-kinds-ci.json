@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Relay",
         "lit": [],
         "removed": [],
-        "caption": "始まり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "始まり",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "network",
         "nodes": [
           {
@@ -126,11 +130,15 @@
             "kind": "result"
           }
         ],
-        "caption": "変更を合図に\n自動でつながる",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "変更を合図に\n自動でつながる",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "procedure",
         "stages": [
           {
@@ -150,20 +158,28 @@
             "label": "本番へ"
           }
         ],
-        "caption": "書いて つないで\n試す",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "書いて つないで\n試す",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["権限を渡しすぎない", "失敗の通知先を決める"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?",
-        "caption": "終わり",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "終わり",
+            "highlights": []
+          }
+        ]
       }
     ]
   },
