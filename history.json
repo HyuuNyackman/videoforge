@@ -46,6 +46,12 @@
       "status": "selected",
       "date": "2026-12-03",
       "runId": "20261203-ccff3dda"
+    },
+    {
+      "key": "https://sethmlarson.dev/how-to-find-and-upgrade-256-bit-curve-keys",
+      "status": "selected",
+      "date": "2026-12-05",
+      "runId": "20261205-430c6509"
     }
   ]
 }
