@@ -68,6 +68,7 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
     "- `shorts.scenes` に、Shorts で読むセリフ (`hook`・`sectionIds` の節のセリフ・`outro`) の 1 文につき 1 つ、場面を入れる。`lineId` はそのセリフの `id`。",
     "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め。画面には題の言葉だけが小さく戻る。`question` は短く)、`versus` (比べる)、`procedure` (手順)、`warning` (警告。リスクの語があるときだけ)、`chart` (グラフ)、`snippet` (コード)、`stack` (積み重ね)、`timeline` (年表)、`beforeafter` (前と後)、`browser` (ブラウザの枠)、`points` (要点。ほかに合う型がないとき)。",
     "- `versus`・`procedure`・`warning` と、`chart`・`snippet`・`stack`・`timeline`・`beforeafter`・`browser` は、題材に合う文にだけ使う。毎回使わない。合う文がなければ使わず、1 本の中で同じ型を続けない。使い分け: 新旧や他のツールとの違いを語る文は `versus`、使い方や処理の順を語る文は `procedure`、リスク・脆弱性・非推奨・破壊的変更などの語がある文だけ `warning` (1 本の動画に最大 1 回。「注意してください」だけの文には使わない。ほかの注意点は `points`)、語りに出る数の比べ (性能・伸び) は `chart`、新しい書き方やコマンドは `snippet`、技術の構成 (層) は `stack`、発表までの経緯は `timeline`、改善の効果 (変わった所) は `beforeafter`、ツールやサービスの画面は `browser`。仕組みの動き (誰が誰へ何を送るか) は `mechanism`。",
+    "- 画面の型は、文の役割から決める: 困りごと・今まで → `beforeafter` か `versus`、仕組み・変わった点 → `mechanism`・`stack`・`procedure`、効果・数字 → `chart` か `counter`、注意 → `warning`、使い方 → `snippet` か `browser`。材料に合う文があるのに `points` にしない。`points` は 1 本の Shorts で最大 2 つまで (超えたら作り直し)。「つかみ・要点・要点・要点・締め」のような並びにしない。",
     "- 記事の仕組みや流れを語る文には、`network` より `mechanism` を使う。記事ごとに、登場するものと手順を考え、同じ動きの繰り返しにしない。",
     "- 最初のセリフ (`hook`) は `hook` の型、最後のセリフ (`outro`) は `outro` の型にする。",
     `- アイコンは、次の名前だけで指定する。ここにない名前は使わない: ${ICON_NAMES.join("、")}`,

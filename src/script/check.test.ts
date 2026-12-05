@@ -6,6 +6,8 @@ import {
   checkLoop,
   checkOpening,
   checkRoles,
+  checkScenes,
+  checkVoice,
   checkScript,
   checkTitles,
 } from "./check.js";
@@ -333,5 +335,47 @@ describe("checkLoop", () => {
     script.shorts.hook.text = "ねえ、ほんとに?";
     script.shorts.outro.text = "また会いましょう。";
     expect(checkLoop(script)).toEqual([]);
+  });
+});
+
+describe("checkVoice", () => {
+  it("語りに「材料」という語があると問題にする", () => {
+    const problems = checkVoice(withLine("利用者の数は、材料には書かれていません。"));
+    expect(problems.some((p) => p.code === "material-word" && p.lineId === "s2-l1")).toBe(true);
+  });
+
+  it("分からないと言う文は、台本全体で 1 文まで", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[1]!.lines[0]!.text = "価格は公式の発表では触れられていません。";
+    expect(checkVoice(script).filter((p) => p.code === "unknown-lines")).toEqual([]);
+    script.sections[2]!.lines[0]!.text = "対応する版は分かりません。";
+    expect(checkVoice(script).some((p) => p.code === "unknown-lines")).toBe(true);
+  });
+
+  it("推量・不明の語を含む文が半分を超えたら問題にする", () => {
+    const script = fixtureScript(topic.key);
+    const lines = script.sections.flatMap((s) => s.lines);
+    lines.forEach((line, i) => {
+      if (i < lines.length - 1) line.text = "速くなると考えられます。";
+    });
+    expect(checkVoice(script).some((p) => p.code === "hedged")).toBe(true);
+    expect(checkVoice(fixtureScript(topic.key))).toEqual([]);
+  });
+});
+
+describe("checkScenes", () => {
+  const withPoints = (count: number) => {
+    const script = fixtureScript(topic.key);
+    script.shorts.scenes = Array.from({ length: count }, (_, i) => ({
+      component: "points" as const,
+      lineId: `p${i}`,
+      items: ["要点"],
+    }));
+    return script;
+  };
+
+  it("要点の場面は 2 つまで", () => {
+    expect(checkScenes(withPoints(2))).toEqual([]);
+    expect(checkScenes(withPoints(3)).map((p) => p.code)).toEqual(["points-heavy"]);
   });
 });

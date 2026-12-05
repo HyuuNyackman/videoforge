@@ -28,7 +28,7 @@ describe("generateStagedScript", () => {
     expect(result.facts).toEqual(stagedFacts);
     expect(result.outline).toEqual(stagedOutline);
     expect(result.review).toEqual({ findings: [], applied: true });
-    expect(result.promptVersion).toBe("script-11");
+    expect(result.promptVersion).toBe("script-12");
     expect(result.script.sections.map((s) => s.role)).toEqual([
       "hook",
       "overview",
@@ -101,7 +101,7 @@ describe("generateStagedScript", () => {
     it("材料にない数字が指摘され、直った台本が使われる", async () => {
       const draft = withClaim();
       const fixed = stagedScript(topic.key);
-      fixed.sections[1]!.lines[0]!.text = "利用者の数は、材料からは分かりません。";
+      fixed.sections[1]!.lines[0]!.text = "利用者の数は、公式の発表では触れられていません。";
       const client = stagedClient("gemini", {
         ...replies,
         script: [JSON.stringify(draft)],
@@ -119,7 +119,7 @@ describe("generateStagedScript", () => {
       expect(reviewPrompt).toContain("<draft>");
       expect(result.draft.sections[1]!.lines[0]!.text).toContain("5000");
       expect(result.script.sections[1]!.lines[0]!.text).toBe(
-        "利用者の数は、材料からは分かりません。",
+        "利用者の数は、公式の発表では触れられていません。",
       );
       expect(result.review.applied).toBe(true);
       expect(result.review.findings).toEqual([
