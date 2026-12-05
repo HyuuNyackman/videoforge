@@ -29,6 +29,7 @@ export function wipesIn(visual: RenderVisual | undefined): boolean {
     "stack",
     "timeline",
     "beforeafter",
+    "benefits",
     "browser",
   ].includes(visual.component);
 }

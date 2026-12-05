@@ -374,8 +374,78 @@ describe("checkScenes", () => {
     return script;
   };
 
-  it("要点の場面は 2 つまで", () => {
-    expect(checkScenes(withPoints(2))).toEqual([]);
-    expect(checkScenes(withPoints(3)).map((p) => p.code)).toEqual(["points-heavy"]);
+  it("要点の場面は 1 つまで", () => {
+    expect(checkScenes(withPoints(1))).toEqual([]);
+    expect(checkScenes(withPoints(2)).map((p) => p.code)).toEqual(["points-heavy"]);
+  });
+
+  const scene = (component: string, extra: Record<string, unknown>, lineId = "x1") =>
+    ({ component, lineId, ...extra }) as never;
+  const benefits = scene("benefits", {
+    benefits: [
+      { icon: "zap", head: "速さ", text: "速くなる" },
+      { icon: "shield", head: "分離", text: "分けて動く" },
+      { icon: "check", head: "安定", text: "安定して動く" },
+    ],
+  });
+  const withScenes = (...scenes: never[]) => {
+    const script = fixtureScript(topic.key);
+    script.shorts.scenes = scenes;
+    return script;
+  };
+
+  it("メリット列挙があれば、要点と単独の数字の場面は使わない", () => {
+    const points = scene("points", { items: ["要点", "要点 2"] }, "p1");
+    const counter = scene("counter", { value: 7, unit: "倍", chips: [] }, "c1");
+    expect(checkScenes(withScenes(benefits, points)).map((p) => p.code)).toEqual(["points-heavy"]);
+    expect(checkScenes(withScenes(benefits, counter)).map((p) => p.code)).toEqual([
+      "counter-standalone",
+    ]);
+    // 数が主役の題材では、数字の場面を 1 回まで使える
+    expect(checkScenes(withScenes(counter))).toEqual([]);
+    expect(
+      checkScenes(
+        withScenes(counter, scene("counter", { value: 3, unit: "倍", chips: [] }, "c2")),
+      ).map((p) => p.code),
+    ).toEqual(["counter-standalone"]);
+  });
+
+  it("積み重ねは、層が主題のときの 1 回まで。前と後があれば使わない", () => {
+    const stack = scene("stack", {
+      layers: [
+        { icon: "box", label: "a" },
+        { icon: "box", label: "b" },
+      ],
+    });
+    const beforeafter = scene(
+      "beforeafter",
+      {
+        rows: [
+          { label: "a", before: "遅い", after: "速い" },
+          { label: "b", before: "古い", after: "新しい" },
+        ],
+      },
+      "b1",
+    );
+    expect(checkScenes(withScenes(stack))).toEqual([]);
+    expect(checkScenes(withScenes(stack, beforeafter)).map((p) => p.code)).toEqual([
+      "stack-misuse",
+    ]);
+  });
+
+  it("前と後は、前後の字数が離れていたら作り直させる", () => {
+    const row = (before: string, after: string) => ({ label: "環境", before, after });
+    const rows = (...r: ReturnType<typeof row>[]) => scene("beforeafter", { rows: r }, "b1");
+    // 差が 2 字以内、または 1.5 倍以内ならよい
+    expect(
+      checkScenes(
+        withScenes(
+          rows(row("遅い", "速い"), row("遅い", "ふつう"), row("WSL 2・Hyper-V", "Docker VMM")),
+        ),
+      ),
+    ).toEqual([]);
+    const bad = checkScenes(withScenes(rows(row("遅い", "とても速くなった"), row("A", "B"))));
+    expect(bad.map((p) => p.code)).toEqual(["beforeafter-unbalanced"]);
+    expect(bad[0]!.message).toContain("短く言い換えて");
   });
 });

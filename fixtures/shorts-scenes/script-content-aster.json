@@ -157,24 +157,27 @@
       },
       {
         "lineId": "how-l2",
-        "component": "stack",
-        "layers": [
+        "component": "procedure",
+        "caption": "一度にまとめて\nキャッシュで戻す",
+        "highlights": ["キャッシュ"],
+        "stages": [
           {
-            "icon": "server",
-            "label": "ホストのファイル"
+            "icon": "download",
+            "label": "要求"
           },
           {
             "icon": "layers",
-            "label": "専用の通り道"
+            "label": "まとめる"
           },
           {
             "icon": "box",
             "label": "キャッシュ"
+          },
+          {
+            "icon": "check",
+            "label": "結果"
           }
-        ],
-        "focus": 2,
-        "caption": "一度にまとめて\nキャッシュで戻す",
-        "highlights": ["キャッシュ"]
+        ]
       },
       {
         "lineId": "eff-l1",
