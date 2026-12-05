@@ -17,7 +17,9 @@ export interface CheckProblem {
     | "missing-role"
     | "insult"
     | "preamble"
+    | "opening-question"
     | "loop-copy"
+    | "loop-unlinked"
     | "title-no-name"
     | "thumbnail-missing"
     | "thumbnail-long";
@@ -124,6 +126,7 @@ export function checkInsults(script: Script, terms: readonly string[]): CheckPro
 /**
  * 冒頭 (本編の最初の節の最初のセリフと、Shorts の `hook`) が、前置きの語で始まっていないか。
  * 最初の 1 文で価値を言い切るため、挨拶や自己紹介で始まる台本を直させる。
+ * 最初の文が問いかけ (「?」で終わる) のときも、答えを言い切っていないので直させる。
  */
 export function checkOpening(script: Script, terms: readonly string[]): CheckProblem[] {
   const problems: CheckProblem[] = [];
@@ -141,24 +144,65 @@ export function checkOpening(script: Script, terms: readonly string[]): CheckPro
         lineId: line.id,
         message: `${line.id}: 前置きの語「${term}」で始まっています。結論・意外な事実・数字のどれかで始めてください`,
       });
+      continue;
+    }
+    // 最初の文の終わりの記号が「?」なら、問いかけで始まっている
+    if (head.match(/^[^。!?]*\?/u)) {
+      problems.push({
+        code: "opening-question",
+        lineId: line.id,
+        message: `${line.id}: 最初の文が問いかけで終わっています。答えを言い切る文にしてください`,
+      });
     }
   }
   return problems;
 }
 
+/** 字の種類で見る、語の一部になりやすい 3 字の並び (漢字・カタカナ・英数字を含み、ひらがなだけではない) */
+const LINK_GRAM = 3;
+const LINK_CHAR = /[\p{Script=Han}\p{Script=Katakana}A-Za-z0-9]/u;
+
 /**
- * Shorts の最後の `outro` が、冒頭の `hook` と同じ文になっていないか。
- * 最後が冒頭につながる形は使うが、同じ文を繰り返すだけの台本は見どころがないため直させる。
+ * 冒頭の語が、締めにも入っているか。入るかどうかは、冒頭の文の 3 字の並びで見る。
+ * 冒頭に語が取れない (ひらがなだけなど) ときは、見ない (つなぎの検査を外す)。
+ */
+function sharesLinkGram(hook: string, outro: string): boolean | undefined {
+  const hookChars = [...normalize(hook)];
+  const grams: string[] = [];
+  for (let i = 0; i + LINK_GRAM <= hookChars.length; i++) {
+    const gram = hookChars.slice(i, i + LINK_GRAM).join("");
+    if (LINK_CHAR.test(gram)) grams.push(gram);
+  }
+  if (grams.length === 0) return undefined;
+  const outroText = normalize(outro);
+  return grams.some((gram) => outroText.includes(gram));
+}
+
+/**
+ * Shorts の最後の `outro` が、冒頭の `hook` につながっているか。
+ * 同じ文を繰り返すだけの台本は見どころがないため直させる (`loop-copy`)。
+ * 言い回しを変えても、冒頭の語を 1 つも含まない締めは、冒頭に戻っていないため直させる (`loop-unlinked`)。
  */
 export function checkLoop(script: Script): CheckProblem[] {
-  if (normalize(script.shorts.outro.text) !== normalize(script.shorts.hook.text)) return [];
-  return [
-    {
-      code: "loop-copy",
-      lineId: script.shorts.outro.id,
-      message: `${script.shorts.outro.id}: 最後の文が冒頭の \`hook\` と同じです。言い回しを変えて、冒頭につながる形にしてください`,
-    },
-  ];
+  if (normalize(script.shorts.outro.text) === normalize(script.shorts.hook.text)) {
+    return [
+      {
+        code: "loop-copy",
+        lineId: script.shorts.outro.id,
+        message: `${script.shorts.outro.id}: 最後の文が冒頭の \`hook\` と同じです。言い回しを変えて、冒頭につながる形にしてください`,
+      },
+    ];
+  }
+  if (sharesLinkGram(script.shorts.hook.text, script.shorts.outro.text) === false) {
+    return [
+      {
+        code: "loop-unlinked",
+        lineId: script.shorts.outro.id,
+        message: `${script.shorts.outro.id}: 最後の文が、冒頭の \`hook\` の語を 1 つも含みません。冒頭の語を使って、冒頭に戻る形にしてください`,
+      },
+    ];
+  }
+  return [];
 }
 
 /** 台本の検査の設定。 */

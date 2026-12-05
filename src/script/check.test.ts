@@ -113,8 +113,25 @@ describe("checkOpening", () => {
     const script = fixtureScript(topic.key);
     script.sections[0]!.lines[0]!.text = "この道具で、ビルドの時間は半分になりました。";
     script.shorts.hook.text = "ビルドは半分に。今日は別の話です。";
+    script.shorts.outro.text = "ビルドの半分は、本編で確かめられます。";
     expect(checkOpening(script, terms)).toEqual([]);
     expect(checkScript(script, topic, { insultTerms: [], preambleTerms: terms }).ok).toBe(true);
+  });
+
+  it("最初の文が問いかけで終わると報告する (本編の冒頭と hook の両方)", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "準備はできていますか？";
+    script.shorts.hook.text = "更新は済んでいますか?";
+    expect(checkOpening(script, terms)).toEqual([
+      expect.objectContaining({ code: "opening-question", lineId: "s1-l1" }),
+      expect.objectContaining({ code: "opening-question", lineId: "sh-hook" }),
+    ]);
+  });
+
+  it("答えを言い切る最初の文は通す", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "準備は要りません。鍵の更新だけで足ります。";
+    expect(checkOpening(script, [])).toEqual([]);
   });
 
   it("前置きの語の設定がないときは検査しない", () => {
@@ -209,7 +226,24 @@ describe("checkLoop", () => {
   it("冒頭に戻りつつ言い回しを変えた最後の文は通す", () => {
     const script = fixtureScript(topic.key);
     script.shorts.hook.text = "ビルドの時間は、どれだけ短くなる?";
-    script.shorts.outro.text = "答えは半分です。くわしくは本編で。";
+    script.shorts.outro.text = "答えは、ビルドの時間が半分です。くわしくは本編で。";
+    expect(checkLoop(script)).toEqual([]);
+  });
+
+  it("冒頭の語を 1 つも含まない最後の文は、冒頭に戻っていないと報告する", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "鍵更新で、準備はできていますか？";
+    script.shorts.outro.text = "対象方式への更新手順を今すぐ確認しましょう。";
+    expect(checkLoop(script)).toEqual([
+      expect.objectContaining({ code: "loop-unlinked", lineId: "sh-outro" }),
+    ]);
+    expect(checkScript(script, topic).ok).toBe(false);
+  });
+
+  it("冒頭がひらがなだけなら、つなぎの検査はしない", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "ねえ、ほんとに?";
+    script.shorts.outro.text = "また会いましょう。";
     expect(checkLoop(script)).toEqual([]);
   });
 });
