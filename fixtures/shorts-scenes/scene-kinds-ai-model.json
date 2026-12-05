@@ -144,19 +144,8 @@
       },
       {
         "lineId": "bd-l1",
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "message",
-            "label": "長い文は答えがぶれる"
-          },
-          {
-            "icon": "lock",
-            "label": "個人情報を入れない"
-          }
-        ],
-        "caption": "ぶれと情報に注意",
-        "highlights": []
+        "component": "points",
+        "items": ["長い文は答えがぶれる", "個人情報を入れない"]
       },
       {
         "lineId": "sh-outro",

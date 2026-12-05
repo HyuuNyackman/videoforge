@@ -115,12 +115,16 @@ export const HOOK_READABLE_BY = 30;
 export const HOOK_ITEMS: Record<BackdropPattern, number> = {
   /** 錠前・サーバーなどの節点 5 つ → 盾 */
   shield: 6,
-  /** 光の線の走る道 4 本 → 先頭の光 */
-  speed: 5,
+  /** 時計 → 旗 → ロケットが走り出す (光の線は、背景として始めから薄く流れる) */
+  speed: 3,
   /** 粒が降りる → 行が組み上がる → 問い合わせの光が 1 行を拾う */
   grid: 3,
   /** 節点 6 つ → 中央 */
   network: 7,
+  /** 段 5 つ (順にチェックが付く) */
+  pipeline: 5,
+  /** 中央の絵 → 最初の吹き出し */
+  ai: 2,
   /** 広がる輪 */
   dots: 1,
 };
@@ -401,18 +405,25 @@ type Of<K extends SceneVisual["component"]> = Extract<SceneVisual, { component: 
 export interface ChartTiming {
   /** 棒が伸び始めるフレーム */
   bars: number[];
-  /** いちばん大きい棒が強調されるフレーム */
-  peak: number;
+  /** 良い方の棒が強調されるフレーム。強調する棒がなければ無し */
+  peak?: number;
 }
 
-/** いちばん大きい棒の番号 (同じ値なら先に出る方) */
-export function chartPeak(visual: Of<"chart">): number {
-  return visual.bars.reduce((best, bar, i) => (bar.value > visual.bars[best]!.value ? i : best), 0);
+/** 強調する棒の番号 (良い方向 `better` の棒。同じ値なら先に出る方)。向きがない・値が全部同じなら無し */
+export function chartPeak(visual: Of<"chart">): number | undefined {
+  if (visual.better === undefined) return undefined;
+  const sign = visual.better === "high" ? 1 : -1;
+  const best = visual.bars.reduce(
+    (b, bar, i) => (sign * bar.value > sign * visual.bars[b]!.value ? i : b),
+    0,
+  );
+  return visual.bars.every((bar) => bar.value === visual.bars[0]!.value) ? undefined : best;
 }
 
 export function chartTiming(visual: Of<"chart">, n: number): ChartTiming {
-  const all = sequenceFrames(n, visual.bars.length + 1, STAGGER_FRAMES, 18);
-  return { bars: all.slice(0, -1), peak: all[all.length - 1]! };
+  const highlight = chartPeak(visual) !== undefined;
+  const all = sequenceFrames(n, visual.bars.length + (highlight ? 1 : 0), STAGGER_FRAMES, 18);
+  return highlight ? { bars: all.slice(0, -1), peak: all[all.length - 1]! } : { bars: all };
 }
 
 /** コードの 1 行が打ち込まれるフレーム数 (1 行 = 主役の動き 1 つ) */
@@ -582,7 +593,7 @@ export function sceneEvents(visual: RenderVisual | undefined, n: number): SceneE
     case "chart": {
       const t = chartTiming(visual, n);
       t.bars.forEach((frame, index) => events.push({ frame, kind: "itemIn", index }));
-      events.push({ frame: t.peak, kind: "settle" });
+      if (t.peak !== undefined) events.push({ frame: t.peak, kind: "settle" });
       break;
     }
     case "snippet": {
@@ -715,7 +726,7 @@ export function sceneLeads(visual: RenderVisual | undefined, n: number): MotionL
     case "chart": {
       const t = chartTiming(visual, n);
       t.bars.forEach((at, i) => leads.push(lead(at, `棒が伸びる ${i}`)));
-      leads.push(lead(t.peak, "いちばん大きい棒が光る"));
+      if (t.peak !== undefined) leads.push(lead(t.peak, "良い方の棒が光る"));
       break;
     }
     case "snippet": {

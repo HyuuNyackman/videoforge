@@ -413,16 +413,13 @@ export function stackLayout(width: number, height: number, count: number): Stack
   const gap = STACK.gap * scale;
   const w = Math.min(width, STACK.maxW);
   const top = (height - natural * scale) / 2;
-  // 下の層ほど広く、上へ少しずつ狭める (積み上がった形)
-  const layers = Array.from({ length: count }, (_, i) => {
-    const shrink = (count - 1 - i) * 0 + i * 18;
-    return {
-      x: (width - w) / 2 + shrink,
-      y: top + (count - 1 - i) * (h + gap),
-      width: w - shrink * 2,
-      height: h,
-    };
-  });
+  // 層の枠は、幅も高さも同じにする (今の層を大きく見せるのは、現れるときのばねの跳ねだけ)
+  const layers = Array.from({ length: count }, (_, i) => ({
+    x: (width - w) / 2,
+    y: top + (count - 1 - i) * (h + gap),
+    width: w,
+    height: h,
+  }));
   return { scale, layers };
 }
 

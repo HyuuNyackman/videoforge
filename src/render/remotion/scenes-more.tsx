@@ -74,8 +74,10 @@ export function ChartScene({ visual, area, n }: SceneProps<Chart>) {
   const L = chartLayout(area.width, area.height, visual.bars.length, orientation);
   const max = Math.max(...visual.bars.map((bar) => bar.value), 1e-9);
   const peak = chartPeak(visual);
-  const peakK = Math.min(1.1, springAt(frame, fps, t.peak, 9, 200));
-  const peakFlash = hump(prog(frame, t.peak - 2, t.peak + 16));
+  const peakAt = t.peak ?? Number.POSITIVE_INFINITY;
+  const reached = frame >= peakAt;
+  const peakK = reached ? Math.min(1.1, springAt(frame, fps, peakAt, 9, 200)) : 0;
+  const peakFlash = reached ? hump(prog(frame, peakAt - 2, peakAt + 16)) : 0;
   const vertical = orientation === "vertical";
   return (
     <Stage area={area}>
@@ -85,8 +87,9 @@ export function ChartScene({ visual, area, n }: SceneProps<Chart>) {
         const ratio = Math.max(0.05, bar.value / max) * grow;
         const isPeak = i === peak;
         const lit = isPeak ? Math.min(1, peakK) : 0;
-        const color = isPeak && frame >= t.peak ? C.yellow : look.main;
-        const weak = frame >= t.peak && !isPeak ? dimmedOpacity(1) : 1;
+        const marked = isPeak && reached;
+        const color = marked ? C.yellow : look.main;
+        const weak = reached && !isPeak ? dimmedOpacity(1) : 1;
         const shown = `${formatCount(bar.value * grow)}${visual.unit}`;
         const full = `${formatCount(bar.value)}${visual.unit}`;
         const size = fitSize(full, vertical ? slot.width + 40 : 140, vertical ? 44 : 40);
@@ -132,10 +135,10 @@ export function ChartScene({ visual, area, n }: SceneProps<Chart>) {
               <CenterText
                 text={shown}
                 size={size}
-                color={isPeak && frame >= t.peak ? C.yellow : C.text}
+                color={marked ? C.yellow : C.text}
                 weight={900}
                 mono
-                glow={isPeak ? 0.7 : 0.3}
+                glow={marked ? 0.7 : 0.3}
               />
             </div>
             <div
@@ -354,7 +357,7 @@ export function StackScene({ visual, area, n }: SceneProps<Stack>) {
                 ...centered,
                 gap: 28,
                 borderRadius: 18,
-                border: `${on ? 3 : 2}px solid ${color}`,
+                border: `2px solid ${color}`,
                 background: alpha(color, on ? 0.16 : 0.07),
                 boxShadow: on ? boxGlow(color, 0.9) : "none",
               }}
@@ -680,7 +683,9 @@ export function BrowserScene({ visual, area, n }: SceneProps<Browser>) {
     .slice(0, Math.ceil(chars.length * prog(frame, t.url, t.url + TYPE_FRAMES)))
     .join("");
   const last = visual.tiles.length - 1;
-  const clickK = prog(frame, t.click, t.click + 12, easeOut);
+  // 矢印は、押す少し前から動き出す
+  const clickK = prog(frame, t.click - 14, t.click, easeOut);
+  const loading = prog(frame, t.url, t.url + TYPE_FRAMES + 14);
   const press = hump(prog(frame, t.click, t.click + 10));
   const target = L.tiles[last]!;
   // 指し示す矢印は、窓の右上からいちばん最後の要素へ
@@ -779,40 +784,213 @@ export function BrowserScene({ visual, area, n }: SceneProps<Browser>) {
           )}
         </>
       )}
+      {/* 読み込みの細い線: アドレスが打ち込まれたあと、窓の上から下の帯へ走る */}
+      {frame >= t.url && loading > 0 && loading < 1 && (
+        <div
+          style={{
+            position: "absolute",
+            left: L.window.x,
+            top: L.window.y + L.bar.height - 4,
+            width: L.window.width * loading,
+            height: 4,
+            background: look.main,
+            boxShadow: `0 0 12px ${look.main}`,
+            opacity: 1 - 0.6 * loading,
+          }}
+        />
+      )}
+      {visual.title !== undefined && frame >= t.frame && (
+        <div
+          style={{
+            position: "absolute",
+            left: L.title.x + L.title.width - 64,
+            top: L.title.y + L.title.height / 2 - 26,
+            opacity: Math.min(1, frameK),
+          }}
+        >
+          <Icon name="mail" size={48} color={C.muted} strokeWidth={1.8} />
+          <div
+            style={{
+              position: "absolute",
+              right: -6,
+              top: -6,
+              width: 22,
+              height: 22,
+              borderRadius: 11,
+              background: C.yellow,
+              boxShadow: `0 0 12px ${C.yellow}`,
+              transform: `scale(${1 + 0.25 * hump(prog(frame % 60, 0, 14))})`,
+            }}
+          />
+        </div>
+      )}
       {visual.tiles.map((tile, i) => {
         const rect = L.tiles[i]!;
         const at = t.tiles[i] ?? 0;
         if (frame < at) return null;
         const k = Math.min(1.1, springAt(frame, fps, at, 10, 190));
-        const pressed = i === last && frame >= t.click;
+        const isLast = i === last;
+        const kind = isLast
+          ? "button"
+          : (["card", "toggle", "input", "card", "toggle"] as const)[i % 5]!;
+        const hover = isLast ? prog(frame, t.click - 6, t.click, easeOut) : 0;
+        const pressed = isLast && frame >= t.click;
         const color = pressed ? C.yellow : look.main;
-        const iconSize = Math.round(Math.min(rect.height * 0.46, 80));
+        const iconSize = Math.round(Math.min(rect.height * 0.4, 72));
+        const labelSize = fitSize(tile.label, rect.width - iconSize - 80, Math.round(40 * L.scale));
+        const base: React.CSSProperties = {
+          ...box(rect),
+          borderRadius: kind === "button" ? rect.height / 2 : 18,
+          opacity: Math.min(1, k * 1.6),
+          transform: `scale(${(0.7 + 0.3 * Math.min(1, k)) * (pressed ? 1 - 0.04 * press : 1 + 0.03 * hover)})`,
+        };
+        if (kind === "toggle") {
+          const on = prog(frame, at + 10, at + 20, easeOut);
+          return (
+            <div
+              key={i}
+              style={{
+                ...base,
+                ...centered,
+                justifyContent: "space-between",
+                padding: "0 28px",
+                border: `2px solid ${alpha(look.main, 0.45)}`,
+                background: alpha(look.main, 0.06),
+              }}
+            >
+              <div style={{ ...centered, gap: 14 }}>
+                <Icon name={tile.icon} size={iconSize * 0.8} color={look.main} strokeWidth={1.8} />
+                <CenterText
+                  text={tile.label}
+                  size={fitSize(tile.label, rect.width - 220, Math.round(36 * L.scale))}
+                  color={C.text}
+                  weight={800}
+                />
+              </div>
+              <div
+                style={{
+                  width: 84,
+                  height: 44,
+                  borderRadius: 22,
+                  background: alpha(on > 0.5 ? C.green : C.muted, 0.35),
+                  border: `2px solid ${on > 0.5 ? C.green : C.muted}`,
+                  position: "relative",
+                  flexShrink: 0,
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 4,
+                    left: 4 + 40 * on,
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    background: on > 0.5 ? C.green : C.muted,
+                  }}
+                />
+              </div>
+            </div>
+          );
+        }
+        if (kind === "input") {
+          return (
+            <div
+              key={i}
+              style={{
+                ...base,
+                ...centered,
+                justifyContent: "flex-start",
+                gap: 16,
+                padding: "0 26px",
+                border: `2px solid ${alpha(look.main, 0.55)}`,
+                background: alpha(C.bg, 0.9),
+              }}
+            >
+              <Icon name={tile.icon} size={iconSize * 0.8} color={look.sub} strokeWidth={1.8} />
+              <CenterText text={tile.label} size={labelSize} color={C.muted} weight={700} />
+              <div
+                style={{
+                  width: 4,
+                  height: iconSize * 0.9,
+                  background: Math.floor(frame / 10) % 2 === 0 ? look.main : "transparent",
+                }}
+              />
+            </div>
+          );
+        }
+        if (kind === "button") {
+          return (
+            <div
+              key={i}
+              style={{
+                ...base,
+                ...centered,
+                gap: 16,
+                border: `2px solid ${alpha(color, 0.5 + 0.5 * Math.max(hover, pressed ? 1 : 0))}`,
+                background: alpha(color, 0.1 + 0.2 * hover + (pressed ? 0.1 : 0)),
+                boxShadow: pressed
+                  ? boxGlow(C.yellow, 0.4 + press)
+                  : hover > 0
+                    ? boxGlow(look.main, 0.6 * hover)
+                    : "none",
+              }}
+            >
+              <Icon
+                name={tile.icon}
+                size={iconSize}
+                color={color}
+                glow={pressed}
+                strokeWidth={1.8}
+              />
+              <CenterText text={tile.label} size={labelSize} color={C.text} weight={800} />
+            </div>
+          );
+        }
+        // カード: 絵、名前、中身を示す灰色の線
         return (
           <div
             key={i}
             style={{
-              ...box(rect),
-              ...centered,
-              flexDirection: layout === "grid" ? "column" : "row",
-              gap: 16,
-              borderRadius: 18,
-              border: `2px solid ${alpha(color, pressed ? 1 : 0.55)}`,
-              background: alpha(color, pressed ? 0.16 : 0.07),
-              boxShadow: pressed ? boxGlow(C.yellow, 0.4 + press) : "none",
-              opacity: Math.min(1, k * 1.6),
-              transform: `scale(${(0.7 + 0.3 * Math.min(1, k)) * (pressed ? 1 - 0.04 * press : 1)})`,
+              ...base,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              gap: 12,
+              padding: "0 24px",
+              border: `2px solid ${alpha(look.main, 0.5)}`,
+              background: alpha(look.main, 0.07),
             }}
           >
-            <Icon name={tile.icon} size={iconSize} color={color} glow={pressed} strokeWidth={1.8} />
-            <CenterText
-              text={tile.label}
-              size={fitSize(
-                tile.label,
-                rect.width - (layout === "grid" ? 30 : iconSize + 70),
-                Math.round(40 * L.scale),
-              )}
-              color={C.text}
-              weight={800}
+            <div style={{ ...centered, justifyContent: "flex-start", gap: 14 }}>
+              <div
+                style={{
+                  width: iconSize,
+                  height: iconSize,
+                  borderRadius: iconSize / 2,
+                  background: alpha(look.main, 0.18),
+                  ...centered,
+                }}
+              >
+                <Icon name={tile.icon} size={iconSize * 0.62} color={look.main} strokeWidth={1.8} />
+              </div>
+              <CenterText text={tile.label} size={labelSize} color={C.text} weight={800} />
+            </div>
+            <div
+              style={{
+                height: 10,
+                width: "86%",
+                borderRadius: 5,
+                background: alpha(C.muted, 0.35),
+              }}
+            />
+            <div
+              style={{
+                height: 10,
+                width: "58%",
+                borderRadius: 5,
+                background: alpha(C.muted, 0.22),
+              }}
             />
           </div>
         );

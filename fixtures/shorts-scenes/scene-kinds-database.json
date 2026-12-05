@@ -154,19 +154,8 @@
       },
       {
         "lineId": "bd-l1",
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "users",
-            "label": "同時に書くとぶつかる"
-          },
-          {
-            "icon": "folder",
-            "label": "バックアップを取る"
-          }
-        ],
-        "caption": "同時書込に\n気をつける",
-        "highlights": ["気をつける"]
+        "component": "points",
+        "items": ["同時に書くとぶつかる", "バックアップを取る"]
       },
       {
         "lineId": "sh-outro",

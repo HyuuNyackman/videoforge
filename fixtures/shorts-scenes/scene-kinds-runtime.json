@@ -145,23 +145,8 @@
       },
       {
         "lineId": "bd-l1",
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "package",
-            "label": "古い拡張は動かない"
-          },
-          {
-            "icon": "server",
-            "label": "本番の前に試す"
-          },
-          {
-            "icon": "file",
-            "label": "更新の記録を読む"
-          }
-        ],
-        "caption": "古い拡張に注意\n本番の前に試す",
-        "highlights": ["注意"]
+        "component": "points",
+        "items": ["古い拡張は動かない", "本番の前に試す", "更新の記録を読む"]
       },
       {
         "lineId": "sh-outro",

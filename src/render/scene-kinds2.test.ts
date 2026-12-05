@@ -47,6 +47,7 @@ const chart: V<"chart"> = {
     { label: "新", value: 480 },
   ],
   unit: "件",
+  better: "high",
 };
 const snippet: V<"snippet"> = {
   component: "snippet",
@@ -130,11 +131,23 @@ describe("主役の動きの決まり (第 2 弾)", () => {
 });
 
 describe("グラフ", () => {
-  it("棒は順に伸び、いちばん大きい棒の強調は最後", () => {
+  it("棒は順に伸び、良い方の棒の強調は最後", () => {
     const t = chartTiming(chart, 240);
     expect(t.bars).toHaveLength(3);
     expect(t.peak).toBeGreaterThan(Math.max(...t.bars));
     expect(chartPeak(chart)).toBe(2);
+  });
+
+  it("強調は良い方の棒に付く: 小さいほうが良いなら最小、向きがなければ強調しない", () => {
+    expect(chartPeak({ ...chart, better: "low" })).toBe(0);
+    expect(chartPeak({ ...chart, better: undefined })).toBeUndefined();
+    const flat = { ...chart, bars: chart.bars.map((bar) => ({ ...bar, value: 5 })) };
+    expect(chartPeak(flat)).toBeUndefined();
+    const none = chartTiming({ ...chart, better: undefined }, 240);
+    expect(none.peak).toBeUndefined();
+    expect(none.bars).toHaveLength(3);
+    const kinds = sceneEvents({ ...chart, better: undefined }, 240).map((e) => e.kind);
+    expect(kinds).not.toContain("settle");
   });
 
   it.each([
@@ -190,10 +203,15 @@ describe("積み重ね", () => {
     expect(stackFocus({ ...stack, focus: 4 })).toBe(3);
   });
 
-  it("配置は、下の層が下に来て、領域に収まる", () => {
-    const L = stackLayout(940, 1500, 4);
-    L.layers.forEach((r) => inside(r, 940, 1500));
-    expect(L.layers[0]!.y).toBeGreaterThan(L.layers[3]!.y);
+  it("配置は、下の層が下に来て、領域に収まる。層の幅と高さは、どれも同じ", () => {
+    for (const count of [2, 3, 5]) {
+      const L = stackLayout(940, 1500, count);
+      L.layers.forEach((r) => inside(r, 940, 1500));
+      expect(L.layers[0]!.y).toBeGreaterThan(L.layers[count - 1]!.y);
+      expect(new Set(L.layers.map((r) => r.width)).size).toBe(1);
+      expect(new Set(L.layers.map((r) => r.height)).size).toBe(1);
+      expect(new Set(L.layers.map((r) => r.x)).size).toBe(1);
+    }
   });
 });
 

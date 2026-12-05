@@ -119,21 +119,13 @@
           }
         ],
         "unit": "ms",
-        "lineId": "s2-l2"
+        "lineId": "s2-l2",
+        "better": "low"
       },
       {
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "lock",
-            "label": "閲覧の記録を読む"
-          },
-          {
-            "icon": "check",
-            "label": "許可の範囲を確かめる"
-          }
-        ],
-        "lineId": "bd-l1"
+        "lineId": "bd-l1",
+        "component": "points",
+        "items": ["閲覧の記録を読む", "許可の範囲を確かめる"]
       },
       {
         "lineId": "sh-outro",

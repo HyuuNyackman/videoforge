@@ -110,14 +110,9 @@
         "lineId": "s2-l2"
       },
       {
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "cpu",
-            "label": "巨大なファイルはメモリに注意"
-          }
-        ],
-        "lineId": "bd-l1"
+        "lineId": "bd-l1",
+        "component": "points",
+        "items": ["巨大なファイルはメモリに注意", "手元で確かめる"]
       },
       {
         "lineId": "sh-outro",

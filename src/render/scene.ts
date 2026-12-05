@@ -130,7 +130,7 @@ export const HookScene = z.object({
   /** グリッチで現れる題 (製品や技術の名前)。無ければ題材の名前 */
   title: z.string().min(1).max(TITLE_MAX).optional(),
   /** 題材の背景の模様。つかみの通信・流れの表現を選ぶ。台本は書かず、描画の入力を作るときに題材から決める */
-  pattern: z.enum(["dots", "shield", "speed", "grid", "network"]).optional(),
+  pattern: z.enum(["dots", "shield", "speed", "grid", "network", "pipeline", "ai"]).optional(),
 });
 
 /** つながりと通信: 中央と周りの節点を線で結び、光の粒が流れる。`reject` は弾く、`merge` は合わせる */
@@ -234,7 +234,7 @@ export const WarningScene = z.object({
   title: z.string().min(1).max(WARNING_TITLE_MAX).optional(),
 });
 
-/** グラフ: 棒が伸びる。数は語りと照らす。いちばん大きい棒が強調される */
+/** グラフ: 棒が伸びる。数は語りと照らす。良い方の棒が強調される */
 export const ChartScene = z.object({
   component: z.literal("chart"),
   bars: z
@@ -247,6 +247,11 @@ export const ChartScene = z.object({
     .min(CHART_BARS_MIN)
     .max(CHART_BARS_MAX),
   unit: z.string().max(LABEL_MAX),
+  /**
+   * 良い方向。大きいほうが良い (`high`)、小さいほうが良い (`low`)。決めかねるときは書かない (強調しない)。
+   * 強調は、良い方の棒に付く。
+   */
+  better: z.enum(["high", "low"]).optional(),
 });
 
 /** コード: 短い例が打ち込まれ、要所 (`marks`: 行の番号) が光る。記事のコードを写さない、説明のための短い例 */
@@ -484,7 +489,12 @@ export function sceneToVisual(
         ...(scene.title === undefined ? {} : { title: scene.title }),
       };
     case "chart":
-      return { component: "chart", bars: scene.bars, unit: scene.unit };
+      return {
+        component: "chart",
+        bars: scene.bars,
+        unit: scene.unit,
+        ...(scene.better === undefined ? {} : { better: scene.better }),
+      };
     case "snippet":
       return {
         component: "snippet",

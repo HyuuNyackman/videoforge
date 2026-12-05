@@ -155,19 +155,8 @@
       },
       {
         "lineId": "bd-l1",
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "key",
-            "label": "権限を渡しすぎない"
-          },
-          {
-            "icon": "mail",
-            "label": "失敗の通知先を決める"
-          }
-        ],
-        "caption": "権限と通知に注意",
-        "highlights": []
+        "component": "points",
+        "items": ["権限を渡しすぎない", "失敗の通知先を決める"]
       },
       {
         "lineId": "sh-outro",

@@ -175,6 +175,26 @@ async function main(): Promise<void> {
       imageFormat: "png",
     });
   }
+  // つかみの動きの順を確かめる、複数コマの静止画 (つかみの区間を、等間隔に 8 コマ)
+  const hookSegment = timeline.segments.find((segment) => segment.visual?.component === "hook");
+  if (hookSegment !== undefined) {
+    const span = segmentSpan(hookSegment);
+    for (let k = 1; k <= 8; k++) {
+      const offset = Math.floor((span.durationInFrames * k) / 10);
+      await renderStill({
+        composition,
+        serveUrl,
+        frame: Math.min(composition.durationInFrames - 1, span.from + offset),
+        inputProps,
+        output: join(
+          out,
+          "stills",
+          `${hookSegment.id}-strip${String(offset).padStart(3, "0")}.png`,
+        ),
+        imageFormat: "png",
+      });
+    }
+  }
   console.log(`静止画: ${Math.round(performance.now() - stillStart)} ms`);
 
   if (!values["no-video"]) {

@@ -96,7 +96,8 @@
           }
         ],
         "unit": "件/秒",
-        "lineId": "s2-l1"
+        "lineId": "s2-l1",
+        "better": "high"
       },
       {
         "component": "beforeafter",
@@ -121,18 +122,9 @@
         "lineId": "s2-l2"
       },
       {
-        "component": "warning",
-        "alerts": [
-          {
-            "icon": "database",
-            "label": "古い形式は変換"
-          },
-          {
-            "icon": "file",
-            "label": "先に写しを取る"
-          }
-        ],
-        "lineId": "bd-l1"
+        "lineId": "bd-l1",
+        "component": "points",
+        "items": ["古い形式は変換", "先に写しを取る"]
       },
       {
         "lineId": "sh-outro",

@@ -40,7 +40,7 @@ const counter: Extract<RenderVisual, { component: "counter" }> = {
   chips: ["a", "b"],
 };
 
-const PATTERNS = ["dots", "shield", "speed", "grid", "network"] as const;
+const PATTERNS = ["dots", "shield", "speed", "grid", "network", "pipeline", "ai"] as const;
 const frames = (events: { frame: number }[]) => events.map((e) => e.frame);
 const sorted = (xs: number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]!);
 

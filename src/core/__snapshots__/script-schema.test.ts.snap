@@ -404,6 +404,8 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       "speed",
                       "grid",
                       "network",
+                      "pipeline",
+                      "ai",
                     ],
                     "type": "string",
                   },
@@ -1040,6 +1042,13 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "maxItems": 5,
                     "minItems": 2,
                     "type": "array",
+                  },
+                  "better": {
+                    "enum": [
+                      "high",
+                      "low",
+                    ],
+                    "type": "string",
                   },
                   "caption": {
                     "maxLength": 60,
