@@ -474,6 +474,28 @@ export function normalizeScenes(
     const result = Scene.safeParse(scene);
     if (result.success) parsed.set(result.data.lineId, result.data);
   }
+  // 続きの場面で、ものも、その文で動く手順もないものは、動きの無い図になるので要点に替える
+  const stepped = new Set<string>();
+  for (const scene of parsed.values()) {
+    if (scene.component === "mechanism") for (const step of scene.steps) stepped.add(step.lineId);
+  }
+  for (const id of order) {
+    const scene = parsed.get(id);
+    if (scene?.component !== "mechanism" || scene.actors.length > 0 || stepped.has(id)) continue;
+    const at = scenes.findIndex((s) => isObject(s) && s["lineId"] === id);
+    if (at < 0) continue;
+    const original = scenes[at] as Json;
+    const line = texts.get(id);
+    scenes[at] = {
+      component: "points",
+      lineId: id,
+      items: pointsFromText(line?.text ?? "", line?.heading),
+      ...(typeof original["caption"] === "string" ? { caption: original["caption"] } : {}),
+      ...(Array.isArray(original["highlights"]) ? { highlights: original["highlights"] } : {}),
+    };
+    parsed.delete(id);
+    warnings.push(`shorts.scenes (${id}): 仕組みの図に動きがない場面なので、要点に替えました`);
+  }
   for (const run of resolveMechanisms(order, parsed).failed) {
     const fallback = run.lineIds.map((id, i) => {
       const at = scenes.findIndex((scene) => isObject(scene) && scene["lineId"] === id);

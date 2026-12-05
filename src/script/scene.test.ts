@@ -319,6 +319,28 @@ describe("normalizeScenes: 仕組み (mechanism)", () => {
     expect(scenesOf(noActors.value)[0]).toMatchObject({ component: "points" });
   });
 
+  it("続きの場面で、ものも手順もないもの (動きの無い図) は要点に替える。手順のある続きは残す", () => {
+    const { value, warnings } = normalizeScenes(
+      withScenesRaw([
+        { component: "mechanism", lineId: "s3-l1", actors, steps, ...caption },
+        { component: "mechanism", lineId: "s4-l1", actors: [], steps: [], ...caption },
+        {
+          component: "mechanism",
+          lineId: "sh-outro",
+          actors: [],
+          steps: [],
+          ...caption,
+        },
+      ]),
+    );
+    expect(Script.safeParse(value).success).toBe(true);
+    const scenes = scenesOf(value);
+    expect(scenes.map((s) => s["component"])).toEqual(["mechanism", "mechanism", "points"]);
+    expect(warnings.filter((w) => w.includes("動きがない場面"))).toEqual([
+      expect.stringContaining("sh-outro"),
+    ]);
+  });
+
   it("プロンプトに、型の説明と、分散学習と認証の流れの 2 つの例がある。例はそのまま決まりを満たす", () => {
     const guide = sceneGuide();
     expect(guide).toContain("mechanism");
