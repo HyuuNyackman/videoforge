@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 1,
+  "theme": "auto",
+  "topic": {
+    "kind": "news",
+    "title": "SSHとPGP鍵の更新手順！P-256やED25519への移行方法",
+    "thumbnail": "SSHとPGP鍵の更新手順",
+    "facts": []
+  },
+  "landscape": {
+    "durationMs": 94582,
+    "segments": [
+      {
+        "id": "s1",
+        "heading": "SSH鍵とPGP鍵の更新手順ニュース",
+        "visual": {
+          "component": "articleCard"
+        },
+        "startMs": 0,
+        "durationMs": 12809,
+        "lines": [
+          {
+            "id": "s1_l1",
+            "text": "SSH鍵やPGP鍵を見つけて更新する手順が公開されました。",
+            "startMs": 0,
+            "durationMs": 4981
+          },
+          {
+            "id": "s1_l2",
+            "text": "2026年12月4日公開のニュース記事です。",
+            "startMs": 5231,
+            "durationMs": 3595
+          },
+          {
+            "id": "s1_l3",
+            "text": "対象の鍵を特定してアップグレードする流れを扱います。",
+            "startMs": 9076,
+            "durationMs": 3733
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "heading": "最新鍵方式への移行対応",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "SSH鍵とPGP鍵の検出・更新",
+            "対象方式: P-256",
+            "対象方式: ED25519",
+            "対象方式: Curve25519"
+          ]
+        },
+        "startMs": 13409,
+        "durationMs": 18062,
+        "lines": [
+          {
+            "id": "s2_l1",
+            "text": "記事では複数の鍵方式への更新が整理されています。",
+            "startMs": 13409,
+            "durationMs": 3755
+          },
+          {
+            "id": "s2_l2",
+            "text": "対象にはP-256やED25519が含まれます。",
+            "startMs": 17414,
+            "durationMs": 4587
+          },
+          {
+            "id": "s2_l3",
+            "text": "さらにCurve25519も対象方式として挙げられています。",
+            "startMs": 22251,
+            "durationMs": 4149
+          },
+          {
+            "id": "s2_l4",
+            "text": "SSH鍵とPGP鍵の更新対象方式が明記されています。",
+            "startMs": 26650,
+            "durationMs": 4821
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "heading": "鍵の検出とアップグレードの流れ",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "対象のSSH鍵・PGP鍵を検出",
+            "対象方式へアップグレード"
+          ]
+        },
+        "startMs": 32071,
+        "durationMs": 11220,
+        "lines": [
+          {
+            "id": "s3_l1",
+            "text": "更新作業は対象の鍵を見つけることから始まります。",
+            "startMs": 32071,
+            "durationMs": 3573
+          },
+          {
+            "id": "s3_l2",
+            "text": "手元のSSH鍵やPGP鍵を検出します。",
+            "startMs": 35894,
+            "durationMs": 3680
+          },
+          {
+            "id": "s3_l3",
+            "text": "検出した鍵を対象の方式へとアップグレードします。",
+            "startMs": 39824,
+            "durationMs": 3467
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "heading": "対象となる具体的な鍵方式",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "P-256",
+            "ED25519",
+            "Curve25519"
+          ]
+        },
+        "startMs": 43891,
+        "durationMs": 12031,
+        "lines": [
+          {
+            "id": "s4_l1",
+            "text": "使いどころはP-256鍵の更新作業です。",
+            "startMs": 43891,
+            "durationMs": 3808
+          },
+          {
+            "id": "s4_l2",
+            "text": "ED25519鍵を扱う現場でも活用できます。",
+            "startMs": 47949,
+            "durationMs": 3851
+          },
+          {
+            "id": "s4_l3",
+            "text": "Curve25519鍵を導入したい場面にも役立ちます。",
+            "startMs": 52050,
+            "durationMs": 3872
+          }
+        ]
+      },
+      {
+        "id": "s5",
+        "heading": "各鍵方式や従来手法との違い",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "各鍵方式ごとの強度差は材料からは不明",
+            "従来手順との差異は材料からは不明"
+          ]
+        },
+        "startMs": 56522,
+        "durationMs": 11572,
+        "lines": [
+          {
+            "id": "s5_l1",
+            "text": "各方式の具体的な性能差は材料からは分かりません。",
+            "startMs": 56522,
+            "durationMs": 3744
+          },
+          {
+            "id": "s5_l2",
+            "text": "過去の手順との細かい違いも材料からは判断できません。",
+            "startMs": 60516,
+            "durationMs": 3723
+          },
+          {
+            "id": "s5_l3",
+            "text": "記事が挙げている方式名のみが確認できる情報です。",
+            "startMs": 64489,
+            "durationMs": 3605
+          }
+        ]
+      },
+      {
+        "id": "s6",
+        "heading": "手順実施時の注意点と不明点",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "具体的なコマンドは材料からは不明",
+            "互換性制約は材料からは不明"
+          ]
+        },
+        "startMs": 68694,
+        "durationMs": 11594,
+        "lines": [
+          {
+            "id": "s6_l1",
+            "text": "実施にあたっての具体的な移行コマンドは材料からは不明です。",
+            "startMs": 68694,
+            "durationMs": 4096
+          },
+          {
+            "id": "s6_l2",
+            "text": "移行時に伴う副作用も材料からは分かりません。",
+            "startMs": 73040,
+            "durationMs": 3275
+          },
+          {
+            "id": "s6_l3",
+            "text": "環境ごとの互換性の制約も材料からは読み取れません。",
+            "startMs": 76565,
+            "durationMs": 3723
+          }
+        ]
+      },
+      {
+        "id": "s7",
+        "heading": "今回のニュースのまとめ",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "SSH鍵・PGP鍵の検出と更新手順",
+            "P-256、ED25519、Curve25519が対象"
+          ]
+        },
+        "startMs": 80888,
+        "durationMs": 13694,
+        "lines": [
+          {
+            "id": "s7_l1",
+            "text": "本記事はSSHとPGPの鍵更新手順を扱っています。",
+            "startMs": 80888,
+            "durationMs": 4405
+          },
+          {
+            "id": "s7_l2",
+            "text": "P-256やED25519が対象方式です。",
+            "startMs": 85543,
+            "durationMs": 4544
+          },
+          {
+            "id": "s7_l3",
+            "text": "Curve25519も含めて更新の道筋が示されています。",
+            "startMs": 90337,
+            "durationMs": 4245
+          }
+        ]
+      }
+    ]
+  },
+  "shorts": {
+    "durationMs": 19395,
+    "segments": [
+      {
+        "id": "sh_hook",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "SSHやPGPの鍵更新",
+            "準備はできていますか"
+          ]
+        },
+        "startMs": 0,
+        "durationMs": 4491,
+        "lines": [
+          {
+            "id": "sh_hook",
+            "text": "SSHやPGPの鍵更新、準備はできていますか？",
+            "caption": "SSHやPGPの鍵更新\n準備はできていますか",
+            "startMs": 0,
+            "durationMs": 4491
+          }
+        ]
+      },
+      {
+        "id": "s3_l1",
+        "visual": {
+          "component": "mechanism",
+          "actors": [
+            {
+              "id": "usr",
+              "icon": "user",
+              "label": "開発者"
+            },
+            {
+              "id": "sys",
+              "icon": "laptop",
+              "label": "環境"
+            },
+            {
+              "id": "key",
+              "icon": "key",
+              "label": "暗号鍵"
+            }
+          ],
+          "steps": [
+            {
+              "verb": "send",
+              "from": "usr",
+              "to": "sys",
+              "lineId": "s3_l1"
+            },
+            {
+              "verb": "process",
+              "from": "sys",
+              "lineId": "s3_l2"
+            },
+            {
+              "verb": "transform",
+              "from": "key",
+              "to": "sys",
+              "lineId": "s3_l3"
+            }
+          ],
+          "lineId": "s3_l1"
+        },
+        "startMs": 4641,
+        "durationMs": 3573,
+        "lines": [
+          {
+            "id": "s3_l1",
+            "text": "更新作業は対象の鍵を見つけることから始まります。",
+            "caption": "更新作業は対象の鍵を見つ\nけることから始まります",
+            "startMs": 4641,
+            "durationMs": 3573
+          }
+        ]
+      },
+      {
+        "id": "s3_l2",
+        "visual": {
+          "component": "mechanism",
+          "actors": [
+            {
+              "id": "usr",
+              "icon": "user",
+              "label": "開発者"
+            },
+            {
+              "id": "sys",
+              "icon": "laptop",
+              "label": "環境"
+            },
+            {
+              "id": "key",
+              "icon": "key",
+              "label": "暗号鍵"
+            }
+          ],
+          "steps": [
+            {
+              "verb": "send",
+              "from": "usr",
+              "to": "sys",
+              "lineId": "s3_l1"
+            },
+            {
+              "verb": "process",
+              "from": "sys",
+              "lineId": "s3_l2"
+            },
+            {
+              "verb": "transform",
+              "from": "key",
+              "to": "sys",
+              "lineId": "s3_l3"
+            }
+          ],
+          "lineId": "s3_l2",
+          "continued": true,
+          "before": 1
+        },
+        "startMs": 8364,
+        "durationMs": 3680,
+        "lines": [
+          {
+            "id": "s3_l2",
+            "text": "手元のSSH鍵やPGP鍵を検出します。",
+            "caption": "手元のSSH鍵やP\nGP鍵を検出します",
+            "startMs": 8364,
+            "durationMs": 3680
+          }
+        ]
+      },
+      {
+        "id": "s3_l3",
+        "visual": {
+          "component": "mechanism",
+          "actors": [
+            {
+              "id": "usr",
+              "icon": "user",
+              "label": "開発者"
+            },
+            {
+              "id": "sys",
+              "icon": "laptop",
+              "label": "環境"
+            },
+            {
+              "id": "key",
+              "icon": "key",
+              "label": "暗号鍵"
+            }
+          ],
+          "steps": [
+            {
+              "verb": "send",
+              "from": "usr",
+              "to": "sys",
+              "lineId": "s3_l1"
+            },
+            {
+              "verb": "process",
+              "from": "sys",
+              "lineId": "s3_l2"
+            },
+            {
+              "verb": "transform",
+              "from": "key",
+              "to": "sys",
+              "lineId": "s3_l3"
+            }
+          ],
+          "lineId": "s3_l3",
+          "continued": true,
+          "before": 2
+        },
+        "startMs": 12194,
+        "durationMs": 3467,
+        "lines": [
+          {
+            "id": "s3_l3",
+            "text": "検出した鍵を対象の方式へとアップグレードします。",
+            "caption": "検出した鍵を対象の方式へ\nとアップグレードします",
+            "startMs": 12194,
+            "durationMs": 3467
+          }
+        ]
+      },
+      {
+        "id": "sh_outro",
+        "visual": {
+          "component": "outro",
+          "question": "手元の鍵の更新手順を確認しませんか？"
+        },
+        "startMs": 15811,
+        "durationMs": 3584,
+        "lines": [
+          {
+            "id": "sh_outro",
+            "text": "対象方式への更新手順を今すぐ確認しましょう。",
+            "caption": "対象方式への更新手順を\n今すぐ確認しましょう",
+            "startMs": 15811,
+            "durationMs": 3584
+          }
+        ]
+      }
+    ]
+  }
+}

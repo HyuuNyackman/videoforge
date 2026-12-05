@@ -1,0 +1,40 @@
+{
+  "facts": [
+    {
+      "id": "f1",
+      "text": "本記事はSSH鍵およびPGP鍵を見つけ出し、アップグレードする手順を扱っています。",
+      "source": "meta",
+      "evidence": "題名: How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519"
+    },
+    {
+      "id": "f2",
+      "text": "対象となる鍵方式の一つとしてP-256が挙げられています。",
+      "source": "excerpt",
+      "evidence": "How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519"
+    },
+    {
+      "id": "f3",
+      "text": "対象となる鍵方式としてED25519が含まれています。",
+      "source": "excerpt",
+      "evidence": "How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519"
+    },
+    {
+      "id": "f4",
+      "text": "対象となる鍵方式としてCurve25519が含まれています。",
+      "source": "excerpt",
+      "evidence": "How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519"
+    },
+    {
+      "id": "f5",
+      "text": "本コンテンツの種類はニュース（news）として分類されています。",
+      "source": "meta",
+      "evidence": "種類: news"
+    },
+    {
+      "id": "f6",
+      "text": "記事の公開日は2026年12月4日と記載されています。",
+      "source": "meta",
+      "evidence": "公開日: 2026-12-04"
+    }
+  ]
+}

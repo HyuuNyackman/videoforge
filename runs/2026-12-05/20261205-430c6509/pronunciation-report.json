@@ -1,0 +1,22 @@
+{
+  "proposals": [
+    {
+      "surface": "PGP",
+      "reading": "ピージーピー"
+    },
+    {
+      "surface": "P-256",
+      "reading": "ピーニゴロク"
+    },
+    {
+      "surface": "ED25519",
+      "reading": "イーディーニゴーゴーイチキュー"
+    },
+    {
+      "surface": "Curve25519",
+      "reading": "カーブニゴーゴーイチキュー"
+    }
+  ],
+  "unregistered": [],
+  "dropped": []
+}

@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "runId": "20261205-430c6509",
+  "archivedAt": "2026-12-05T01:43:16.450Z",
+  "code": {
+    "sha": "688a65d6305763aecdf788fd025b659bba41027c"
+  },
+  "config": {
+    "sources": [
+      "github-search",
+      "rss",
+      "hn"
+    ],
+    "formats": [
+      "landscape",
+      "shorts"
+    ],
+    "runsDir": "runs",
+    "dedupe": {
+      "publishedDays": 90,
+      "selectedDays": 3
+    },
+    "youtube": {
+      "containsSyntheticMedia": false
+    },
+    "llm": {
+      "modelOrder": [
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "claude-haiku-5-5"
+      ],
+      "stageModelOrder": {
+        "write": [
+          "gemini-4-hydrogen",
+          "claude-sonnet-5-5",
+          "gemini-3.8-flash",
+          "claude-haiku-5-5"
+        ]
+      },
+      "models": {
+        "gemini-4-hydrogen": {
+          "thinkingLevel": "low",
+          "timeoutMs": 90000
+        },
+        "claude-haiku-5-5": {
+          "effort": "medium"
+        },
+        "claude-sonnet-5-5": {
+          "effort": "medium"
+        }
+      },
+      "stageModels": {
+        "write": {
+          "gemini-4-hydrogen": {
+            "thinkingLevel": "high",
+            "timeoutMs": 180000
+          }
+        }
+      },
+      "maxCallsPerRun": 20,
+      "maxCallsPerModel": 8,
+      "maxTotalMs": 1500000
+    },
+    "speech": {
+      "engine": "voicevox",
+      "speed": 1,
+      "intonation": 1.2,
+      "voices": {
+        "narrator": {
+          "styleId": 13,
+          "characterName": "青山龍星"
+        }
+      }
+    },
+    "timeline": {
+      "lineGapMs": 250,
+      "sectionGapMs": 600,
+      "shortsLineGapMs": 150,
+      "shortsSectionGapMs": 400,
+      "shortsTargetMs": 30000,
+      "shortsMaxMs": 35000,
+      "charsPerSecond": 5
+    },
+    "articleBody": {
+      "maxChars": 12000,
+      "timeoutMs": 15000
+    },
+    "script": {
+      "sentenceChars": 40,
+      "captionChars": 24,
+      "thumbnailChars": 15,
+      "thumbnailMaxChars": 18
+    },
+    "inbox": {
+      "maxCandidates": 10
+    },
+    "theme": "auto",
+    "bgm": {
+      "enabled": false,
+      "files": []
+    },
+    "sfx": {
+      "enabled": true,
+      "volume": 0.25,
+      "duck": 0.5
+    }
+  },
+  "llm": {
+    "client": "gemini",
+    "model": "gemini-3.8-flash",
+    "attempts": 5,
+    "promptVersion": "script-10"
+  },
+  "speech": {
+    "engine": "voicevox",
+    "engineVersion": "0.26.2",
+    "speed": 1,
+    "voices": {
+      "narrator": {
+        "styleId": 13,
+        "characterName": "青山龍星"
+      }
+    }
+  },
+  "remotion": {
+    "version": "4.0.547"
+  },
+  "stages": {
+    "collect": {
+      "inputHash": "e8e62d29b8c16c52f94f714cc630a66fce258d244813ac06023bba0b4eafcae4",
+      "outputs": [
+        "candidates.json"
+      ],
+      "finishedAt": "2026-12-05T01:34:47.358Z",
+      "dryRun": false
+    },
+    "select": {
+      "inputHash": "8f8ceff49047192c44683f6a1e6da5061a56be1d46dc89830f58af0e288803f2",
+      "outputs": [
+        "topic.json"
+      ],
+      "finishedAt": "2026-12-05T01:34:53.916Z",
+      "dryRun": false,
+      "llm": {
+        "model": "gemini-4-hydrogen",
+        "models": [
+          "gemini-4-hydrogen"
+        ],
+        "schemaForm": "schema",
+        "calls": 1
+      }
+    },
+    "script": {
+      "inputHash": "5dbdb6168cec66ddc3ce126a85117e60557baac62bd38cc99361ec78c749e026",
+      "outputs": [
+        "script.json",
+        "script.check.json",
+        "pronunciation-report.json",
+        "script.facts.json",
+        "script.outline.json",
+        "script.draft.json",
+        "script.review.json"
+      ],
+      "finishedAt": "2026-12-05T01:39:09.790Z",
+      "dryRun": false,
+      "llm": {
+        "model": "gemini-3.8-flash",
+        "models": [
+          "gemini-3.8-flash"
+        ],
+        "schemaForm": "schema",
+        "calls": 5
+      }
+    },
+    "synth": {
+      "inputHash": "89116c7f970145310d20e130c8b9a18d539542676d17648ecc927265783fa4c6",
+      "outputs": [
+        "render-input",
+        "credits.json",
+        "shorts-status.json"
+      ],
+      "finishedAt": "2026-12-05T01:40:51.289Z",
+      "dryRun": false
+    },
+    "render": {
+      "inputHash": "cb0170c5498af314f1f6ce5bea3a9fe163ad640475492db47f373fceca34329c",
+      "outputs": [
+        "out/landscape.mp4",
+        "out/thumbnail.png"
+      ],
+      "finishedAt": "2026-12-05T01:43:15.697Z",
+      "dryRun": false
+    },
+    "plan": {
+      "inputHash": "56b92a1839c7ae630d0b6d913303483cf8a396794a10458a48a56df82ae4413b",
+      "outputs": [
+        "publish.json"
+      ],
+      "finishedAt": "2026-12-05T01:43:15.708Z",
+      "dryRun": false
+    }
+  },
+  "files": [
+    {
+      "path": "topic.json",
+      "bytes": 836
+    },
+    {
+      "path": "script.json",
+      "bytes": 9209
+    },
+    {
+      "path": "script.check.json",
+      "bytes": 1003
+    },
+    {
+      "path": "script.facts.json",
+      "bytes": 1430
+    },
+    {
+      "path": "script.outline.json",
+      "bytes": 2630
+    },
+    {
+      "path": "script.draft.json",
+      "bytes": 9193
+    },
+    {
+      "path": "script.review.json",
+      "bytes": 10664
+    },
+    {
+      "path": "pronunciation-report.json",
+      "bytes": 424
+    },
+    {
+      "path": "shorts-status.json",
+      "bytes": 45
+    },
+    {
+      "path": "credits.json",
+      "bytes": 30
+    },
+    {
+      "path": "render-input/render-input.json",
+      "bytes": 12712
+    },
+    {
+      "path": "publish.json",
+      "bytes": 829
+    }
+  ],
+  "totalBytes": 49005
+}

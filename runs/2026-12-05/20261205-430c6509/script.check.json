@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "problems": [],
+  "stats": {
+    "copyRatio": 0.019138755980861243
+  },
+  "client": "gemini",
+  "model": "gemini-3.8-flash",
+  "attempts": 5,
+  "promptVersion": "script-10",
+  "stageAttempts": {
+    "facts": 2,
+    "outline": 1,
+    "write": 1,
+    "review": 1
+  },
+  "reviewApplied": true,
+  "findings": 3,
+  "ungroundedNumbers": [],
+  "articleBody": {
+    "fetched": false,
+    "skippedBy": "robots-ai-crawler"
+  },
+  "warnings": [
+    "shorts.scenes.0: テロップがないので、語りの文から作りました",
+    "shorts.scenes.0: 場面 (\"hook\") の決まりを満たさないので、要点に替えました",
+    "shorts.scenes.1: テロップがないので、語りの文から作りました",
+    "shorts.scenes.2: テロップがないので、語りの文から作りました",
+    "shorts.scenes.3: テロップがないので、語りの文から作りました",
+    "shorts.scenes.4: テロップがないので、語りの文から作りました"
+  ]
+}

@@ -1,0 +1,357 @@
+{
+  "findings": [
+    {
+      "kind": "unsupported-claim",
+      "where": "draft.sections[2].lines[1].text",
+      "note": "「漏れなく検出します」という網羅性を断定する表現は材料にないため修正します。"
+    },
+    {
+      "kind": "speculation",
+      "where": "draft.shorts.hook.text",
+      "note": "鍵が古いことを前提とした問いかけは材料にない推測を含むため、鍵更新の準備状況を問う表現に見直します。"
+    },
+    {
+      "kind": "other",
+      "where": "draft.shorts.scenes[0].component",
+      "note": "Shortsの最初のシーンはhookコンポーネントである必要がありますが、pointsが指定されていたため修正します。"
+    }
+  ],
+  "applied": true,
+  "script": {
+    "schemaVersion": 1,
+    "topicKey": "https://sethmlarson.dev/how-to-find-and-upgrade-256-bit-curve-keys",
+    "speakers": [
+      {
+        "id": "narrator",
+        "role": "narrator"
+      }
+    ],
+    "sections": [
+      {
+        "id": "s1",
+        "role": "hook",
+        "heading": "SSH鍵とPGP鍵の更新手順ニュース",
+        "visual": {
+          "component": "articleCard"
+        },
+        "lines": [
+          {
+            "id": "s1_l1",
+            "speaker": "narrator",
+            "text": "SSH鍵やPGP鍵を見つけて更新する手順が公開されました。"
+          },
+          {
+            "id": "s1_l2",
+            "speaker": "narrator",
+            "text": "2026年12月4日公開のニュース記事です。"
+          },
+          {
+            "id": "s1_l3",
+            "speaker": "narrator",
+            "text": "対象の鍵を特定してアップグレードする流れを扱います。"
+          }
+        ]
+      },
+      {
+        "id": "s2",
+        "role": "overview",
+        "heading": "最新鍵方式への移行対応",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "SSH鍵とPGP鍵の検出・更新",
+            "対象方式: P-256",
+            "対象方式: ED25519",
+            "対象方式: Curve25519"
+          ]
+        },
+        "lines": [
+          {
+            "id": "s2_l1",
+            "speaker": "narrator",
+            "text": "記事では複数の鍵方式への更新が整理されています。"
+          },
+          {
+            "id": "s2_l2",
+            "speaker": "narrator",
+            "text": "対象にはP-256やED25519が含まれます。"
+          },
+          {
+            "id": "s2_l3",
+            "speaker": "narrator",
+            "text": "さらにCurve25519も対象方式として挙げられています。"
+          },
+          {
+            "id": "s2_l4",
+            "speaker": "narrator",
+            "text": "SSH鍵とPGP鍵の更新対象方式が明記されています。"
+          }
+        ]
+      },
+      {
+        "id": "s3",
+        "role": "detail",
+        "heading": "鍵の検出とアップグレードの流れ",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "対象のSSH鍵・PGP鍵を検出",
+            "対象方式へアップグレード"
+          ]
+        },
+        "lines": [
+          {
+            "id": "s3_l1",
+            "speaker": "narrator",
+            "text": "更新作業は対象の鍵を見つけることから始まります。"
+          },
+          {
+            "id": "s3_l2",
+            "speaker": "narrator",
+            "text": "手元のSSH鍵やPGP鍵を検出します。"
+          },
+          {
+            "id": "s3_l3",
+            "speaker": "narrator",
+            "text": "検出した鍵を対象の方式へとアップグレードします。"
+          }
+        ]
+      },
+      {
+        "id": "s4",
+        "role": "usecase",
+        "heading": "対象となる具体的な鍵方式",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "P-256",
+            "ED25519",
+            "Curve25519"
+          ]
+        },
+        "lines": [
+          {
+            "id": "s4_l1",
+            "speaker": "narrator",
+            "text": "使いどころはP-256鍵の更新作業です。"
+          },
+          {
+            "id": "s4_l2",
+            "speaker": "narrator",
+            "text": "ED25519鍵を扱う現場でも活用できます。"
+          },
+          {
+            "id": "s4_l3",
+            "speaker": "narrator",
+            "text": "Curve25519鍵を導入したい場面にも役立ちます。"
+          }
+        ]
+      },
+      {
+        "id": "s5",
+        "role": "detail",
+        "heading": "各鍵方式や従来手法との違い",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "各鍵方式ごとの強度差は材料からは不明",
+            "従来手順との差異は材料からは不明"
+          ]
+        },
+        "lines": [
+          {
+            "id": "s5_l1",
+            "speaker": "narrator",
+            "text": "各方式の具体的な性能差は材料からは分かりません。"
+          },
+          {
+            "id": "s5_l2",
+            "speaker": "narrator",
+            "text": "過去の手順との細かい違いも材料からは判断できません。"
+          },
+          {
+            "id": "s5_l3",
+            "speaker": "narrator",
+            "text": "記事が挙げている方式名のみが確認できる情報です。"
+          }
+        ]
+      },
+      {
+        "id": "s6",
+        "role": "caveat",
+        "heading": "手順実施時の注意点と不明点",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "具体的なコマンドは材料からは不明",
+            "互換性制約は材料からは不明"
+          ]
+        },
+        "lines": [
+          {
+            "id": "s6_l1",
+            "speaker": "narrator",
+            "text": "実施にあたっての具体的な移行コマンドは材料からは不明です。"
+          },
+          {
+            "id": "s6_l2",
+            "speaker": "narrator",
+            "text": "移行時に伴う副作用も材料からは分かりません。"
+          },
+          {
+            "id": "s6_l3",
+            "speaker": "narrator",
+            "text": "環境ごとの互換性の制約も材料からは読み取れません。"
+          }
+        ]
+      },
+      {
+        "id": "s7",
+        "role": "summary",
+        "heading": "今回のニュースのまとめ",
+        "visual": {
+          "component": "bullets",
+          "items": [
+            "SSH鍵・PGP鍵の検出と更新手順",
+            "P-256、ED25519、Curve25519が対象"
+          ]
+        },
+        "lines": [
+          {
+            "id": "s7_l1",
+            "speaker": "narrator",
+            "text": "本記事はSSHとPGPの鍵更新手順を扱っています。"
+          },
+          {
+            "id": "s7_l2",
+            "speaker": "narrator",
+            "text": "P-256やED25519が対象方式です。"
+          },
+          {
+            "id": "s7_l3",
+            "speaker": "narrator",
+            "text": "Curve25519も含めて更新の道筋が示されています。"
+          }
+        ]
+      }
+    ],
+    "pronunciations": [
+      {
+        "surface": "PGP",
+        "reading": "ピージーピー"
+      },
+      {
+        "surface": "P-256",
+        "reading": "ピーニゴロク"
+      },
+      {
+        "surface": "ED25519",
+        "reading": "イーディーニゴーゴーイチキュー"
+      },
+      {
+        "surface": "Curve25519",
+        "reading": "カーブニゴーゴーイチキュー"
+      }
+    ],
+    "shorts": {
+      "sectionIds": [
+        "s3"
+      ],
+      "hook": {
+        "id": "sh_hook",
+        "speaker": "narrator",
+        "text": "SSHやPGPの鍵更新、準備はできていますか？"
+      },
+      "outro": {
+        "id": "sh_outro",
+        "speaker": "narrator",
+        "text": "対象方式への更新手順を今すぐ確認しましょう。"
+      },
+      "scenes": [
+        {
+          "component": "points",
+          "items": [
+            "SSHやPGPの鍵更新",
+            "準備はできていますか"
+          ],
+          "lineId": "sh_hook",
+          "caption": "SSHやPGPの鍵更新\n準備はできていますか"
+        },
+        {
+          "component": "mechanism",
+          "actors": [
+            {
+              "id": "usr",
+              "icon": "user",
+              "label": "開発者"
+            },
+            {
+              "id": "sys",
+              "icon": "laptop",
+              "label": "環境"
+            },
+            {
+              "id": "key",
+              "icon": "key",
+              "label": "暗号鍵"
+            }
+          ],
+          "steps": [
+            {
+              "verb": "send",
+              "from": "usr",
+              "to": "sys",
+              "lineId": "s3_l1"
+            },
+            {
+              "verb": "process",
+              "from": "sys",
+              "lineId": "s3_l2"
+            },
+            {
+              "verb": "transform",
+              "from": "key",
+              "to": "sys",
+              "lineId": "s3_l3"
+            }
+          ],
+          "lineId": "s3_l1",
+          "caption": "更新作業は対象の鍵を見つ\nけることから始まります"
+        },
+        {
+          "component": "mechanism",
+          "actors": [],
+          "steps": [],
+          "lineId": "s3_l2",
+          "caption": "手元のSSH鍵やP\nGP鍵を検出します"
+        },
+        {
+          "component": "mechanism",
+          "actors": [],
+          "steps": [],
+          "lineId": "s3_l3",
+          "caption": "検出した鍵を対象の方式へ\nとアップグレードします"
+        },
+        {
+          "component": "outro",
+          "question": "手元の鍵の更新手順を確認しませんか？",
+          "lineId": "sh_outro",
+          "caption": "対象方式への更新手順を\n今すぐ確認しましょう"
+        }
+      ]
+    },
+    "metadata": {
+      "title": "SSHとPGP鍵の更新手順！P-256やED25519への移行方法",
+      "thumbnailText": "SSHとPGP鍵の更新手順",
+      "shortsTitle": "SSHとPGP鍵の検出と更新手順ニュース",
+      "summary": "2026年12月4日付で公開された、SSH鍵およびPGP鍵を検出してP-256、ED25519、Curve25519方式へアップグレードする手順を解説するニュースの紹介です。",
+      "tags": [
+        "SSH",
+        "PGP",
+        "ED25519",
+        "P-256",
+        "Curve25519"
+      ]
+    }
+  }
+}

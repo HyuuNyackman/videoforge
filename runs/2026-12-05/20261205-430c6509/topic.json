@@ -1,0 +1,11 @@
+{
+  "key": "https://sethmlarson.dev/how-to-find-and-upgrade-256-bit-curve-keys",
+  "kind": "news",
+  "sourceId": "hn",
+  "title": "How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519",
+  "url": "https://sethmlarson.dev/how-to-find-and-upgrade-256-bit-curve-keys",
+  "publishedAt": "2026-12-04T22:28:51.000Z",
+  "excerpt": "How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519",
+  "reason": "SSHやPGP鍵は多くの開発者が日常的に利用しており、256ビット楕円曲線暗号の鍵を特定して安全にアップグレードする手順は実務で広く役立ちます。英語記事であるため、鍵の種類ごとの違いや移行時の注意点を日本語で補足して解説する価値が高いです。",
+  "selectedAt": "2026-12-05T01:34:47.359Z"
+}

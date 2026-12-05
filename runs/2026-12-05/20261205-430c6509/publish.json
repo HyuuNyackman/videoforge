@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "topicKey": "https://sethmlarson.dev/how-to-find-and-upgrade-256-bit-curve-keys",
+  "titles": {
+    "landscape": "SSHとPGP鍵の更新手順！P-256やED25519への移行方法",
+    "shorts": "SSHとPGP鍵の検出と更新手順ニュース"
+  },
+  "summary": "2026年12月4日付で公開された、SSH鍵およびPGP鍵を検出してP-256、ED25519、Curve25519方式へアップグレードする手順を解説するニュースの紹介です。",
+  "tags": [
+    "SSH",
+    "PGP",
+    "ED25519",
+    "P-256",
+    "Curve25519"
+  ],
+  "sources": [
+    {
+      "title": "How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519",
+      "url": "https://sethmlarson.dev/how-to-find-and-upgrade-256-bit-curve-keys"
+    }
+  ],
+  "credits": [
+    "VOICEVOX:青山龍星"
+  ]
+}
