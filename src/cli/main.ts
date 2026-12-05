@@ -4,8 +4,8 @@ import { parseArgs } from "node:util";
 import { applyFormatsOverride, loadConfig } from "../core/config.js";
 import { buildRunId, jstDate } from "../core/run-id.js";
 import { Topic } from "../core/types.js";
-import { INBOX_USAGE, localInboxFromArgs, runInboxCommand } from "./inbox.js";
-import type { InboxStore } from "../inbox/index.js";
+import { INBOX_USAGE, llmProviderFromArgs, localInboxFromArgs, runInboxCommand } from "./inbox.js";
+import { loadMemoBody, type InboxStore } from "../inbox/index.js";
 import { DICT_USAGE, runDictCommand } from "./dict.js";
 import {
   OPS_USAGE,
@@ -27,7 +27,12 @@ import {
   historyLoader,
   writePublicUploadRecord,
 } from "../publish/index.js";
-import { LlmUsage, clientsForStage, llmStageClientsFromEnv } from "../llm/index.js";
+import {
+  LlmUsage,
+  clientsForStage,
+  llmStageClientsFromEnv,
+  type RunProcess,
+} from "../llm/index.js";
 import { createScriptStage } from "../script/index.js";
 import { createLlmTopicChooser, createSelectStages, stateStoreFromEnv } from "../select/index.js";
 import type { StateStore } from "../state/index.js";
@@ -61,11 +66,14 @@ export interface CliEnv {
   archive?: Pick<ArchiveStore, "push">;
   /** 手元のメモの待ち行列を差し替える (テスト用)。なければ環境変数から作る */
   inbox?: Pick<InboxStore, "read" | "update">;
+  /** `claude` の子プロセスの実行を差し替える (テスト用) */
+  claudeCodeRun?: RunProcess;
 }
 
 const USAGE = `使い方:
   vf generate [--from <段階>] [--to <段階>] [--run-id <id>] [--dry-run] [--config <パス>]
-              [--inbox-vault <vault のパス> [--inbox <Inbox のディレクトリ名>] [--inbox-note <ファイル名>]]
+              [--inbox-vault <vault のパス> [--inbox <Inbox のディレクトリ名>] [--inbox-note <ファイル名>]
+               [--inbox-body]] [--llm claude-code]
   vf publish  --run-id <id> [--from <段階>] [--to <段階>] [--dry-run] [--config <パス>]
   vf generate は --run-id を省くと、選んだ題材から実行の ID を決める (日付 (日本時間) + 題材のキー)
   vf render   --input <render-input のディレクトリ> --out <出力のディレクトリ>
@@ -79,6 +87,9 @@ const USAGE = `使い方:
   --dry-run は外へ出る処理 (投稿・state への書き込み) をしない (環境変数 DRY_RUN=true でも)
   --inbox-vault は手元の実行だけ (GitHub Actions では拒否)。vault の Inbox を直接読み、待ち行列を通さずに選ぶ段へ渡す
   --inbox-note は --inbox-vault と一緒に使い、そのメモの題材で台本を作る (選ぶ段は飛ばす)
+  --llm claude-code (環境変数 VF_LLM でも) は、手元の claude -p だけを LLM にする (手元の実行だけ。Gemini と Claude の API は呼ばない)
+  --inbox-body は --inbox-vault と --llm claude-code と一緒に使い、選んだ題材のメモの本文を台本の材料に加える
+    (本文は claude -p にだけ渡し、ログ・成果物には残さない)
 
 ${OPS_USAGE}
 
@@ -137,6 +148,8 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
         inbox: { type: "string" },
         "inbox-vault": { type: "string" },
         "inbox-note": { type: "string" },
+        "inbox-body": { type: "boolean", default: false },
+        llm: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
       },
     });
@@ -267,6 +280,10 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
       },
       env,
     );
+    const llmProvider = llmProviderFromArgs(
+      { llm: values.llm, inboxBody: values["inbox-body"], hasInboxVault: localInbox !== undefined },
+      env,
+    );
     const store = cli.store ?? stateStoreFromEnv(env);
     const loadHistory = historyLoader(store);
     // 選定と台本は、設定の順にモデルを 1 回ずつ試す (Gemini の無料枠を先に、最後に Claude)。失敗したら次のモデルへ回る。
@@ -279,7 +296,13 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const llmClients = dryRun
       ? []
       : clientsForStage(
-          llmStageClientsFromEnv(env, { settings: config.llm, usage: llmUsage, log }),
+          llmStageClientsFromEnv(env, {
+            settings: config.llm,
+            usage: llmUsage,
+            log,
+            ...(llmProvider ? { provider: llmProvider } : {}),
+            ...(cli.claudeCodeRun ? { claudeCodeRun: cli.claudeCodeRun } : {}),
+          }),
           "select",
         );
     const chooser = llmClients.length > 0 ? createLlmTopicChooser(llmClients) : undefined;
@@ -301,7 +324,19 @@ export async function main(argv: readonly string[], cli: CliEnv = {}): Promise<n
     const replaced: Partial<Record<StageName, StageDefinition>> = {
       collect: selectStages.collect,
       select: selectStages.select,
-      script: createScriptStage({ env, llm: config.llm, usage: llmUsage }),
+      script: createScriptStage({
+        env,
+        llm: config.llm,
+        usage: llmUsage,
+        ...(llmProvider ? { provider: llmProvider } : {}),
+        ...(cli.claudeCodeRun ? { claudeCodeRun: cli.claudeCodeRun } : {}),
+        ...(values["inbox-body"] && localInbox
+          ? {
+              memoBody: (topic) =>
+                loadMemoBody({ dir: localInbox.dir, topicKey: topic.key, note: localInbox.note }),
+            }
+          : {}),
+      }),
       synth: createSynthStage({ ...(cli.fetch ? { fetch: cli.fetch } : {}) }),
       render: createRenderStage(cli.render),
       plan: createPlanStage(),

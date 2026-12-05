@@ -1,7 +1,9 @@
 import { createClaudeClient } from "./claude.js";
+import { createClaudeCodeClient, type RunProcess } from "./claude-code.js";
 import { createGeminiClient } from "./gemini.js";
 import { LlmUsage, withLimits } from "./guard.js";
 import {
+  CLAUDE_CODE_STAGE_MODELS,
   DEFAULT_MAX_CALLS_PER_MODEL,
   DEFAULT_MAX_CALLS_PER_RUN,
   DEFAULT_MAX_TOTAL_MS,
@@ -10,6 +12,7 @@ import {
   DEFAULT_STAGE_MODEL_ORDER,
   DEFAULT_STAGE_MODEL_SETTINGS,
   LLM_STAGES,
+  type LlmProviderChoice,
   type LlmStage,
   estimateClaudeCostUsd,
   providerOf,
@@ -25,6 +28,13 @@ export interface LlmClientOptions {
   fetch?: FetchFn;
   /** Claude の呼び出しに使う `fetch` (テストで差し替える) */
   claudeFetch?: FetchFn;
+  /**
+   * 使う提供元を `claude-code` (手元の `claude -p`) だけにする。Gemini と Claude の API は作らない。
+   * GitHub Actions (環境変数 GITHUB_ACTIONS) では使えない。
+   */
+  provider?: LlmProviderChoice;
+  /** `claude` の子プロセスの実行 (テストで差し替える) */
+  claudeCodeRun?: RunProcess;
   now?: () => number;
   log?: (message: string) => void;
 }
@@ -54,6 +64,7 @@ export function llmStageClientsFromEnv(
   env: Record<string, string | undefined>,
   options: LlmClientOptions = {},
 ): LlmStageClients {
+  if (options.provider === "claude-code") return claudeCodeStageClients(env, options);
   const settings = options.settings ?? {};
   const usage =
     options.usage ??
@@ -159,4 +170,54 @@ export function llmClientsFromEnv(
   options: LlmClientOptions = {},
 ): LlmClient[] {
   return llmStageClientsFromEnv(env, options).default;
+}
+
+/** `claude -p` だけで、段ごとのクライアントを作る。段ごとのモデルは `CLAUDE_CODE_STAGE_MODELS`。 */
+function claudeCodeStageClients(
+  env: Record<string, string | undefined>,
+  options: LlmClientOptions,
+): LlmStageClients {
+  if (env.GITHUB_ACTIONS !== undefined) {
+    throw new Error("claude-code は手元の実行だけで使えます (GitHub Actions では使えません)");
+  }
+  const settings = options.settings ?? {};
+  const usage =
+    options.usage ??
+    new LlmUsage(
+      settings.maxCallsPerRun ?? DEFAULT_MAX_CALLS_PER_RUN,
+      settings.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS,
+      settings.maxCallsPerModel ?? DEFAULT_MAX_CALLS_PER_MODEL,
+    );
+  const built = new Map<string, LlmClient>();
+  const clientFor = (model: string): LlmClient => {
+    const existing = built.get(model);
+    if (existing) return existing;
+    const client = withLimits(
+      createClaudeCodeClient({
+        model,
+        env,
+        onUsage: ({ inputTokens, outputTokens }) => {
+          usage.addTokens(inputTokens, outputTokens);
+          options.log?.(
+            `llm: claude-code:${model} の使用量 入力 ${inputTokens} / 出力 ${outputTokens} トークン`,
+          );
+        },
+        ...(options.claudeCodeRun ? { run: options.claudeCodeRun } : {}),
+      }),
+      {
+        usage,
+        ...(options.now ? { now: options.now } : {}),
+        ...(options.log ? { log: options.log } : {}),
+      },
+    );
+    built.set(model, client);
+    return client;
+  };
+  const result: LlmStageClients = {
+    default: [clientFor(CLAUDE_CODE_STAGE_MODELS.write)],
+    stages: {},
+  };
+  for (const stage of LLM_STAGES)
+    result.stages[stage] = [clientFor(CLAUDE_CODE_STAGE_MODELS[stage])];
+  return result;
 }

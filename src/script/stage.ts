@@ -13,7 +13,9 @@ import {
   LlmUsage,
   type FetchFn,
   type LlmClient,
+  type LlmProviderChoice,
   type LlmSettings,
+  type RunProcess,
 } from "../llm/index.js";
 import {
   DEFAULT_DICTIONARY_PATH,
@@ -82,6 +84,15 @@ export interface ScriptStageDeps {
   pagePolicyPath?: string;
   /** テストで LLM のクライアントを差し替える (指定すると env は見ない) */
   clients?: readonly LlmClient[];
+  /** 使う提供元。`claude-code` なら、手元の `claude -p` だけを使う (手元の実行だけ) */
+  provider?: LlmProviderChoice;
+  /** `claude` の子プロセスの実行 (テストで差し替える) */
+  claudeCodeRun?: RunProcess;
+  /**
+   * 手元のメモの本文を読む (手元の実行で `--inbox-body` を付けたときだけ)。本文は、`claude-code` の
+   * クライアントにだけ渡し、ファイル・ログには出さない。dry-run では呼ばない。
+   */
+  memoBody?: (topic: Topic) => Promise<string | undefined>;
 }
 
 function clientsForRun(
@@ -93,6 +104,8 @@ function clientsForRun(
   const all = llmStageClientsFromEnv(deps.env, {
     log,
     ...(deps.llm ? { settings: deps.llm } : {}),
+    ...(deps.provider ? { provider: deps.provider } : {}),
+    ...(deps.claudeCodeRun ? { claudeCodeRun: deps.claudeCodeRun } : {}),
     usage,
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
     ...(deps.claudeFetch ? { claudeFetch: deps.claudeFetch } : {}),
@@ -107,6 +120,16 @@ function clientsForRun(
     throw new ScriptGenerationError("GEMINI_API_KEY か ANTHROPIC_API_KEY が要ります");
   }
   return { clients: all.default, stageClients: stages };
+}
+
+/** メモの本文を渡してよいのは、手元の `claude -p` のクライアントだけ */
+function assertOnlyClaudeCode(clients: Pick<GenerateScriptOptions, "clients" | "stageClients">) {
+  const all = [...(clients.clients ?? []), ...Object.values(clients.stageClients ?? {}).flat()];
+  if (all.some((client) => client.id !== "claude-code")) {
+    throw new ScriptGenerationError(
+      "メモの本文は、claude-code 以外の LLM には渡せません (--llm claude-code を付けてください)",
+    );
+  }
 }
 
 type ArticleBodyOutcome =
@@ -182,7 +205,7 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
       REVIEW_FILE,
     ],
     hashExtra: (ctx) =>
-      `${PROMPT_VERSION}:${ctx.dryRun}:${ctx.config.timeline.shortsTargetMs}:${ctx.config.timeline.charsPerSecond}`,
+      `${PROMPT_VERSION}:${ctx.dryRun}:${ctx.config.timeline.shortsTargetMs}:${ctx.config.timeline.charsPerSecond}${deps.memoBody ? ":memo" : ""}`,
     run: async (ctx) => {
       const usageBefore = usage.snapshot();
       const stored = Topic.parse(JSON.parse(await readFile(join(ctx.runDir, TOPIC_FILE), "utf8")));
@@ -222,6 +245,19 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         }
       }
 
+      // 手元のメモの本文は、台本を作る間だけ手元 (メモリ) に置く。ファイルにもログにも出さない (長さも出さない)
+      let memoUsed = false;
+      if (!ctx.dryRun && deps.memoBody) {
+        const memo = await deps.memoBody(stored);
+        if (memo) {
+          topic = { ...topic, materials: { ...topic.materials, memoBody: memo } };
+          memoUsed = true;
+          ctx.log("script: 手元のメモの本文を材料に加えます");
+        } else {
+          ctx.log("script: 手元のメモの本文を読めなかったので、加えません");
+        }
+      }
+
       let result: GeneratedScript;
       let staged: StagedScript | undefined;
       try {
@@ -240,8 +276,10 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
             warnings: [],
           };
         } else {
+          const clients = clientsForRun(deps, usage, ctx.log);
+          if (memoUsed) assertOnlyClaudeCode(clients);
           staged = await generateStagedScript({
-            ...clientsForRun(deps, usage, ctx.log),
+            ...clients,
             topic,
             dictionary,
             policy,
@@ -284,7 +322,11 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
       });
       await write(PRONUNCIATION_REPORT_FILE, result.report);
       if (staged) {
-        await write(FACTS_FILE, staged.facts);
+        // メモを元にした事実 (その本文の言い換え) は、記録に残さない
+        await write(FACTS_FILE, {
+          ...staged.facts,
+          facts: staged.facts.facts.filter((fact) => fact.source !== "memo"),
+        });
         await write(OUTLINE_FILE, staged.outline);
         await write(DRAFT_FILE, staged.draft);
         await write(REVIEW_FILE, { ...staged.review, script: staged.script });
