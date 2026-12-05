@@ -122,3 +122,22 @@ export function ungroundedNumbers(topic: Topic, lines: readonly { text: string }
   }
   return [...out];
 }
+
+/** 題材の材料のうち、語れる中身の量 (文字数)。基本の情報・言語・構成・ライセンスは含めない */
+export function materialChars(topic: Topic): number {
+  const contentIds = new Set<MaterialId>(["description", "excerpt", "release", "article", "memo"]);
+  return materialSections(topic)
+    .filter((section) => contentIds.has(section.id))
+    .reduce((sum, section) => sum + [...section.text].length, 0);
+}
+
+/** 材料の量が足りず、台本を作らなかったときの誤り。別の題材で作り直す合図になる */
+export class ThinMaterialError extends Error {
+  constructor(
+    readonly chars: number,
+    readonly minChars: number,
+  ) {
+    super(`題材の材料が少なすぎます (${chars} 字、必要 ${minChars} 字)。別の題材を選んでください`);
+    this.name = "ThinMaterialError";
+  }
+}
