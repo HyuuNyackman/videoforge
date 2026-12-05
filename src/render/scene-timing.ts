@@ -15,7 +15,20 @@ export type SceneVisual = Extract<
   RenderVisual,
   {
     component:
-      "hook" | "network" | "mechanism" | "counter" | "outro" | "versus" | "procedure" | "warning";
+      | "hook"
+      | "network"
+      | "mechanism"
+      | "counter"
+      | "outro"
+      | "versus"
+      | "procedure"
+      | "warning"
+      | "chart"
+      | "snippet"
+      | "stack"
+      | "timeline"
+      | "beforeafter"
+      | "browser";
   }
 >;
 
@@ -61,6 +74,16 @@ export type SceneEventKind =
   | "alarm"
   /** 警告の項目が点滅しはじめる */
   | "blink"
+  /** 棒・層・点・画面の要素が現れる */
+  | "itemIn"
+  /** コードの 1 行が打ち込まれる・ブラウザの枠のアドレスが打ち込まれる */
+  | "typeLine"
+  /** 要所が光る・ブラウザの枠で、押される */
+  | "hit"
+  /** 前と後で、画面が切り替わる */
+  | "flip"
+  /** 山場が決まる (いちばん大きい棒・今の層・最後の点・最後に変わった行) */
+  | "settle"
   /** 仕組みの手順の動き (手順ごとに 1 つ) */
   | StepEventKind;
 
@@ -358,6 +381,124 @@ export function blinkOn(local: number, blink: number): boolean {
   return Math.floor((local / blink) * 5) % 2 === 0;
 }
 
+// ---- 第 2 弾の型 (グラフ・コード・積み重ね・年表・前と後・ブラウザの枠) ----
+// どれも、部品を 1 つずつ、6 フレーム以上あけて並べる (主役の動きは 12 フレームなので、同時は 2 つまで)。
+
+/** 区間の先頭から `count` 個の動きを、文の長さ `n` の 75% までに並べる時刻。間隔は `min`〜`max` */
+export function sequenceFrames(
+  n: number,
+  count: number,
+  min = STAGGER_FRAMES,
+  max = 24,
+  first = 2,
+): number[] {
+  const stride = clamp(Math.floor((n * 0.75) / Math.max(1, count)), min, max);
+  return Array.from({ length: count }, (_, i) => first + i * stride);
+}
+
+type Of<K extends SceneVisual["component"]> = Extract<SceneVisual, { component: K }>;
+
+export interface ChartTiming {
+  /** 棒が伸び始めるフレーム */
+  bars: number[];
+  /** いちばん大きい棒が強調されるフレーム */
+  peak: number;
+}
+
+/** いちばん大きい棒の番号 (同じ値なら先に出る方) */
+export function chartPeak(visual: Of<"chart">): number {
+  return visual.bars.reduce((best, bar, i) => (bar.value > visual.bars[best]!.value ? i : best), 0);
+}
+
+export function chartTiming(visual: Of<"chart">, n: number): ChartTiming {
+  const all = sequenceFrames(n, visual.bars.length + 1, STAGGER_FRAMES, 18);
+  return { bars: all.slice(0, -1), peak: all[all.length - 1]! };
+}
+
+/** コードの 1 行が打ち込まれるフレーム数 (1 行 = 主役の動き 1 つ) */
+export const TYPE_FRAMES = 12;
+
+export interface SnippetTiming {
+  /** 行が打ち込まれ始めるフレーム */
+  lines: number[];
+  /** 要所が光るフレーム (`marks` ごと) */
+  marks: number[];
+}
+
+export function snippetTiming(visual: Of<"snippet">, n: number): SnippetTiming {
+  const marks = visual.marks ?? [];
+  const all = sequenceFrames(n, visual.lines.length + marks.length, TYPE_FRAMES, 24);
+  return { lines: all.slice(0, visual.lines.length), marks: all.slice(visual.lines.length) };
+}
+
+export interface StackTiming {
+  /** 層が現れるフレーム (下から) */
+  layers: number[];
+  /** 今の層が光るフレーム */
+  focus: number;
+}
+
+/** 光る層の番号 (下から。指定がなければ、いちばん上) */
+export function stackFocus(visual: Of<"stack">): number {
+  return Math.min(visual.focus ?? visual.layers.length - 1, visual.layers.length - 1);
+}
+
+export function stackTiming(visual: Of<"stack">, n: number): StackTiming {
+  const all = sequenceFrames(n, visual.layers.length + 1, STAGGER_FRAMES, 18);
+  return { layers: all.slice(0, -1), focus: all[all.length - 1]! };
+}
+
+export interface TimelineTiming {
+  /** 点が現れる (線が伸びる) フレーム */
+  points: number[];
+}
+
+export function timelineTiming(visual: Of<"timeline">, n: number): TimelineTiming {
+  return { points: sequenceFrames(n, visual.points.length, STAGGER_FRAMES, 24) };
+}
+
+/** 今の点の番号 (まだ始まっていなければ -1) */
+export function activePoint(t: TimelineTiming, frame: number): number {
+  let active = -1;
+  t.points.forEach((at, i) => {
+    if (frame >= at) active = i;
+  });
+  return active;
+}
+
+export interface BeforeAfterTiming {
+  /** 前の画面が現れるフレーム */
+  screen: number;
+  /** 画面が切り替わるフレーム */
+  wipe: number;
+  /** 行が前から後へ変わり、光るフレーム */
+  rows: number[];
+}
+
+export function beforeAfterTiming(visual: Of<"beforeafter">, n: number): BeforeAfterTiming {
+  const screen = 2;
+  // 前の画面を見せる間をとってから切り替える
+  const wipe = screen + clamp(Math.round(n * 0.25), 24, 60);
+  const rows = Array.from({ length: visual.rows.length }, (_, i) => wipe + 14 + i * 10);
+  return { screen, wipe, rows };
+}
+
+export interface BrowserTiming {
+  /** 枠が現れるフレーム */
+  frame: number;
+  /** アドレスが打ち込まれるフレーム */
+  url: number;
+  /** 画面の要素が現れるフレーム */
+  tiles: number[];
+  /** 最後の要素が押されるフレーム */
+  click: number;
+}
+
+export function browserTiming(visual: Of<"browser">, n: number): BrowserTiming {
+  const all = sequenceFrames(n, visual.tiles.length + 3, STAGGER_FRAMES, 18);
+  return { frame: all[0]!, url: all[1]!, tiles: all.slice(2, -1), click: all[all.length - 1]! };
+}
+
 // ---- 動きのイベント ----
 
 /** 1 つの場面の動きのイベント (フレーム順)。`n` は、その文の長さ (フレーム) */
@@ -436,6 +577,50 @@ export function sceneEvents(visual: RenderVisual | undefined, n: number): SceneE
         const last = index === t.stages.length - 1;
         events.push({ frame, kind: last ? "stageDone" : "stageOn", index });
       });
+      break;
+    }
+    case "chart": {
+      const t = chartTiming(visual, n);
+      t.bars.forEach((frame, index) => events.push({ frame, kind: "itemIn", index }));
+      events.push({ frame: t.peak, kind: "settle" });
+      break;
+    }
+    case "snippet": {
+      const t = snippetTiming(visual, n);
+      t.lines.forEach((frame, index) => events.push({ frame, kind: "typeLine", index }));
+      t.marks.forEach((frame, index) => events.push({ frame, kind: "hit", index }));
+      break;
+    }
+    case "stack": {
+      const t = stackTiming(visual, n);
+      t.layers.forEach((frame, index) => events.push({ frame, kind: "itemIn", index }));
+      events.push({ frame: t.focus, kind: "settle" });
+      break;
+    }
+    case "timeline": {
+      const t = timelineTiming(visual, n);
+      t.points.forEach((frame, index) => {
+        const last = index === t.points.length - 1;
+        events.push({ frame, kind: last ? "settle" : "itemIn", index });
+      });
+      break;
+    }
+    case "beforeafter": {
+      const t = beforeAfterTiming(visual, n);
+      events.push({ frame: t.screen, kind: "itemIn" });
+      events.push({ frame: t.wipe, kind: "flip" });
+      t.rows.forEach((frame, index) => {
+        const last = index === t.rows.length - 1;
+        events.push({ frame, kind: last ? "settle" : "itemIn", index });
+      });
+      break;
+    }
+    case "browser": {
+      const t = browserTiming(visual, n);
+      events.push({ frame: t.frame, kind: "itemIn" });
+      events.push({ frame: t.url, kind: "typeLine" });
+      t.tiles.forEach((frame, index) => events.push({ frame, kind: "itemIn", index }));
+      events.push({ frame: t.click, kind: "hit" });
       break;
     }
     case "warning": {
@@ -527,6 +712,44 @@ export function sceneLeads(visual: RenderVisual | undefined, n: number): MotionL
       t.arrows.forEach((at, i) => leads.push(lead(at, `矢印が伸びる ${i}`, ARROW_FRAMES)));
       break;
     }
+    case "chart": {
+      const t = chartTiming(visual, n);
+      t.bars.forEach((at, i) => leads.push(lead(at, `棒が伸びる ${i}`)));
+      leads.push(lead(t.peak, "いちばん大きい棒が光る"));
+      break;
+    }
+    case "snippet": {
+      const t = snippetTiming(visual, n);
+      t.lines.forEach((at, i) => leads.push(lead(at, `行が打ち込まれる ${i}`, TYPE_FRAMES)));
+      t.marks.forEach((at, i) => leads.push(lead(at, `要所が光る ${i}`)));
+      break;
+    }
+    case "stack": {
+      const t = stackTiming(visual, n);
+      t.layers.forEach((at, i) => leads.push(lead(at, `層が積まれる ${i}`)));
+      leads.push(lead(t.focus, "今の層が光る"));
+      break;
+    }
+    case "timeline": {
+      const t = timelineTiming(visual, n);
+      t.points.forEach((at, i) => leads.push(lead(at, `点が進む ${i}`)));
+      break;
+    }
+    case "beforeafter": {
+      const t = beforeAfterTiming(visual, n);
+      leads.push(lead(t.screen, "前の画面が現れる"));
+      leads.push(lead(t.wipe, "画面が切り替わる"));
+      t.rows.forEach((at, i) => leads.push(lead(at, `変わった行が光る ${i}`)));
+      break;
+    }
+    case "browser": {
+      const t = browserTiming(visual, n);
+      leads.push(lead(t.frame, "枠が現れる"));
+      leads.push(lead(t.url, "アドレスが打ち込まれる"));
+      t.tiles.forEach((at, i) => leads.push(lead(at, `要素が現れる ${i}`)));
+      leads.push(lead(t.click, "要素が押される"));
+      break;
+    }
     case "warning": {
       const t = warningTiming(visual, n);
       leads.push(lead(t.banner, "見出しが出る"));
@@ -600,8 +823,21 @@ export function sceneFrames(timeline: Timeline, index: number, fps = FPS): numbe
 /** 場面の区間かどうか (場面の部品を持つ区間が 1 つでもあれば、Shorts はネオンの見た目になる) */
 export function hasScenes(timeline: Timeline): boolean {
   return timeline.segments.some((segment) =>
-    ["hook", "network", "mechanism", "counter", "outro", "versus", "procedure", "warning"].includes(
-      segment.visual?.component ?? "",
-    ),
+    [
+      "hook",
+      "network",
+      "mechanism",
+      "counter",
+      "outro",
+      "versus",
+      "procedure",
+      "warning",
+      "chart",
+      "snippet",
+      "stack",
+      "timeline",
+      "beforeafter",
+      "browser",
+    ].includes(segment.visual?.component ?? ""),
   );
 }

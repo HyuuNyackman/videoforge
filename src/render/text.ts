@@ -153,6 +153,48 @@ function sanitizeVisual(visual: RenderVisual): RenderVisual {
         ...visual,
         stages: visual.stages.map((stage) => ({ ...stage, label: plainText(stage.label) })),
       };
+    case "chart":
+      return {
+        ...visual,
+        unit: plainText(visual.unit),
+        bars: visual.bars.map((bar) => ({ ...bar, label: plainText(bar.label) })),
+      };
+    case "snippet":
+      return {
+        ...visual,
+        lines: visual.lines.map(codeText),
+        ...(visual.lang === undefined ? {} : { lang: plainText(visual.lang) }),
+      };
+    case "stack":
+      return {
+        ...visual,
+        layers: visual.layers.map((layer) => ({ ...layer, label: plainText(layer.label) })),
+      };
+    case "timeline":
+      return {
+        ...visual,
+        points: visual.points.map((point) => ({
+          when: plainText(point.when),
+          label: plainText(point.label),
+        })),
+      };
+    case "beforeafter":
+      return {
+        ...visual,
+        rows: visual.rows.map((row) => ({
+          label: plainText(row.label),
+          before: plainText(row.before),
+          after: plainText(row.after),
+        })),
+        ...(visual.title === undefined ? {} : { title: plainText(visual.title) }),
+      };
+    case "browser":
+      return {
+        ...visual,
+        url: plainText(visual.url),
+        ...(visual.title === undefined ? {} : { title: plainText(visual.title) }),
+        tiles: visual.tiles.map((tile) => ({ ...tile, label: plainText(tile.label) })),
+      };
     case "warning":
       return {
         ...visual,

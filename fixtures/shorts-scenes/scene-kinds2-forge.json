@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample2/forge",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "開発は、試作から始まり、公開を経て、いまは安定版です。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "設定を変えるだけで、速さと消費電力が改善します。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、古い GPU では、一部の機能が使えません。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "推論が、倍の速さになりました。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの環境でも、試しますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Forge",
+        "lit": [],
+        "removed": []
+      },
+      {
+        "component": "timeline",
+        "points": [
+          {
+            "when": "最初",
+            "label": "試作"
+          },
+          {
+            "when": "3 か月後",
+            "label": "公開"
+          },
+          {
+            "when": "今",
+            "label": "安定版"
+          }
+        ],
+        "lineId": "s2-l1"
+      },
+      {
+        "component": "beforeafter",
+        "title": "推論の結果",
+        "rows": [
+          {
+            "label": "速さ",
+            "before": "遅い",
+            "after": "倍"
+          },
+          {
+            "label": "電力",
+            "before": "大きい",
+            "after": "小さい"
+          }
+        ],
+        "lineId": "s2-l2"
+      },
+      {
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "gpu",
+            "label": "古い GPU は一部が使えない"
+          }
+        ],
+        "lineId": "bd-l1"
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "高速な AI 推論エンジン Forge",
+    "shortsTitle": "高速な AI 推論エンジン Forge (Shorts)",
+    "summary": "第 2 弾の型の動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

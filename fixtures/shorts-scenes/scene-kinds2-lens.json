@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample2/lens",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "拡張の画面では、翻訳、要約、保存、共有が選べます。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "読み込みは、旧版が 800 ミリ秒、新版が 300 ミリ秒です。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、閲覧の記録を読むので、許可の範囲に注意が必要です。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "ページの読み込みが、速くなります。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたのブラウザにも、入れますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Lens",
+        "lit": [],
+        "removed": []
+      },
+      {
+        "component": "browser",
+        "url": "lens.example/panel",
+        "tiles": [
+          {
+            "icon": "globe",
+            "label": "翻訳"
+          },
+          {
+            "icon": "message",
+            "label": "要約"
+          },
+          {
+            "icon": "download",
+            "label": "保存"
+          },
+          {
+            "icon": "users",
+            "label": "共有"
+          }
+        ],
+        "lineId": "s2-l1"
+      },
+      {
+        "component": "chart",
+        "bars": [
+          {
+            "label": "旧版",
+            "value": 800
+          },
+          {
+            "label": "新版",
+            "value": 300
+          }
+        ],
+        "unit": "ms",
+        "lineId": "s2-l2"
+      },
+      {
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "lock",
+            "label": "閲覧の記録を読む"
+          },
+          {
+            "icon": "check",
+            "label": "許可の範囲を確かめる"
+          }
+        ],
+        "lineId": "bd-l1"
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "ブラウザ拡張 Lens の登場",
+    "shortsTitle": "ブラウザ拡張 Lens の登場 (Shorts)",
+    "summary": "第 2 弾の型の動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

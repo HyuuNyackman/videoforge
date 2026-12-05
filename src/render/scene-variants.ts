@@ -49,3 +49,66 @@ export function warningVariant(visual: Visual<"warning">): WarningVariant {
   const seed = seedOf([visual.title ?? "", ...visual.alerts.map((alert) => alert.label)]);
   return { frame: pickIndex(seed, 1, 2) === 0 ? "stripes" : "brackets" };
 }
+
+// ---- 第 2 弾の型 ----
+
+export interface ChartVariant {
+  /** 棒が伸びる向き */
+  orientation: "vertical" | "horizontal";
+}
+
+export function chartVariant(visual: Visual<"chart">): ChartVariant {
+  const seed = seedOf([visual.unit, ...visual.bars.map((bar) => bar.label)]);
+  return { orientation: pickIndex(seed, 1, 2) === 0 ? "vertical" : "horizontal" };
+}
+
+export interface SnippetVariant {
+  /** 打ち込み中のカーソル。四角 (`block`) か、縦線 (`bar`) か */
+  cursor: "block" | "bar";
+}
+
+export function snippetVariant(visual: Visual<"snippet">): SnippetVariant {
+  return { cursor: pickIndex(seedOf(visual.lines), 1, 2) === 0 ? "block" : "bar" };
+}
+
+export interface StackVariant {
+  /** 層の入り方。上から落ちる (`drop`)、左右から滑り込む (`slide`) */
+  entry: "drop" | "slide";
+}
+
+export function stackVariant(visual: Visual<"stack">): StackVariant {
+  return {
+    entry:
+      pickIndex(seedOf(visual.layers.map((layer) => layer.label)), 1, 2) === 0 ? "drop" : "slide",
+  };
+}
+
+export interface TimelineVariant {
+  /** 名前を、線の右に並べる (`right`) か、左右交互に置く (`alternate`) か */
+  side: "right" | "alternate";
+}
+
+export function timelineVariant(visual: Visual<"timeline">): TimelineVariant {
+  const seed = seedOf(visual.points.map((point) => point.label));
+  return { side: pickIndex(seed, 1, 2) === 0 ? "right" : "alternate" };
+}
+
+export interface BeforeAfterVariant {
+  /** 切り替えの向き。上から下 (`down`)、左から右 (`across`) */
+  wipe: "down" | "across";
+}
+
+export function beforeAfterVariant(visual: Visual<"beforeafter">): BeforeAfterVariant {
+  const seed = seedOf(visual.rows.flatMap((row) => [row.label, row.before, row.after]));
+  return { wipe: pickIndex(seed, 1, 2) === 0 ? "down" : "across" };
+}
+
+export interface BrowserVariant {
+  /** 要素の並べ方。2 列 (`grid`) か、縦 1 列 (`list`) か */
+  layout: "grid" | "list";
+}
+
+export function browserVariant(visual: Visual<"browser">): BrowserVariant {
+  const seed = seedOf([visual.url, ...visual.tiles.map((tile) => tile.label)]);
+  return { layout: pickIndex(seed, 1, 2) === 0 ? "grid" : "list" };
+}

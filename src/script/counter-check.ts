@@ -81,3 +81,33 @@ export function counterProblem(counter: CounterInput, narration: string): string
   const ok = numbers.some((n) => same(n, value) || (scale !== undefined && same(n, value * scale)));
   return ok ? undefined : "語りに出る数と一致しません";
 }
+
+export interface ChartInput {
+  bars: readonly { label: string; value: number }[];
+  unit: string;
+}
+
+/**
+ * グラフの場面として使えない理由。使えるなら無し。
+ * - 値が、日付・年のような数
+ * - 棒の値が全部同じ (伸びの違いが見えない)
+ * - 棒の値が、語りに出る数と一致しない (数字の場面と同じ検査。単位が億・万・千・兆で始まるときは、その倍率も許す)
+ */
+export function chartProblem(chart: ChartInput, narration: string): string | undefined {
+  const text = narration.normalize("NFKC");
+  const numbers = numbersInNarration(narration);
+  const scale = SCALES[[...chart.unit.trim()][0] ?? ""];
+  for (const { label, value } of chart.bars) {
+    const integer = Number.isInteger(value);
+    if (integer && EIGHT_DIGIT_DATE.test(String(value))) return `${label}: 日付のような数です`;
+    if (integer && value >= 1900 && value <= 2099 && text.includes(`${value}年`)) {
+      return `${label}: 年のような数です`;
+    }
+    const ok = numbers.some(
+      (n) => same(n, value) || (scale !== undefined && same(n, value * scale)),
+    );
+    if (!ok) return `${label} (${value}): 語りに出る数と一致しません`;
+  }
+  if (new Set(chart.bars.map((bar) => bar.value)).size < 2) return "棒の値が全部同じです";
+  return undefined;
+}

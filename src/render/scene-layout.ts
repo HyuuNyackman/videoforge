@@ -299,3 +299,253 @@ export function warningLayout(width: number, height: number, count: number): War
   }));
   return { scale, banner, rows };
 }
+
+// ---- 第 2 弾の型 (グラフ・コード・積み重ね・年表・前と後・ブラウザの枠) ----
+// どれも領域 (縦の Shorts では広い) の中央に、最大 `FIGURE_GROW` 倍まで大きく置く。
+
+/** 領域に収まる倍率 (1 〜 `FIGURE_GROW`) */
+const fitScale = (natural: number, height: number): number =>
+  Math.min(FIGURE_GROW, height / natural);
+
+export interface ChartLayout {
+  scale: number;
+  /** 棒の置き場 (いちばん大きい棒が占める枠)。値の比で、この枠の中に伸びる */
+  slots: Rect[];
+  /** 棒の名前の枠 */
+  labels: Rect[];
+  /** 棒が伸びる向き。縦 (下から上) か、横 (左から右) か */
+  orientation: "vertical" | "horizontal";
+}
+
+const CHART = { areaH: 760, labelH: 70, gap: 26, barRowH: 120, nameW: 220 };
+
+export function chartLayout(
+  width: number,
+  height: number,
+  count: number,
+  orientation: "vertical" | "horizontal",
+): ChartLayout {
+  if (orientation === "vertical") {
+    const natural = CHART.areaH + CHART.labelH + 8;
+    const scale = Math.min(FIGURE_GROW, height / natural);
+    const top = (height - natural * scale) / 2;
+    const slotW = (width - CHART.gap * (count - 1)) / count;
+    const w = Math.min(slotW, 200);
+    const total = w * count + CHART.gap * (count - 1);
+    const x0 = (width - total) / 2;
+    const slots = Array.from({ length: count }, (_, i) => ({
+      x: x0 + i * (w + CHART.gap),
+      y: top,
+      width: w,
+      height: CHART.areaH * scale,
+    }));
+    const labels = slots.map((s) => {
+      const x = Math.max(0, s.x - CHART.gap / 2);
+      return {
+        x,
+        y: s.y + s.height + 8,
+        width: Math.min(width - x, s.width + CHART.gap),
+        height: CHART.labelH * scale,
+      };
+    });
+    return { scale, slots, labels, orientation };
+  }
+  const natural = count * CHART.barRowH + (count - 1) * CHART.gap;
+  const scale = fitScale(natural, height);
+  const top = (height - natural * scale) / 2;
+  const rowH = CHART.barRowH * scale;
+  const nameW = Math.min(CHART.nameW, width * 0.3);
+  const slots = Array.from({ length: count }, (_, i) => ({
+    x: nameW + 16,
+    y: top + i * (rowH + CHART.gap * scale),
+    width: width - nameW - 16 - 150,
+    height: rowH,
+  }));
+  const labels = slots.map((s) => ({ x: 0, y: s.y, width: nameW, height: s.height }));
+  return { scale, slots, labels, orientation };
+}
+
+export interface SnippetLayout {
+  /** コードを載せる窓 (タイトルバーを含む) */
+  panel: Rect;
+  /** タイトルバーの高さ */
+  barH: number;
+  fontSize: number;
+  lineH: number;
+  padX: number;
+  /** 1 行目の上端 (領域の座標) と、行の送り */
+  firstY: number;
+}
+
+/** 等幅の字の幅 (em)。半角 0.6、全角 1 */
+const monoEm = (text: string): number =>
+  [...text].reduce((w, ch) => w + ((ch.codePointAt(0) ?? 0) < 0x80 ? 0.6 : 1), 0);
+
+export function snippetLayout(
+  width: number,
+  height: number,
+  lines: readonly string[],
+): SnippetLayout {
+  const padX = 36;
+  const widest = Math.max(1, ...lines.map(monoEm));
+  const fontSize = clampNum(Math.floor((width - padX * 2 - 24) / widest), 26, 56);
+  const lineH = Math.round(fontSize * 1.65);
+  const barH = 64;
+  const padY = 34;
+  const panelH = barH + padY * 2 + lineH * lines.length;
+  const panelH2 = Math.min(panelH, height);
+  const panel = { x: 0, y: (height - panelH2) / 2, width, height: panelH2 };
+  return { panel, barH, fontSize, lineH, padX, firstY: panel.y + barH + padY };
+}
+
+export interface StackLayout {
+  scale: number;
+  /** 層の枠 (下から上) */
+  layers: Rect[];
+}
+
+const STACK = { layerH: 128, gap: 14, maxW: 880 };
+
+export function stackLayout(width: number, height: number, count: number): StackLayout {
+  const natural = count * STACK.layerH + (count - 1) * STACK.gap;
+  const scale = fitScale(natural, height);
+  const h = STACK.layerH * scale;
+  const gap = STACK.gap * scale;
+  const w = Math.min(width, STACK.maxW);
+  const top = (height - natural * scale) / 2;
+  // 下の層ほど広く、上へ少しずつ狭める (積み上がった形)
+  const layers = Array.from({ length: count }, (_, i) => {
+    const shrink = (count - 1 - i) * 0 + i * 18;
+    return {
+      x: (width - w) / 2 + shrink,
+      y: top + (count - 1 - i) * (h + gap),
+      width: w - shrink * 2,
+      height: h,
+    };
+  });
+  return { scale, layers };
+}
+
+export interface TimelineLayout {
+  scale: number;
+  /** 時間の線の x と、上下の端 */
+  line: { x: number; y0: number; y1: number };
+  /** 点の中心 */
+  dots: Pt[];
+  /** 「いつ」と名前を重ねて置く枠。`align` は、文字をそろえる側 */
+  texts: { rect: Rect; align: "left" | "right" }[];
+}
+
+const TIMELINE = { step: 210, text: 130 };
+
+/** `alternate` なら、線を真ん中に置き、文字を左右交互に。そうでなければ、線を左寄りに置き、文字は右 */
+export function timelineLayout(
+  width: number,
+  height: number,
+  count: number,
+  alternate: boolean,
+): TimelineLayout {
+  const natural = (count - 1) * TIMELINE.step + TIMELINE.text;
+  const scale = fitScale(natural, height);
+  const step = TIMELINE.step * scale;
+  const top = (height - (count - 1) * step) / 2;
+  const x = alternate ? width / 2 : width * 0.2;
+  const dots = Array.from({ length: count }, (_, i) => ({ x, y: top + i * step }));
+  const h = TIMELINE.text * scale;
+  const gap = 48;
+  const texts = dots.map((d, i) => {
+    const right = !alternate || i % 2 === 0;
+    const w = right ? width - x - gap : x - gap;
+    return {
+      rect: { x: right ? x + gap : 0, y: d.y - h / 2, width: w, height: h },
+      align: right ? ("left" as const) : ("right" as const),
+    };
+  });
+  return { scale, line: { x, y0: dots[0]!.y, y1: dots[count - 1]!.y }, dots, texts };
+}
+
+export interface BeforeAfterLayout {
+  scale: number;
+  /** 画面の枠 */
+  screen: Rect;
+  /** 画面の題の帯 */
+  head: Rect;
+  /** 行の枠 */
+  rows: Rect[];
+}
+
+const BEFORE_AFTER = { head: 110, rowH: 150, gap: 18, pad: 30 };
+
+export function beforeAfterLayout(width: number, height: number, count: number): BeforeAfterLayout {
+  const natural =
+    BEFORE_AFTER.head +
+    BEFORE_AFTER.pad * 2 +
+    count * BEFORE_AFTER.rowH +
+    (count - 1) * BEFORE_AFTER.gap;
+  const scale = fitScale(natural, height);
+  const k = (v: number) => v * scale;
+  const screen = { x: 0, y: (height - k(natural)) / 2, width, height: k(natural) };
+  const head = { x: 0, y: screen.y, width, height: k(BEFORE_AFTER.head) };
+  const rows = Array.from({ length: count }, (_, i) => ({
+    x: k(BEFORE_AFTER.pad),
+    y:
+      screen.y +
+      k(BEFORE_AFTER.head + BEFORE_AFTER.pad) +
+      i * k(BEFORE_AFTER.rowH + BEFORE_AFTER.gap),
+    width: width - k(BEFORE_AFTER.pad) * 2,
+    height: k(BEFORE_AFTER.rowH),
+  }));
+  return { scale, screen, head, rows };
+}
+
+export interface BrowserLayout {
+  scale: number;
+  /** 窓全体、上の帯 (点とアドレス)、アドレスの枠、ページの見出しの枠 (見出しがなければ高さ 0) */
+  window: Rect;
+  bar: Rect;
+  url: Rect;
+  title: Rect;
+  /** 画面の要素の枠 */
+  tiles: Rect[];
+}
+
+const BROWSER = { bar: 86, tile: 190, gap: 22, pad: 34, listTile: 120, title: 90 };
+
+export function browserLayout(
+  width: number,
+  height: number,
+  count: number,
+  grid: boolean,
+  hasTitle = false,
+): BrowserLayout {
+  const cols = grid ? 2 : 1;
+  const rows = Math.ceil(count / cols);
+  const tileH = grid ? BROWSER.tile : BROWSER.listTile;
+  const titleH = hasTitle ? BROWSER.title : 0;
+  const natural = BROWSER.bar + titleH + BROWSER.pad * 2 + rows * tileH + (rows - 1) * BROWSER.gap;
+  const scale = fitScale(natural, height);
+  const k = (v: number) => v * scale;
+  const win = { x: 0, y: (height - k(natural)) / 2, width, height: k(natural) };
+  const bar = { x: 0, y: win.y, width, height: k(BROWSER.bar) };
+  const url = {
+    x: k(150),
+    y: win.y + k(18),
+    width: width - k(150) - k(BROWSER.pad),
+    height: k(BROWSER.bar - 36),
+  };
+  const tileW = (width - k(BROWSER.pad) * 2 - k(BROWSER.gap) * (cols - 1)) / cols;
+  const tiles = Array.from({ length: count }, (_, i) => ({
+    x: k(BROWSER.pad) + (i % cols) * (tileW + k(BROWSER.gap)),
+    y:
+      win.y + k(BROWSER.bar + titleH + BROWSER.pad) + Math.floor(i / cols) * k(tileH + BROWSER.gap),
+    width: tileW,
+    height: k(tileH),
+  }));
+  const title = {
+    x: k(BROWSER.pad),
+    y: win.y + k(BROWSER.bar + 14),
+    width: width - k(BROWSER.pad) * 2,
+    height: k(titleH),
+  };
+  return { scale, window: win, bar, url, title, tiles };
+}

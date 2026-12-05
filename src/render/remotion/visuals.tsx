@@ -6,6 +6,14 @@ import { textWidth } from "../subtitle.js";
 import type { Theme } from "../theme.js";
 import { MechanismView } from "./mechanism.js";
 import { OutroScene } from "./outro.js";
+import {
+  BeforeAfterScene,
+  BrowserScene,
+  ChartScene,
+  SnippetScene,
+  StackScene,
+  TimelineScene,
+} from "./scenes-more.js";
 import { CounterScene, HookScene, NetworkScene } from "./scenes.js";
 import { ProcedureScene, VersusScene, WarningScene } from "./scenes-kinds.js";
 import { MONO_FAMILY, SIZES, type Layout } from "./style.js";
@@ -337,6 +345,18 @@ export function VisualView({ visual, topic, theme, layout, area, frames }: Props
       return <ProcedureScene visual={visual} area={area} n={frames} />;
     case "warning":
       return <WarningScene visual={visual} area={area} n={frames} />;
+    case "chart":
+      return <ChartScene visual={visual} area={area} n={frames} />;
+    case "snippet":
+      return <SnippetScene visual={visual} area={area} n={frames} />;
+    case "stack":
+      return <StackScene visual={visual} area={area} n={frames} />;
+    case "timeline":
+      return <TimelineScene visual={visual} area={area} n={frames} />;
+    case "beforeafter":
+      return <BeforeAfterScene visual={visual} area={area} n={frames} />;
+    case "browser":
+      return <BrowserScene visual={visual} area={area} n={frames} />;
     case "title": {
       const subRows = visual.sub === undefined ? [] : wrapToWidth(visual.sub, area.width, s.body);
       const subHeight = subRows.length === 0 ? 0 : 24 + subRows.length * s.body * 1.4;

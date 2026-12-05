@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample2/quark",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "旧版は毎秒 120 件、新版は毎秒 480 件を処理します。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "設定画面も、起動の速さと見た目が変わりました。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、古い形式のデータは、先に変換が必要です。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "データベースが、大きく速くなりました。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたのデータも、試しますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Quark",
+        "lit": [],
+        "removed": []
+      },
+      {
+        "component": "chart",
+        "bars": [
+          {
+            "label": "旧版",
+            "value": 120
+          },
+          {
+            "label": "新版",
+            "value": 480
+          }
+        ],
+        "unit": "件/秒",
+        "lineId": "s2-l1"
+      },
+      {
+        "component": "beforeafter",
+        "title": "設定画面",
+        "rows": [
+          {
+            "label": "起動",
+            "before": "遅い",
+            "after": "速い"
+          },
+          {
+            "label": "見た目",
+            "before": "複雑",
+            "after": "すっきり"
+          },
+          {
+            "label": "形式",
+            "before": "同じ",
+            "after": "同じ"
+          }
+        ],
+        "lineId": "s2-l2"
+      },
+      {
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "database",
+            "label": "古い形式は変換"
+          },
+          {
+            "icon": "file",
+            "label": "先に写しを取る"
+          }
+        ],
+        "lineId": "bd-l1"
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "性能が伸びたデータベース Quark",
+    "shortsTitle": "性能が伸びたデータベース Quark (Shorts)",
+    "summary": "第 2 弾の型の動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}

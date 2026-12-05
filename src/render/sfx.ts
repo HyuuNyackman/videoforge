@@ -108,6 +108,12 @@ const SOUND_OF: Partial<Record<SceneEventKind, SfxName>> = {
   stageDone: "chime",
   alarm: "thud",
   blink: "glitch",
+  // 第 2 弾の型: 部品が現れるのは pop、打ち込みは tick、要所・押されるのは ping、切り替えは swish、山場は chime
+  itemIn: "pop",
+  typeLine: "tick",
+  hit: "ping",
+  flip: "swish",
+  settle: "chime",
   // 仕組みの手順: 運ぶ動きは着いたときの ping、広がる・分かれる動きは swish、
   // 合わさる・済む動きは chime・tick、はじく動きは thud
   stepSend: "ping",

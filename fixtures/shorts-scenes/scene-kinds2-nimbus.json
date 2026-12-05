@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample2/nimbus",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "role": "detail",
+      "heading": "内容",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "s2-l1",
+          "speaker": "narrator",
+          "text": "構成は、基盤の上に、実行環境、アプリ、画面と重なります。"
+        },
+        {
+          "id": "s2-l2",
+          "speaker": "narrator",
+          "text": "管理画面では、検索、集計、設定、共有が使えます。"
+        }
+      ]
+    },
+    {
+      "id": "bd",
+      "role": "caveat",
+      "heading": "注意点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "bd-l1",
+          "speaker": "narrator",
+          "text": "ただし、鍵の管理は、利用者の責任なので注意が必要です。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["s2", "bd"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "安全な構成が、手軽に作れます。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "あなたの構成は、安全ですか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Nimbus",
+        "lit": [],
+        "removed": []
+      },
+      {
+        "component": "stack",
+        "layers": [
+          {
+            "icon": "server",
+            "label": "基盤"
+          },
+          {
+            "icon": "layers",
+            "label": "実行環境"
+          },
+          {
+            "icon": "code",
+            "label": "アプリ"
+          },
+          {
+            "icon": "monitor",
+            "label": "画面"
+          }
+        ],
+        "focus": 0,
+        "lineId": "s2-l1"
+      },
+      {
+        "component": "browser",
+        "url": "nimbus.example/home",
+        "title": "管理画面",
+        "tiles": [
+          {
+            "icon": "search",
+            "label": "検索"
+          },
+          {
+            "icon": "chart",
+            "label": "集計"
+          },
+          {
+            "icon": "lock",
+            "label": "設定"
+          },
+          {
+            "icon": "users",
+            "label": "共有"
+          }
+        ],
+        "lineId": "s2-l2"
+      },
+      {
+        "component": "warning",
+        "alerts": [
+          {
+            "icon": "key",
+            "label": "鍵の管理は利用者の責任"
+          },
+          {
+            "icon": "shield",
+            "label": "権限は最小に"
+          }
+        ],
+        "lineId": "bd-l1"
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "どうですか?"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "クラウドの安全な構成 Nimbus",
+    "shortsTitle": "クラウドの安全な構成 Nimbus (Shorts)",
+    "summary": "第 2 弾の型の動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}
