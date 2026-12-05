@@ -8,7 +8,13 @@ import {
   type GeneratedScript,
   type GenerateScriptOptions,
 } from "./generate.js";
-import { ScriptGenerationError, parseJsonText, runLlmStage, type Validation } from "./llm-stage.js";
+import {
+  ScriptGenerationError,
+  parseJsonText,
+  runLlmStage,
+  type RetryRecord,
+  type Validation,
+} from "./llm-stage.js";
 import { presentMaterialIds, ungroundedNumbers } from "./materials.js";
 import {
   PROMPT_VERSION,
@@ -149,11 +155,13 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
   async function reviewDraft(): Promise<{
     result: ReviewResult;
     attempts: number;
+    retries: RetryRecord[];
     final: Pick<GeneratedScript, "script" | "check" | "client" | "model" | "warnings">;
   }> {
-    const fallback = (reason: string, attempts: number) => ({
+    const fallback = (reason: string, attempts: number, retries: RetryRecord[]) => ({
       result: { findings: [], applied: false, skippedReason: reason } satisfies ReviewResult,
       attempts,
+      retries,
       final: {
         script: draft.script,
         check: draft.check,
@@ -227,6 +235,7 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
       return {
         result: { findings: validated.findings, applied: true },
         attempts: stage.attempts,
+        retries: stage.retries,
         final: {
           script: validated.value.script,
           check: validated.value.check,
@@ -241,6 +250,7 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
       return fallback(
         message.split("\n")[0] ?? message,
         error instanceof ScriptGenerationError ? error.attempts : 0,
+        error instanceof ScriptGenerationError ? error.retries : [],
       );
     }
   }
@@ -253,6 +263,12 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
     write: draft.attempts,
     review: review.attempts,
   };
+  const retries = [
+    ...factsStage.retries,
+    ...outlineStage.retries,
+    ...(draft.retries ?? []),
+    ...review.retries,
+  ];
   return {
     script: { ...finalScript, pronunciations: pron.proposals },
     check: review.final.check,
@@ -270,6 +286,7 @@ export async function generateStagedScript(options: GenerateScriptOptions): Prom
     review: review.result,
     ungroundedNumbers: ungroundedNumbers(topic, scriptLines(finalScript)),
     stageAttempts,
+    ...(retries.length > 0 ? { retries } : {}),
   };
 }
 

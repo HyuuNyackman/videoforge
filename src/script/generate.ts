@@ -16,6 +16,7 @@ import {
   ScriptGenerationError,
   parseJsonText,
   runLlmStage,
+  type RetryRecord,
 } from "./llm-stage.js";
 import { PROMPT_VERSION, SYSTEM_PROMPT, buildPrompt } from "./prompt.js";
 import { checkStructure, type FactList, type Outline } from "./steps.js";
@@ -60,6 +61,8 @@ export interface GeneratedScript {
   clientIndex: number;
   /** 全部で LLM を呼んだ回数 */
   attempts: number;
+  /** 同じモデルに誤りを添えて作り直させた記録 (手元の `claude -p` だけ。なければ省く) */
+  retries?: RetryRecord[];
   promptVersion: string;
   /** 検証の前に直したこと (知らない画面の部品を `bullets` にした、など) */
   warnings: string[];
@@ -166,6 +169,7 @@ export async function generateScript(options: GenerateScriptOptions): Promise<Ge
     model: stage.client.model,
     clientIndex: stage.clientIndex,
     attempts: stage.attempts,
+    ...(stage.retries.length > 0 ? { retries: stage.retries } : {}),
     promptVersion: PROMPT_VERSION,
     warnings,
   };
