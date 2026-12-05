@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample4/docker-vmm",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "main",
+      "role": "detail",
+      "heading": "今まで と 利点",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "pain-l1",
+          "speaker": "narrator",
+          "text": "macOS は Apple Virtualization Framework など、Windows は WSL 2 と Hyper-V、Linux は QEMU でした。Docker VMM は、これに代わる独自の基盤です。"
+        },
+        {
+          "id": "ben-l1",
+          "speaker": "narrator",
+          "text": "利点は、パフォーマンス。Windows で大規模なコードの検索が、約 7 倍速くなります。分離性では、メモリを返します。安定性、イノベーションの余地、共通の技術も得られます。"
+        }
+      ]
+    },
+    {
+      "id": "use",
+      "role": "usecase",
+      "heading": "使いどころ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "use-l1",
+          "speaker": "narrator",
+          "text": "使うには、設定で有効にするだけです。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["main"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "Docker の新しい仮想化基盤、Docker VMM が一般提供になりました。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "Docker VMM、あなたの環境でも試しますか。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Docker VMM",
+        "lit": [],
+        "removed": [],
+        "caption": "Docker VMM が\n一般提供に",
+        "highlights": ["Docker VMM"]
+      },
+      {
+        "lineId": "pain-l1",
+        "component": "beforeafter",
+        "title": "動かす土台",
+        "rows": [
+          {
+            "label": "macOS",
+            "before": "Apple VF など",
+            "after": "Docker VMM"
+          },
+          {
+            "label": "Windows",
+            "before": "WSL 2・Hyper-V",
+            "after": "Docker VMM"
+          },
+          {
+            "label": "Linux",
+            "before": "QEMU (KVM)",
+            "after": "Docker VMM"
+          }
+        ],
+        "caption": "Docker VMM が\nこれに代わる",
+        "highlights": ["Docker VMM"]
+      },
+      {
+        "lineId": "ben-l1",
+        "component": "benefits",
+        "benefits": [
+          {
+            "icon": "zap",
+            "head": "パフォーマンス",
+            "text": "コードの検索が速い",
+            "stat": {
+              "value": 7,
+              "unit": "倍",
+              "approx": true
+            }
+          },
+          {
+            "icon": "shield",
+            "head": "分離性",
+            "text": "メモリを返す"
+          },
+          {
+            "icon": "check",
+            "head": "安定性",
+            "text": "動きが安定する"
+          },
+          {
+            "icon": "rocket",
+            "head": "イノベーション",
+            "text": "独自に改良を重ねられる"
+          },
+          {
+            "icon": "layers",
+            "head": "共通の技術",
+            "text": "どの環境でも同じ基盤"
+          }
+        ],
+        "caption": "コードの検索が\n約 7 倍速い",
+        "highlights": ["約 7 倍"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたの環境でも、試しますか?",
+        "caption": "Docker VMM を\n試してみる"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "Docker VMM が一般提供に、環境ごとの土台が 1 つの基盤へ",
+    "shortsTitle": "Docker VMM が一般提供に (Shorts)",
+    "summary": "前と後の表と、メリット列挙の型の見本です。",
+    "tags": ["サンプル"]
+  }
+}

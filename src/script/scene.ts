@@ -47,6 +47,13 @@ import {
   BEFORE_AFTER_CELL_MAX,
   BEFORE_AFTER_LABEL_MAX,
   BEFORE_AFTER_ROWS_MAX,
+  BEFORE_AFTER_ROWS_MIN,
+  BEFORE_AFTER_RATIO_MAX,
+  BEFORE_AFTER_SLACK,
+  BENEFITS_MAX,
+  BENEFITS_MIN,
+  BENEFIT_HEAD_MAX,
+  BENEFIT_TEXT_MAX,
   BROWSER_ITEMS_MAX,
   BROWSER_LABEL_MAX,
   BROWSER_TITLE_MAX,
@@ -54,6 +61,7 @@ import {
   SCENE_TYPES,
   Scene,
   pointsFromText,
+  type BenefitStat,
   type MechanismActor,
   type MechanismStep,
 } from "../render/scene.js";
@@ -66,9 +74,10 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
   return [
     "## Shorts の場面",
     "- `shorts.scenes` に、Shorts で読むセリフ (`hook`・`sectionIds` の節のセリフ・`outro`) の 1 文につき 1 つ、場面を入れる。`lineId` はそのセリフの `id`。",
-    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め。画面には題の言葉だけが小さく戻る。`question` は短く)、`versus` (比べる)、`procedure` (手順)、`warning` (警告。リスクの語があるときだけ)、`chart` (グラフ)、`snippet` (コード)、`stack` (積み重ね)、`timeline` (年表)、`beforeafter` (前と後)、`browser` (ブラウザの枠)、`points` (要点。ほかに合う型がないとき)。",
-    "- `versus`・`procedure`・`warning` と、`chart`・`snippet`・`stack`・`timeline`・`beforeafter`・`browser` は、題材に合う文にだけ使う。毎回使わない。合う文がなければ使わず、1 本の中で同じ型を続けない。使い分け: 新旧や他のツールとの違いを語る文は `versus`、使い方や処理の順を語る文は `procedure`、リスク・脆弱性・非推奨・破壊的変更などの語がある文だけ `warning` (1 本の動画に最大 1 回。「注意してください」だけの文には使わない。ほかの注意点は `points`)、語りに出る数の比べ (性能・伸び) は `chart`、新しい書き方やコマンドは `snippet`、技術の構成 (層) は `stack`、発表までの経緯は `timeline`、改善の効果 (変わった所) は `beforeafter`、ツールやサービスの画面は `browser`。仕組みの動き (誰が誰へ何を送るか) は `mechanism`。",
-    "- 画面の型は、文の役割から決める: 困りごと・今まで → `beforeafter` か `versus`、仕組み・変わった点 → `mechanism`・`stack`・`procedure`、効果・数字 → `chart` か `counter`、注意 → `warning`、使い方 → `snippet` か `browser`。材料に合う文があるのに `points` にしない。`points` は 1 本の Shorts で最大 2 つまで (超えたら作り直し)。「つかみ・要点・要点・要点・締め」のような並びにしない。",
+    "- 場面の型 (`component`) は、内容に合うものを選ぶ: `hook` (つかみ)、`mechanism` (仕組み。記事の動きを手順で見せる)、`network` (つながりと通信。動きの順がないとき)、`counter` (数字)、`outro` (締め。画面には題の言葉だけが小さく戻る。`question` は短く)、`versus` (比べる)、`procedure` (手順)、`warning` (警告。リスクの語があるときだけ)、`chart` (グラフ)、`snippet` (コード)、`stack` (積み重ね。層が主題のとき)、`timeline` (年表)、`beforeafter` (前と後。環境や項目ごとの、従来と今回の表)、`benefits` (メリット列挙)、`browser` (ブラウザの枠)、`points` (要点。ほかに合う型がないとき)。",
+    "- `versus`・`procedure`・`warning` と、`chart`・`snippet`・`stack`・`timeline`・`beforeafter`・`benefits`・`browser` は、題材に合う文にだけ使う。毎回使わない。合う文がなければ使わず、1 本の中で同じ型を続けない。使い分け: 新旧や他のツールとの違いを語る文は `versus`、使い方や処理の順を語る文は `procedure`、リスク・脆弱性・非推奨・破壊的変更などの語がある文だけ `warning` (1 本の動画に最大 1 回。「注意してください」だけの文には使わない。ほかの注意点は `points`)、語りに出る数の比べ (性能・伸び) は `chart`、新しい書き方やコマンドは `snippet`、技術の構成 (層) が主題のときだけ `stack`、発表までの経緯は `timeline`、従来から変わったこと (環境や項目ごとの違い) は `beforeafter`、利点・効果の列挙 (3〜5 個) は `benefits`、ツールやサービスの画面は `browser`。仕組みの動き (誰が誰へ何を送るか) は `mechanism`。",
+    "- 画面の型は、文の役割から決める: 困りごと・今まで → `beforeafter` (環境や項目ごとに、従来と今回を並べる) か `versus`、仕組み → `mechanism`・`procedure`、変わった点・利点 → `benefits` (利点を 3〜5 個並べる)、数字 → 数を含む利点は `benefits` の項目の `stat` に入れる (`counter` は、数が主役の題材のときだけ。1 本に最大 1 回。`benefits` があれば使わない)、注意 → `warning`、使い方 → `snippet` か `browser`。",
+    "- `points` は、ほかの型が合わないときだけで、1 本の Shorts に最大 1 回。`benefits` で代わりになるときは使わない。`stack` は、技術の構成 (層) が主題のときだけで、`beforeafter` で足りるときは使わない (1 本に最大 1 回)。「つかみ・要点・要点・要点・締め」のような並びにしない。",
     "- 記事の仕組みや流れを語る文には、`network` より `mechanism` を使う。記事ごとに、登場するものと手順を考え、同じ動きの繰り返しにしない。",
     "- 最初のセリフ (`hook`) は `hook` の型、最後のセリフ (`outro`) は `outro` の型にする。",
     `- アイコンは、次の名前だけで指定する。ここにない名前は使わない: ${ICON_NAMES.join("、")}`,
@@ -90,7 +99,8 @@ export function sceneGuide(captionChars: number = CAPTION_CHARS_DEFAULT): string
     `  - \`snippet\` (コード): \`lines\` (短い例の行。1〜${SNIPPET_LINES_MAX} 行、各 ${SNIPPET_LINE_MAX} 字まで)、\`lang\` (言語名。${SNIPPET_LANG_MAX} 字まで。任意)、\`marks\` (光らせる行の番号。0 始まり、${SNIPPET_MARKS_MAX} 個まで。任意)。記事のコードを写さず、説明のための短い自作の例にする。例: {"component":"snippet","lineId":"c1","lang":"bash","lines":["$ tool init","$ tool run --fast"],"marks":[1]}`,
     `  - \`stack\` (積み重ね): \`layers\` (下から上の順の層。${2}〜${STACK_LAYERS_MAX} 個。{ icon, label })、\`focus\` (光らせる層の番号。0 始まり。任意)。例: {"component":"stack","lineId":"k1","layers":[{"icon":"server","label":"基盤"},{"icon":"layers","label":"実行環境"},{"icon":"code","label":"アプリ"}],"focus":1}`,
     `  - \`timeline\` (年表): \`points\` (時間の順の点。2〜${TIMELINE_POINTS_MAX} 個。{ when (いつ。${TIMELINE_WHEN_MAX} 字まで。「最初」「半年後」「今」など)、label (出来事。${LABEL_MAX} 字まで) })。例: {"component":"timeline","lineId":"t1","points":[{"when":"最初","label":"試作"},{"when":"半年後","label":"公開"},{"when":"今","label":"新版"}]}`,
-    `  - \`beforeafter\` (前と後): \`rows\` (項目。1〜${BEFORE_AFTER_ROWS_MAX} 個。{ label (${BEFORE_AFTER_LABEL_MAX} 字まで)、before・after (${BEFORE_AFTER_CELL_MAX} 字まで。変わらない項目は同じ値) })、\`title\` (画面の名前。${BROWSER_TITLE_MAX} 字まで。任意)。変わった項目が光る。例: {"component":"beforeafter","lineId":"b1","title":"設定画面","rows":[{"label":"起動","before":"遅い","after":"速い"},{"label":"画面","before":"複雑","after":"すっきり"}]}`,
+    `  - \`beforeafter\` (前と後。環境や項目ごとの表): \`rows\` (行。${BEFORE_AFTER_ROWS_MIN}〜${BEFORE_AFTER_ROWS_MAX} 個。{ label (項目や環境の名前。${BEFORE_AFTER_LABEL_MAX} 字まで)、before (従来)、after (今回) })、\`title\` (表の名前。${BROWSER_TITLE_MAX} 字まで。任意)。before と after は、どちらも ${BEFORE_AFTER_CELL_MAX} 字まで。字数をそろえる (長いほうが短いほうの ${BEFORE_AFTER_RATIO_MAX} 倍まで。差が ${BEFORE_AFTER_SLACK} 字以内ならよい)。長いときは短く言い換える。語りは、従来 (before) を順に言ってから、今回 (after) を言う。語りにない固有名詞や数字は入れない。画面では、前を読む間は前だけが出て、後を語るときに行ごとに順に後へ変わる。例: {"component":"beforeafter","lineId":"b1","title":"動かす土台","rows":[{"label":"Mac","before":"Apple の仮想化","after":"自前の基盤"},{"label":"Windows","before":"WSL 2 など","after":"自前の基盤"},{"label":"Linux","before":"QEMU (KVM)","after":"自前の基盤"}]}`,
+    `  - \`benefits\` (メリット列挙): \`benefits\` (利点。${BENEFITS_MIN}〜${BENEFITS_MAX} 個。{ icon, head (短い見出し。${BENEFIT_HEAD_MAX} 字まで)、text (1 行の説明。${BENEFIT_TEXT_MAX} 字まで)、stat (強調する数。任意。{ value (数。語りに出る数と同じ値にする。日付・年・版は使わない)、unit (単位。空にしない)、approx (「約」を付けるなら true。任意) }) })。語りの順に並べ、見出しの言葉は語りにも出す。1 つずつ順に出て、今の項目が強い。数のある利点は、数を \`stat\` に入れる。例: {"component":"benefits","lineId":"m1","benefits":[{"icon":"zap","head":"速さ","text":"検索が速くなる","stat":{"value":7,"unit":"倍","approx":true}},{"icon":"shield","head":"分離性","text":"環境が互いに影響しない"},{"icon":"check","head":"安定性","text":"動きが安定する"}]}`,
     `  - \`browser\` (ブラウザの枠): \`url\` (見せるアドレス。${BROWSER_URL_MAX} 字まで。実在のものにせず、例のアドレスにする)、\`title\` (ページの見出し。${BROWSER_TITLE_MAX} 字まで。任意)、\`tiles\` (画面の要素。2〜${BROWSER_ITEMS_MAX} 個。{ icon, label (${BROWSER_LABEL_MAX} 字まで) })。例: {"component":"browser","lineId":"w1","url":"example.app/home","title":"ホーム","tiles":[{"icon":"search","label":"検索"},{"icon":"chart","label":"集計"}]}`,
     `  - \`outro\`: \`question\` (視聴者への問いの一文。${QUESTION_MAX} 字まで)。例: {"component":"outro","lineId":"o1","question":"あなたのPCも、参加できますか?"}`,
     `  - \`points\`: \`items\` (要点の語。${POINTS_MAX} 個まで、各 ${POINT_MAX} 字まで)`,
@@ -209,6 +219,27 @@ const SCENE_JSON_SCHEMA = {
       },
     },
     stages: { type: "array", items: ITEM },
+    benefits: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          icon: { type: "string" },
+          head: { type: "string" },
+          text: { type: "string" },
+          stat: {
+            type: "object",
+            properties: {
+              value: { type: "number" },
+              unit: { type: "string" },
+              approx: { type: "boolean" },
+            },
+            required: ["value", "unit"],
+          },
+        },
+        required: ["icon", "head", "text"],
+      },
+    },
     bars: {
       type: "array",
       items: {
@@ -454,6 +485,32 @@ function repairScene(raw: Json, lineId: string): unknown {
       const title = clip(str(raw["title"]), BROWSER_TITLE_MAX);
       return { component, lineId, rows, ...(title === "" ? {} : { title }) };
     }
+    case "benefits": {
+      const benefits = items(raw["benefits"], BENEFITS_MAX).flatMap((item) => {
+        const head = clip(str(item["head"]), BENEFIT_HEAD_MAX);
+        const text = clip(str(item["text"]), BENEFIT_TEXT_MAX);
+        if (head === "" || text === "") return [];
+        const rawStat = isObject(item["stat"]) ? item["stat"] : undefined;
+        const unit = rawStat === undefined ? "" : clip(str(rawStat["unit"]), LABEL_MAX);
+        const value = rawStat?.["value"];
+        const stat =
+          rawStat === undefined ||
+          unit === "" ||
+          typeof value !== "number" ||
+          !Number.isFinite(value)
+            ? undefined
+            : { value, unit, ...(rawStat["approx"] === true ? { approx: true } : {}) };
+        return [
+          {
+            icon: resolveIconName(str(item["icon"])),
+            head,
+            text,
+            ...(stat === undefined ? {} : { stat }),
+          },
+        ];
+      });
+      return { component, lineId, benefits };
+    }
     case "browser": {
       const tiles = items(raw["tiles"], BROWSER_ITEMS_MAX).flatMap((tile) => {
         const label = clip(str(tile["label"]), BROWSER_LABEL_MAX);
@@ -632,6 +689,22 @@ export function normalizeScenes(
     const extra = { caption, ...(highlights.length === 0 ? {} : { highlights }) };
     const repaired = repairScene(scene, lineId);
     if (repaired !== undefined) Object.assign(repaired as Json, extra);
+    // メリットの数は、数字の場面と同じに、語りに出る数と照らす。合わない数は、項目から外す (項目は残す)
+    if (repaired !== undefined && (repaired as Json)["component"] === "benefits") {
+      const list = (repaired as { benefits: { head: string; stat?: BenefitStat }[] }).benefits;
+      for (const item of list) {
+        if (item.stat === undefined) continue;
+        const problem = counterProblem(
+          { value: item.stat.value, unit: item.stat.unit, chips: [item.head] },
+          line.text,
+        );
+        if (problem === undefined) continue;
+        warnings.push(
+          `${at}: メリット「${item.head}」の数 (${item.stat.value}): ${problem}ので、数を外しました`,
+        );
+        delete item.stat;
+      }
+    }
     let reason = `場面 (${JSON.stringify(scene["component"])}) の決まりを満たさない`;
     if (repaired !== undefined && Scene.safeParse(repaired).success) {
       const counter = repaired as Json;

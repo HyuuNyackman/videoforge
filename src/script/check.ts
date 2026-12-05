@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { Script } from "../core/script-schema.js";
 import type { Topic } from "../core/types.js";
+import { BEFORE_AFTER_RATIO_MAX, BEFORE_AFTER_SLACK } from "../render/scene.js";
 import { findTerm } from "../select/vet.js";
 
 /** 元の本文と、これ以上の長さで同じ文字列が続いたら写しの候補とみなす (文字数)。 */
@@ -34,7 +35,10 @@ export interface CheckProblem {
     | "material-word"
     | "hedged"
     | "unknown-lines"
-    | "points-heavy";
+    | "points-heavy"
+    | "counter-standalone"
+    | "stack-misuse"
+    | "beforeafter-unbalanced";
   message: string;
   /** 問題のあるセリフの id */
   lineId?: string;
@@ -294,8 +298,12 @@ export const HEDGE_TERMS = [
 export const UNKNOWN_LINES_MAX = 1;
 /** 推量・不明の語を含む文が、全体のこの割合を超えたら作り直す */
 export const HEDGED_RATIO_MAX = 0.5;
-/** Shorts で、要点 (`points`) の場面に使える数の上限。ほかの型が合う文は、その型にする */
-export const POINTS_SCENES_MAX = 2;
+/** Shorts で、要点 (`points`) の場面に使える数の上限。ほかの型が合う文は、その型にする。メリット列挙があれば 0 */
+export const POINTS_SCENES_MAX = 1;
+/** Shorts で、数字 (`counter`) の場面を単独で使える数の上限 (数が主役の題材のとき)。メリット列挙があれば 0 */
+export const COUNTER_SCENES_MAX = 1;
+/** Shorts で、積み重ね (`stack`) の場面に使える数の上限 (層が主題のときだけ)。前と後があれば 0 */
+export const STACK_SCENES_MAX = 1;
 
 const includesAny = (text: string, terms: readonly string[]): boolean =>
   terms.some((term) => text.includes(term));
@@ -339,16 +347,69 @@ export function checkVoice(script: Script): CheckProblem[] {
   return problems;
 }
 
-/** Shorts の場面が要点 (`points`) ばかりになっていないか。役割に合う型 (比べる・仕組み・グラフなど) を使わせる */
+/** 前と後の行の、前と後の字数が離れすぎていないか。長いほうが短いほうの規定の倍率まで (差が少ない字数なら問わない) */
+export function beforeAfterBalanced(before: string, after: string): boolean {
+  const a = [...before.trim()].length;
+  const b = [...after.trim()].length;
+  const long = Math.max(a, b);
+  const short = Math.min(a, b);
+  return long - short <= BEFORE_AFTER_SLACK || long <= short * BEFORE_AFTER_RATIO_MAX;
+}
+
+/**
+ * Shorts の場面の使い分けの検査。役割に合う型 (前と後・メリット列挙・比べる・仕組みなど) を使わせる。
+ * - 要点 (`points`) は、1 本に最大 1 回 (`POINTS_SCENES_MAX`)。メリット列挙があれば使わない。
+ * - 数字 (`counter`) は、単独では 1 本に最大 1 回 (`COUNTER_SCENES_MAX`。数が主役の題材のとき)。メリット列挙があれば、数は項目に入れる。
+ * - 積み重ね (`stack`) は、層が主題のときだけ (1 本に最大 1 回)。前と後があれば使わない。
+ * - 前と後は、前と後の字数をそろえる。
+ */
 export function checkScenes(script: Script): CheckProblem[] {
-  const points = (script.shorts.scenes ?? []).filter((scene) => scene.component === "points");
-  if (points.length <= POINTS_SCENES_MAX) return [];
-  return [
-    {
+  const scenes = script.shorts.scenes ?? [];
+  const of = (component: string) => scenes.filter((scene) => scene.component === component);
+  const hasBenefits = of("benefits").length > 0;
+  const problems: CheckProblem[] = [];
+
+  const points = of("points");
+  const pointsMax = hasBenefits ? 0 : POINTS_SCENES_MAX;
+  if (points.length > pointsMax) {
+    problems.push({
       code: "points-heavy",
-      message: `Shorts の場面に要点 (points) が ${points.length} 個あります (上限 ${POINTS_SCENES_MAX} 個)。困りごとは前と後・比べる、仕組みは mechanism・積み重ね・手順、効果はグラフ・数字、注意は警告、使い方はコード・ブラウザの枠にしてください`,
-    },
-  ];
+      message: `Shorts の場面に要点 (points) が ${points.length} 個あります (上限 ${pointsMax} 個${hasBenefits ? "。メリット列挙があるので使いません" : ""})。困りごと・今までは前と後・比べる、仕組みは mechanism・手順、変わった点・利点はメリット列挙、注意は警告、使い方はコード・ブラウザの枠にしてください`,
+    });
+  }
+
+  const counters = of("counter");
+  const countersMax = hasBenefits ? 0 : COUNTER_SCENES_MAX;
+  if (counters.length > countersMax) {
+    problems.push({
+      code: "counter-standalone",
+      ...(counters[0] === undefined ? {} : { lineId: counters[0].lineId }),
+      message: `数字 (counter) の場面が ${counters.length} 個あります (上限 ${countersMax} 個${hasBenefits ? "。メリット列挙があるので、数は項目の stat に入れます" : "。数が主役の題材のときだけ使います"})。数を含む利点は、メリット列挙の項目の数 (stat) にしてください`,
+    });
+  }
+
+  const stacks = of("stack");
+  const stacksMax = of("beforeafter").length > 0 ? 0 : STACK_SCENES_MAX;
+  if (stacks.length > stacksMax) {
+    problems.push({
+      code: "stack-misuse",
+      ...(stacks[0] === undefined ? {} : { lineId: stacks[0].lineId }),
+      message: `積み重ね (stack) の場面が ${stacks.length} 個あります (上限 ${stacksMax} 個。層が主題のときだけ使い、前と後で足りるときは使いません)。前と後・メリット列挙・仕組みに替えてください`,
+    });
+  }
+
+  for (const scene of scenes) {
+    if (scene.component !== "beforeafter") continue;
+    const bad = scene.rows.find((row) => !beforeAfterBalanced(row.before, row.after));
+    if (bad !== undefined) {
+      problems.push({
+        code: "beforeafter-unbalanced",
+        lineId: scene.lineId,
+        message: `${scene.lineId}: 前と後の字数が離れています (「${bad.before}」と「${bad.after}」)。長いほうが短いほうの ${BEFORE_AFTER_RATIO_MAX} 倍以内 (差が ${BEFORE_AFTER_SLACK} 字以内でもよい) になるよう、長いほうを短く言い換えてください`,
+      });
+    }
+  }
+  return problems;
 }
 
 /** 台本の検査の設定。 */

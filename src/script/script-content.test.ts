@@ -19,7 +19,7 @@ describe("構成 (つかみ → 困りごと → 仕組み → 効果 → 使い
       "hook",
       "beforeafter",
       "mechanism",
-      "stack",
+      "procedure",
       "chart",
       "snippet",
       "outro",
@@ -38,10 +38,16 @@ describe("台本のプロンプト", () => {
   });
 
   it("版を上げ、「材料」を語りに出さないことと、順番・型の使い分けを伝える", () => {
-    expect(PROMPT_VERSION).toBe("script-12");
+    expect(PROMPT_VERSION).toBe("script-13");
     expect(prompt).toContain("語りに「材料」という語を出さない");
     expect(prompt).toContain("①つかみ (結論) → ②困りごと・今まで → ③仕組み・変わった点");
-    expect(prompt).toContain("`points` は 1 本の Shorts で最大 2 つまで");
+    expect(prompt).toContain("`points` は 1 本に最大 1 回");
+  });
+
+  it("困りごと・今までは前と後、変わった点・利点はメリット列挙と伝える", () => {
+    expect(prompt).toContain("②困りごと・今まで → `beforeafter`");
+    expect(prompt).toContain("④変わった点・利点・効果 → `benefits`");
+    expect(prompt).toContain("`stack` は層が主題のときだけ");
   });
 
   it("「材料からは分かりません」を例として勧めない", () => {

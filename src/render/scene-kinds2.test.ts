@@ -25,7 +25,6 @@ import {
   timelineTiming,
 } from "./scene-timing.js";
 import {
-  beforeAfterVariant,
   browserVariant,
   chartVariant,
   snippetVariant,
@@ -234,14 +233,16 @@ describe("年表", () => {
 });
 
 describe("前と後", () => {
-  it("前の画面を見せてから切り替わり、変わった行が順に光る", () => {
+  it("前の行がすべて現れてから、行ごとに順に後へ切り替わる", () => {
     const t = beforeAfterTiming(beforeafter, 240);
-    expect(t.wipe).toBeGreaterThan(t.screen + 20);
-    expect(Math.min(...t.rows)).toBeGreaterThan(t.wipe);
+    expect(Math.min(...t.flips)).toBeGreaterThan(Math.max(...t.rows));
+    t.flips.forEach((at, i) => {
+      if (i > 0) expect(at - t.flips[i - 1]!).toBeGreaterThanOrEqual(12);
+    });
   });
 
   it("配置は領域に収まる", () => {
-    for (const count of [1, 4]) {
+    for (const count of [2, 4]) {
       const L = beforeAfterLayout(940, 1500, count);
       inside(L.screen, 940, 1500);
       L.rows.forEach((r) => inside(r, 940, 1500));
@@ -300,13 +301,6 @@ describe("題材ごとの見せ方の違い (配置と動きの向きだけ。�
           }).side,
       ),
     ).toEqual(new Set(["right", "alternate"]));
-    expect(
-      seen(
-        (l) =>
-          beforeAfterVariant({ ...beforeafter, rows: [{ label: l, before: "a", after: "b" }] })
-            .wipe,
-      ),
-    ).toEqual(new Set(["down", "across"]));
     expect(seen((l) => browserVariant({ ...browser, url: l }).layout)).toEqual(
       new Set(["grid", "list"]),
     );
@@ -346,10 +340,10 @@ describe("効果音の割り当て", () => {
   });
 
   it("前と後は、切り替えが swish、ブラウザの枠は、アドレスが tick で押されるのが ping", () => {
-    expect(cues(beforeafter)).toContain("chime");
+    expect(cues(beforeafter).length).toBeGreaterThan(0);
     const b = new Set(cues(browser));
     expect(b.has("tick") && b.has("ping") && b.has("pop")).toBe(true);
-    expect(sceneEvents(beforeafter, 240).some((e) => e.kind === "flip")).toBe(true);
+    expect(sceneEvents(beforeafter, 240).filter((e) => e.kind === "flip").length).toBe(2);
   });
 });
 

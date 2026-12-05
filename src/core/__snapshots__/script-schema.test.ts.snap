@@ -1278,6 +1278,15 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                     "const": "beforeafter",
                     "type": "string",
                   },
+                  "cues": {
+                    "items": {
+                      "maximum": 1,
+                      "minimum": 0,
+                      "type": "number",
+                    },
+                    "maxItems": 4,
+                    "type": "array",
+                  },
                   "highlights": {
                     "items": {
                       "maxLength": 60,
@@ -1297,12 +1306,12 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       "additionalProperties": false,
                       "properties": {
                         "after": {
-                          "maxLength": 10,
+                          "maxLength": 14,
                           "minLength": 1,
                           "type": "string",
                         },
                         "before": {
-                          "maxLength": 10,
+                          "maxLength": 14,
                           "minLength": 1,
                           "type": "string",
                         },
@@ -1320,7 +1329,7 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                       "type": "object",
                     },
                     "maxItems": 4,
-                    "minItems": 1,
+                    "minItems": 2,
                     "type": "array",
                   },
                   "title": {
@@ -1332,6 +1341,101 @@ exports[`scriptJsonSchema > JSON スキーマが変わっていない 1`] = `
                 "required": [
                   "component",
                   "rows",
+                  "lineId",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "benefits": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "head": {
+                          "maxLength": 7,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "icon": {
+                          "maxLength": 24,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "stat": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "approx": {
+                              "type": "boolean",
+                            },
+                            "unit": {
+                              "maxLength": 10,
+                              "minLength": 1,
+                              "type": "string",
+                            },
+                            "value": {
+                              "type": "number",
+                            },
+                          },
+                          "required": [
+                            "value",
+                            "unit",
+                          ],
+                          "type": "object",
+                        },
+                        "text": {
+                          "maxLength": 20,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "icon",
+                        "head",
+                        "text",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 5,
+                    "minItems": 3,
+                    "type": "array",
+                  },
+                  "caption": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "component": {
+                    "const": "benefits",
+                    "type": "string",
+                  },
+                  "cues": {
+                    "items": {
+                      "maximum": 1,
+                      "minimum": 0,
+                      "type": "number",
+                    },
+                    "maxItems": 5,
+                    "type": "array",
+                  },
+                  "highlights": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 2,
+                    "type": "array",
+                  },
+                  "lineId": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "component",
+                  "benefits",
                   "lineId",
                 ],
                 "type": "object",

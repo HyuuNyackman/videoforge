@@ -1,6 +1,6 @@
 // 手書きの台本 (場面つき) から、本番と同じ経路 (正規化 → タイムライン → 描画) で Shorts を描く。
 // LLM と音声合成は呼ばない。セリフの長さは文字数から決め、音声は無音。
-// 使い方: pnpm exec tsx scripts/shorts-scenes/render.ts <台本の JSON> [--out <ディレクトリ>] [--no-video] [--no-sfx]
+// 使い方: pnpm exec tsx scripts/shorts-scenes/render.ts <台本の JSON> [--out <ディレクトリ>] [--no-video] [--no-sfx] [--at <区間>@<区間の先頭からのフレーム>,...]
 // 出力: <out>/shorts.mp4 と <out>/stills/<区間>-<位置>.png (場面ごとに途中と終わりの静止画)、
 //       <out>/motion.txt (主役の動きの時刻の表。区間ごとに、同時に動く数と上限の判定),
 //       <out>/sfx.txt (効果音を鳴らす時刻の一覧。音は無音の語りに重なる)
@@ -50,6 +50,7 @@ async function main(): Promise<void> {
       out: { type: "string" },
       "no-video": { type: "boolean", default: false },
       "no-sfx": { type: "boolean", default: false },
+      at: { type: "string" },
     },
   });
   const file = positionals[0];
@@ -194,6 +195,22 @@ async function main(): Promise<void> {
         imageFormat: "png",
       });
     }
+  }
+  // 指定したフレーム (`--at 区間@フレーム,...`) の静止画。動きの途中を確かめるときに使う
+  for (const spec of (values.at ?? "").split(",").filter((part) => part !== "")) {
+    const [id, offset] = spec.split("@");
+    const segment = timeline.segments.find((candidate) => candidate.id === id);
+    if (segment === undefined || offset === undefined)
+      throw new Error(`--at が正しくありません: ${spec}`);
+    const span = segmentSpan(segment);
+    await renderStill({
+      composition,
+      serveUrl,
+      frame: Math.min(composition.durationInFrames - 1, span.from + Number(offset)),
+      inputProps,
+      output: join(out, "stills", `${segment.id}-at${String(offset).padStart(4, "0")}.png`),
+      imageFormat: "png",
+    });
   }
   console.log(`静止画: ${Math.round(performance.now() - stillStart)} ms`);
 
