@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCopy, checkInsults, checkRoles, checkScript } from "./check.js";
+import { checkCopy, checkInsults, checkOpening, checkRoles, checkScript } from "./check.js";
 import { fixtureScript } from "./fixture.js";
 import { topic } from "./testing.js";
 
@@ -77,6 +77,41 @@ describe("checkInsults", () => {
     expect(checkInsults(script, terms)).toEqual([]);
     script.sections[1]!.lines[0]!.text = "Scammer という名前の別のライブラリとは無関係です。";
     expect(checkInsults(script, terms)).toEqual([]);
+    expect(checkScript(script, topic).ok).toBe(true);
+  });
+});
+
+describe("checkOpening", () => {
+  const terms = ["こんにちは", "今日は", "ニュースです"];
+
+  it("本編の最初のセリフが前置きで始まると報告する", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "こんにちは、今日は新しい道具を紹介します。";
+    const problems = checkOpening(script, terms);
+    expect(problems).toEqual([expect.objectContaining({ code: "preamble", lineId: "s1-l1" })]);
+    expect(checkScript(script, topic, { insultTerms: [], preambleTerms: terms }).ok).toBe(false);
+  });
+
+  it("Shorts の hook が前置きで始まると報告する (「」で始まっていても)", () => {
+    const script = fixtureScript(topic.key);
+    script.shorts.hook.text = "「ニュースです。小さな道具が出ました。";
+    expect(checkOpening(script, terms)).toEqual([
+      expect.objectContaining({ code: "preamble", lineId: "sh-hook" }),
+    ]);
+  });
+
+  it("結論・事実・数字で始まる台本は通る。前置きの語が途中にあるだけなら通す", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "この道具で、ビルドの時間は半分になりました。";
+    script.shorts.hook.text = "ビルドは半分に。今日は別の話です。";
+    expect(checkOpening(script, terms)).toEqual([]);
+    expect(checkScript(script, topic, { insultTerms: [], preambleTerms: terms }).ok).toBe(true);
+  });
+
+  it("前置きの語の設定がないときは検査しない", () => {
+    const script = fixtureScript(topic.key);
+    script.sections[0]!.lines[0]!.text = "こんにちは、と始めます。";
+    expect(checkOpening(script, [])).toEqual([]);
     expect(checkScript(script, topic).ok).toBe(true);
   });
 });

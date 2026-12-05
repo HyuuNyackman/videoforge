@@ -28,7 +28,7 @@ describe("generateStagedScript", () => {
     expect(result.facts).toEqual(stagedFacts);
     expect(result.outline).toEqual(stagedOutline);
     expect(result.review).toEqual({ findings: [], applied: true });
-    expect(result.promptVersion).toBe("script-7");
+    expect(result.promptVersion).toBe("script-8");
     expect(result.script.sections.map((s) => s.role)).toEqual([
       "hook",
       "overview",

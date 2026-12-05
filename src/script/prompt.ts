@@ -5,7 +5,7 @@ import { sceneGuide } from "./scene.js";
 import { VISUAL_COMPONENT_NOTE } from "./visual.js";
 
 /** プロンプトの版。台本の検査の結果 (`script.check.json`) に残す。変えたら上げる。 */
-export const PROMPT_VERSION = "script-7";
+export const PROMPT_VERSION = "script-8";
 
 /** 1 文の長さの目安 (字数) の既定。設定 `script.sentenceChars` で変える */
 export const DEFAULT_SENTENCE_CHARS = 40;
@@ -122,6 +122,7 @@ function writingRules(input: {
 }): string[] {
   return [
     "## 書き方",
+    "- 冒頭の 1 文 (本編の最初の節の最初のセリフと、`hook`) は、結論・意外な事実・数字のどれかで始める。「こんにちは」「今日は〜を紹介します」「ニュースです」のような挨拶・前置きで始めない。`hook` は 25 字ほどまでにする。「衝撃」「ヤバい」のような煽りだけの語で釣らず、材料にある事実で言い切る。",
     "- 台本の `topicKey` は上の key をそのまま入れる。話し手は `narrator` だけにする。",
     "- 抜粋をそのまま読み上げない。要約して、自分の言葉で書く。抜粋と 30 字以上同じ文字列を続けない。",
     "- 材料にあることだけを書く。数字・固有名詞・日付・機能の名前は、材料にあるものだけにする。",
