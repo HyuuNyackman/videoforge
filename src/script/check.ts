@@ -30,7 +30,11 @@ export interface CheckProblem {
     | "loop-unlinked"
     | "title-no-name"
     | "thumbnail-missing"
-    | "thumbnail-long";
+    | "thumbnail-long"
+    | "material-word"
+    | "hedged"
+    | "unknown-lines"
+    | "points-heavy";
   message: string;
   /** 問題のあるセリフの id */
   lineId?: string;
@@ -246,6 +250,89 @@ export function checkLoop(script: Script): CheckProblem[] {
   return [];
 }
 
+/** 語りに出さない語。視聴者には「材料」が何を指すか通じない */
+export const FORBIDDEN_VOICE_WORDS = ["材料"] as const;
+/** 「分からない」と言う語。数えるのは、この語を含む文 */
+export const UNKNOWN_TERMS = [
+  "分かりません",
+  "わかりません",
+  "分からない",
+  "わからない",
+  "不明",
+  "書かれていません",
+  "触れられていません",
+  "明らかにされていません",
+  "公表されていません",
+] as const;
+/** 推量の語 (言い切れないときの言い方) */
+export const HEDGE_TERMS = [
+  "と考えられます",
+  "かもしれません",
+  "と思われます",
+  "と見られます",
+  "でしょう",
+] as const;
+/** 分からないと言う文の数の上限 (台本全体) */
+export const UNKNOWN_LINES_MAX = 1;
+/** 推量・不明の語を含む文が、全体のこの割合を超えたら作り直す */
+export const HEDGED_RATIO_MAX = 0.5;
+/** Shorts で、要点 (`points`) の場面に使える数の上限。ほかの型が合う文は、その型にする */
+export const POINTS_SCENES_MAX = 2;
+
+const includesAny = (text: string, terms: readonly string[]): boolean =>
+  terms.some((term) => text.includes(term));
+
+/**
+ * 語りの中身の検査。
+ * - 「材料」という語を語りに出さない。
+ * - 「分からない」と言う文は、台本全体で 1 文まで。
+ * - 推量・不明の語を含む文が、半分を超えたら、言い切れる事実で書き直させる。
+ */
+export function checkVoice(script: Script): CheckProblem[] {
+  const problems: CheckProblem[] = [];
+  const lines = scriptLines(script);
+  for (const line of lines) {
+    const word = FORBIDDEN_VOICE_WORDS.find((w) => line.text.includes(w));
+    if (word) {
+      problems.push({
+        code: "material-word",
+        lineId: line.id,
+        message: `${line.id}: 語りに「${word}」という語があります。視聴者には通じません。分からないことは言わず、「公式の発表では触れられていません」のように言い換えてください`,
+      });
+    }
+  }
+  const text = (line: { text: string }) => line.text.normalize("NFKC");
+  const unknown = lines.filter((line) => includesAny(text(line), UNKNOWN_TERMS));
+  if (unknown.length > UNKNOWN_LINES_MAX) {
+    problems.push({
+      code: "unknown-lines",
+      message: `「分からない」と言う文が ${unknown.length} 文あります (上限 ${UNKNOWN_LINES_MAX} 文)。分からないことを並べず、確かな点だけで構成してください`,
+    });
+  }
+  const hedged = lines.filter((line) =>
+    includesAny(text(line), [...UNKNOWN_TERMS, ...HEDGE_TERMS]),
+  );
+  if (lines.length > 0 && hedged.length / lines.length > HEDGED_RATIO_MAX) {
+    problems.push({
+      code: "hedged",
+      message: `推量・不明の語を含む文が ${hedged.length}/${lines.length} 文で、半分を超えています。「〜と考えられます」「分かりません」だけの文をやめ、題材の具体的な事実を 1 文に 1 つ言い切ってください`,
+    });
+  }
+  return problems;
+}
+
+/** Shorts の場面が要点 (`points`) ばかりになっていないか。役割に合う型 (比べる・仕組み・グラフなど) を使わせる */
+export function checkScenes(script: Script): CheckProblem[] {
+  const points = (script.shorts.scenes ?? []).filter((scene) => scene.component === "points");
+  if (points.length <= POINTS_SCENES_MAX) return [];
+  return [
+    {
+      code: "points-heavy",
+      message: `Shorts の場面に要点 (points) が ${points.length} 個あります (上限 ${POINTS_SCENES_MAX} 個)。困りごとは前と後・比べる、仕組みは mechanism・積み重ね・手順、効果はグラフ・数字、注意は警告、使い方はコード・ブラウザの枠にしてください`,
+    },
+  ];
+}
+
 /** 台本の検査の設定。 */
 export const ScriptPolicy = z.strictObject({
   insultTerms: z.array(z.string().min(1)).default([]),
@@ -327,6 +414,8 @@ export function checkScript(
     ...checkInsults(script, policy.insultTerms),
     ...checkOpening(script, policy.preambleTerms ?? []),
     ...checkLoop(script),
+    ...checkVoice(script),
+    ...checkScenes(script),
     ...checkTitles(script, limits),
     ...copy.problems,
   ];

@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 1,
+  "speakers": [
+    {
+      "id": "narrator",
+      "role": "解説役 (AI)"
+    }
+  ],
+  "pronunciations": [],
+  "topicKey": "sample3/aster",
+  "sections": [
+    {
+      "id": "ba",
+      "role": "hook",
+      "heading": "つかみ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "ba-l1",
+          "speaker": "narrator",
+          "text": "動作確認用の文です。"
+        }
+      ]
+    },
+    {
+      "id": "how",
+      "role": "detail",
+      "heading": "困りごとと仕組み",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "pain-l1",
+          "speaker": "narrator",
+          "text": "これまでは、共有フォルダの読み書きが遅く、ビルドが待たされました。"
+        },
+        {
+          "id": "how-l1",
+          "speaker": "narrator",
+          "text": "新しい版は、ホストとゲストのあいだに専用の通り道を作り、読み書きをそこへ回します。"
+        },
+        {
+          "id": "how-l2",
+          "speaker": "narrator",
+          "text": "要求は一度にまとめられ、キャッシュを通って、結果がすぐ戻ります。"
+        }
+      ]
+    },
+    {
+      "id": "use",
+      "role": "usecase",
+      "heading": "効果と使いどころ",
+      "visual": {
+        "component": "bullets",
+        "items": ["要点その 1", "要点その 2"]
+      },
+      "lines": [
+        {
+          "id": "eff-l1",
+          "speaker": "narrator",
+          "text": "ビルドの時間は、80 秒から 30 秒に縮まりました。"
+        },
+        {
+          "id": "use-l1",
+          "speaker": "narrator",
+          "text": "使うには、設定に高速モードの 1 行を足すだけです。"
+        }
+      ]
+    }
+  ],
+  "shorts": {
+    "sectionIds": ["how", "use"],
+    "hook": {
+      "id": "sh-hook",
+      "speaker": "narrator",
+      "text": "Aster が、ファイルの読み書きを速くしました。"
+    },
+    "outro": {
+      "id": "sh-outro",
+      "speaker": "narrator",
+      "text": "Aster の速さを、あなたのビルドでも試してください。"
+    },
+    "scenes": [
+      {
+        "lineId": "sh-hook",
+        "component": "hook",
+        "title": "Aster",
+        "lit": [],
+        "removed": [],
+        "caption": "Aster が\n読み書きを速くした"
+      },
+      {
+        "lineId": "pain-l1",
+        "component": "beforeafter",
+        "title": "ビルドの待ち",
+        "rows": [
+          {
+            "label": "読み書き",
+            "before": "遅い",
+            "after": "速い"
+          },
+          {
+            "label": "ビルド",
+            "before": "待たされる",
+            "after": "すぐ終わる"
+          }
+        ],
+        "caption": "共有フォルダが遅く\nビルドが待たされた",
+        "highlights": ["待たされた"]
+      },
+      {
+        "lineId": "how-l1",
+        "component": "mechanism",
+        "actors": [
+          {
+            "id": "host",
+            "icon": "server",
+            "label": "ホスト",
+            "group": 0
+          },
+          {
+            "id": "lane",
+            "icon": "layers",
+            "label": "専用の通り道",
+            "group": 1
+          },
+          {
+            "id": "guest",
+            "icon": "laptop",
+            "label": "ゲスト",
+            "group": 2
+          }
+        ],
+        "steps": [
+          {
+            "verb": "send",
+            "from": "guest",
+            "to": "lane",
+            "item": "読み書き",
+            "lineId": "how-l1"
+          },
+          {
+            "verb": "send",
+            "from": "lane",
+            "to": "host",
+            "item": "読み書き",
+            "lineId": "how-l1"
+          }
+        ],
+        "caption": "専用の通り道を作り\n読み書きを回す",
+        "highlights": ["専用の通り道"]
+      },
+      {
+        "lineId": "how-l2",
+        "component": "stack",
+        "layers": [
+          {
+            "icon": "server",
+            "label": "ホストのファイル"
+          },
+          {
+            "icon": "layers",
+            "label": "専用の通り道"
+          },
+          {
+            "icon": "box",
+            "label": "キャッシュ"
+          }
+        ],
+        "focus": 2,
+        "caption": "一度にまとめて\nキャッシュで戻す",
+        "highlights": ["キャッシュ"]
+      },
+      {
+        "lineId": "eff-l1",
+        "component": "chart",
+        "bars": [
+          {
+            "label": "旧版",
+            "value": 80
+          },
+          {
+            "label": "新版",
+            "value": 30
+          }
+        ],
+        "unit": "秒",
+        "better": "low",
+        "caption": "ビルドが\n80 秒から 30 秒に",
+        "highlights": ["30 秒"]
+      },
+      {
+        "lineId": "use-l1",
+        "component": "snippet",
+        "lang": "toml",
+        "lines": ["[vm]", "fast_files = true"],
+        "marks": [1],
+        "caption": "設定に 1 行足すだけ",
+        "highlights": ["1 行"]
+      },
+      {
+        "lineId": "sh-outro",
+        "component": "outro",
+        "question": "あなたのビルドも、速くなりますか?",
+        "caption": "Aster の速さを\n試してください"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "Aster の読み書きが速くなり、ビルドが 80 秒から 30 秒に",
+    "shortsTitle": "Aster の読み書きが速くなった (Shorts)",
+    "summary": "新しい構成 (つかみ・困りごと・仕組み・効果・使いどころ) の動作確認用の台本です。",
+    "tags": ["サンプル"]
+  }
+}
