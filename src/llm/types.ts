@@ -28,6 +28,11 @@ export interface LlmClient {
   /** ログに出す名前 (`gemini`・`claude`) */
   readonly id: string;
   readonly model: string;
+  /**
+   * 出力が検証に落ちたとき、同じモデルに作り直させる回数。省くと 0 (次のモデルへ回すだけ)。
+   * 手元の `claude -p` だけが 1 を宣言する。
+   */
+  readonly invalidOutputRetries?: number;
   generateJson(request: LlmRequest): Promise<string>;
 }
 
@@ -86,6 +91,11 @@ export interface LlmSettings {
   maxCallsPerModel: number;
   /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒) */
   maxTotalMs: number;
+  /**
+   * 手元の `claude -p` で、段ごとに使うモデル (`sonnet`・`haiku` などの別名か、モデルの名前)。
+   * 書いていない段は `CLAUDE_CODE_STAGE_MODELS` の既定。
+   */
+  claudeCodeModels?: Readonly<Partial<Record<LlmStage, string>>>;
 }
 
 /** テストで差し替えられる `fetch`。 */

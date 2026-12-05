@@ -166,16 +166,21 @@ export const DEFAULT_MAX_TOTAL_MS = 25 * 60_000;
  * 公式のドキュメント (CLI の参照、https://code.claude.com/docs/en/cli-reference) と `claude --help` で
  * 確かめた日: 2026-12-05。`--model` は別名 (`sonnet`・`haiku`) か、モデルの名前を受け付ける。
  * 契約の枠 (定額) を使うので、軽い段は Haiku にして消費を抑え、文を書く段などは Sonnet にする。
- * 各モデルは 1 回の呼び出しにつき 1 度だけ試す (やり直しなし)。
+ * 出力が検証に落ちたときだけ、同じモデルに 1 回作り直させる (`CLAUDE_CODE_INVALID_OUTPUT_RETRIES`)。
+ * `claude -p` の構造化出力は、配列の最大数などの数の制約を強制しないので、上限を超えることがある。
+ * モデルの割り当ては、設定の `llm.claudeCodeModels` で段ごとに変えられる。
+ * 軽い見直しの段だけ Haiku にし、題材選び・事実・構成・文を書く段は Sonnet にする。
  */
 export const CLAUDE_CODE_COMMAND = "claude";
 export const CLAUDE_CODE_TIMEOUT_MS = 300_000;
+/** 出力が検証に落ちたとき、同じモデルに作り直させる回数 */
+export const CLAUDE_CODE_INVALID_OUTPUT_RETRIES = 1;
 export const LLM_PROVIDER_CHOICES = ["claude-code"] as const;
 export type LlmProviderChoice = (typeof LLM_PROVIDER_CHOICES)[number];
 export const CLAUDE_CODE_STAGE_MODELS: Readonly<Record<LlmStage, string>> = {
-  select: "haiku",
+  select: "sonnet",
   facts: "sonnet",
-  outline: "haiku",
+  outline: "sonnet",
   write: "sonnet",
-  review: "sonnet",
+  review: "haiku",
 };

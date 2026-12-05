@@ -98,6 +98,11 @@ export const Config = z.strictObject({
       maxCallsPerModel: z.number().int().positive().default(DEFAULT_MAX_CALLS_PER_MODEL),
       /** 1 回の実行で、選定と台本を合わせて LLM に使える時間の上限 (ミリ秒。呼び出しと待ちを含む) */
       maxTotalMs: z.number().int().positive().default(DEFAULT_MAX_TOTAL_MS),
+      /**
+       * 手元の `claude -p` で、段ごとに使うモデル (`sonnet`・`haiku` などの別名か、モデルの名前)。
+       * 書いていない段は、既定 (見直しだけ haiku、ほかは sonnet)。
+       */
+      claudeCodeModels: z.partialRecord(z.enum(LLM_STAGES), z.string().min(1)).default({}),
     })
     .prefault({}),
   /** 音声の合成と、タイムラインの間 (ま) */
