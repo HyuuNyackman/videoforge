@@ -82,6 +82,40 @@ describe("fetchPageBody", () => {
     expect((init.headers as Record<string, string>)["user-agent"]).toBe(USER_AGENT);
   });
 
+  describe("本文を class に sidebar を含む入れ物が包むページ", () => {
+    const paragraphs = Array.from(
+      { length: 12 },
+      (_, i) => `<p>第${i}段落の説明です。${"仕組みと効果を順に述べます。".repeat(8)}</p>`,
+    ).join("");
+    const related = `<div class="related-posts"><h2>関連</h2><p>${"別の記事の紹介です。".repeat(80)}</p></div>`;
+    const sidebar = `<aside class="sidebar"><p>${"広告と購読のご案内です。".repeat(4)}</p></aside>`;
+    const wrapped = (wrapperClass: string) =>
+      `<!doctype html><html><body><main><article>
+<div class="${wrapperClass}"><div class="entry-content"><h1>題</h1>${paragraphs}</div></div>
+${related}${sidebar}</article></main></body></html>`;
+
+    async function read(page: string) {
+      const { ctx } = setup({
+        [ROBOTS]: robots("User-agent: *\nAllow: /"),
+        [URL_]: () => new Response(page, { headers: { "content-type": "text/html" } }),
+      });
+      return (await fetchPageBody(URL_, ctx)) ?? "";
+    }
+
+    it("本文を丸ごと捨てず、全体を取る", async () => {
+      const text = await read(wrapped("layout-sidebar-right"));
+      expect(text).toContain("第0段落");
+      expect(text).toContain("第11段落");
+      expect([...text].length).toBeGreaterThan(1000);
+    });
+
+    it("本文を包まない小さな横の欄は、今までどおり除く", async () => {
+      const text = await read(wrapped("layout-wide"));
+      expect(text).toContain("第11段落");
+      expect(text).not.toContain("広告と購読");
+    });
+  });
+
   it("対象外のホストは通信しない", async () => {
     const { ctx, fetchMock } = setup({});
     expect(await fetchPageBody("https://github.com/a/b", ctx)).toBeUndefined();
