@@ -188,6 +188,18 @@ function sanitizeVisual(visual: RenderVisual): RenderVisual {
         })),
         ...(visual.title === undefined ? {} : { title: plainText(visual.title) }),
       };
+    case "benefits":
+      return {
+        ...visual,
+        benefits: visual.benefits.map((item) => ({
+          ...item,
+          head: plainText(item.head),
+          text: plainText(item.text),
+          ...(item.stat === undefined
+            ? {}
+            : { stat: { ...item.stat, unit: plainText(item.stat.unit) } }),
+        })),
+      };
     case "browser":
       return {
         ...visual,

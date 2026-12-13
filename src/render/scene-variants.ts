@@ -93,16 +93,6 @@ export function timelineVariant(visual: Visual<"timeline">): TimelineVariant {
   return { side: pickIndex(seed, 1, 2) === 0 ? "right" : "alternate" };
 }
 
-export interface BeforeAfterVariant {
-  /** 切り替えの向き。上から下 (`down`)、左から右 (`across`) */
-  wipe: "down" | "across";
-}
-
-export function beforeAfterVariant(visual: Visual<"beforeafter">): BeforeAfterVariant {
-  const seed = seedOf(visual.rows.flatMap((row) => [row.label, row.before, row.after]));
-  return { wipe: pickIndex(seed, 1, 2) === 0 ? "down" : "across" };
-}
-
 export interface BrowserVariant {
   /** 要素の並べ方。2 列 (`grid`) か、縦 1 列 (`list`) か */
   layout: "grid" | "list";

@@ -1,6 +1,7 @@
 import type { Script } from "../core/script-schema.js";
 import { CAPTION_CHARS_DEFAULT, fallbackCaption } from "../render/caption.js";
 import { resolveMechanisms } from "../render/mechanism.js";
+import { withCues } from "../render/narration-cues.js";
 import { pointsFromText, sceneToVisual } from "../render/scene.js";
 import type { RenderVisual, Timeline } from "../render/schema.js";
 
@@ -142,7 +143,7 @@ export function buildShorts(
         ? fallbackVisual(line.text)
         : scene.component === "mechanism"
           ? (mechanisms.visuals.get(line.id) ?? fallbackVisual(line.text))
-          : sceneToVisual(scene);
+          : withCues(sceneToVisual(scene), line.text);
     return {
       id: line.id,
       ...(visual === undefined ? {} : { visual }),

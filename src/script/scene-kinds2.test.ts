@@ -71,7 +71,10 @@ describe("normalizeScenes: 第 2 弾の型", () => {
       {
         component: "beforeafter",
         title: "設定",
-        rows: [{ label: "起動", before: "遅い", after: "速い" }],
+        rows: [
+          { label: "起動", before: "遅い", after: "速い" },
+          { label: "画面", before: "複雑", after: "すっきり" },
+        ],
       },
     ],
     [
