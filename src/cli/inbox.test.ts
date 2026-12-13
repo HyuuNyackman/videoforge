@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { InboxQueue } from "../inbox/index.js";
-import { localInboxFromArgs } from "./inbox.js";
+import { llmProviderFromArgs, localInboxFromArgs } from "./inbox.js";
 import { main } from "./main.js";
 
 async function vault() {
@@ -151,5 +151,48 @@ describe("手元のメモ (--inbox-vault / --inbox-note)", () => {
     });
     expect(code).toBe(1);
     expect(lines.join("\n")).not.toMatch(/ひみつ|secret|ダミー/);
+  });
+});
+
+describe("llmProviderFromArgs", () => {
+  const base = { llm: undefined, inboxBody: false, hasInboxVault: false };
+
+  it("指定がなければ undefined (今までの動き)", () => {
+    expect(llmProviderFromArgs(base, {})).toBeUndefined();
+  });
+
+  it("--llm か VF_LLM で claude-code を選べる。知らない値は断る", () => {
+    expect(llmProviderFromArgs({ ...base, llm: "claude-code" }, {})).toBe("claude-code");
+    expect(llmProviderFromArgs(base, { VF_LLM: "claude-code" })).toBe("claude-code");
+    expect(() => llmProviderFromArgs({ ...base, llm: "gemini" }, {})).toThrow("指定できない値");
+  });
+
+  it("GitHub Actions では claude-code を断る", () => {
+    expect(() =>
+      llmProviderFromArgs({ ...base, llm: "claude-code" }, { GITHUB_ACTIONS: "true" }),
+    ).toThrow("手元の実行だけ");
+  });
+
+  it("--inbox-body は --inbox-vault と claude-code が揃うときだけ", () => {
+    const body = { ...base, inboxBody: true };
+    expect(() => llmProviderFromArgs({ ...body, llm: "claude-code" }, {})).toThrow(
+      "--inbox-vault が要ります",
+    );
+    expect(() => llmProviderFromArgs({ ...body, hasInboxVault: true }, {})).toThrow(
+      "--llm claude-code が要ります",
+    );
+    expect(llmProviderFromArgs({ ...body, hasInboxVault: true, llm: "claude-code" }, {})).toBe(
+      "claude-code",
+    );
+  });
+
+  it("main は CI で --llm claude-code を使うと、段階を動かさずに 1 を返す", async () => {
+    const lines: string[] = [];
+    const code = await main(["generate", "--run-id", "r1", "--llm", "claude-code"], {
+      log: (m) => lines.push(m),
+      env: { GITHUB_ACTIONS: "true" },
+    });
+    expect(code).toBe(1);
+    expect(lines.join("\n")).toContain("手元の実行だけ");
   });
 });

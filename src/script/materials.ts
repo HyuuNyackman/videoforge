@@ -10,6 +10,7 @@ export const MATERIAL_IDS = [
   "structure",
   "license",
   "article",
+  "memo",
   "meta",
 ] as const;
 export type MaterialId = (typeof MATERIAL_IDS)[number];
@@ -23,6 +24,9 @@ export interface MaterialSection {
 
 /** 1 つの材料をプロンプトに入れる長さの上限 (文字数) */
 export const MATERIAL_MAX_CHARS = 6000;
+
+/** 手元のメモの本文をプロンプトに入れる長さの上限 (文字数) */
+export const MEMO_BODY_MAX_CHARS = 8000;
 
 const clip = (text: string, max = MATERIAL_MAX_CHARS): string => [...text].slice(0, max).join("");
 
@@ -70,6 +74,12 @@ export function materialSections(topic: Topic): MaterialSection[] {
   add("license", "ライセンス", topic.license);
   // 記事の本文の長さは、取るときに設定の上限で絞っている
   add("article", "記事の本文", topic.materials?.articleBody, ARTICLE_BODY_MAX_CHARS_LIMIT);
+  add(
+    "memo",
+    "手元のメモ (持ち主が試したときの記録。そのまま読み上げず、言い換えて使う)",
+    topic.materials?.memoBody,
+    MEMO_BODY_MAX_CHARS,
+  );
   return sections;
 }
 

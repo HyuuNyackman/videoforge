@@ -278,4 +278,84 @@ describe("createScriptStage", () => {
       expect(api).not.toHaveBeenCalled();
     });
   });
+
+  describe("手元のメモの本文 (--inbox-body)", () => {
+    const MEMO = "メモの本文だけにある、試した記録です。";
+
+    async function runMemo(client: ReturnType<typeof stagedClient>, memoBody = async () => MEMO) {
+      const { runDir, dictionaryPath, config } = await setup();
+      const lines: string[] = [];
+      const stage = createScriptStage({
+        env: {},
+        dictionaryPath,
+        clients: [client],
+        memoBody,
+      });
+      const run = () =>
+        runStages({
+          stages: [stage],
+          to: "script",
+          ctx: { runId: "r", runDir, config, dryRun: false, log: (m) => lines.push(m) },
+        });
+      return { runDir, lines, run };
+    }
+
+    async function allFiles(runDir: string): Promise<string> {
+      const { readdir } = await import("node:fs/promises");
+      const names = await readdir(runDir);
+      const texts = await Promise.all(names.map((n) => readFile(join(runDir, n), "utf8")));
+      return texts.join("\n");
+    }
+
+    it("claude-code のクライアントにだけ本文を渡し、ログと実行のファイルに本文を残さない", async () => {
+      const facts = {
+        facts: [
+          ...stagedFacts.facts,
+          { id: "f4", text: `メモ: ${MEMO}`, source: "memo", evidence: "メモ" },
+        ],
+      };
+      const client = stagedClient("claude-code", {
+        ...happyReplies(topic.key),
+        facts: [JSON.stringify(facts)],
+      });
+      const { runDir, lines, run } = await runMemo(client);
+      await run();
+      expect(client.seen[0]!.prompt).toContain(MEMO);
+      expect(client.seen[0]!.prompt).toContain("[memo]");
+      expect(lines.join("\n")).not.toContain(MEMO);
+      const files = await allFiles(runDir);
+      expect(files).not.toContain(MEMO);
+      // メモを元にした事実は、事実の一覧の記録に入れない
+      expect(JSON.parse(await readFile(join(runDir, "script.facts.json"), "utf8"))).toEqual(
+        stagedFacts,
+      );
+    });
+
+    it("claude-code 以外のクライアントでは、API を呼ぶ前に断る", async () => {
+      const client = stagedClient("gemini", happyReplies(topic.key));
+      const { run } = await runMemo(client);
+      await expect(run()).rejects.toThrow("claude-code 以外");
+      expect(client.calls).toBe(0);
+    });
+
+    it("メモが読めなければ、本文なしで続ける", async () => {
+      const client = stagedClient("gemini", happyReplies(topic.key));
+      const { lines, run } = await runMemo(client, async () => undefined as never);
+      await run();
+      expect(client.seen[0]!.prompt).not.toContain("[memo]");
+      expect(lines.join("\n")).toContain("読めなかった");
+    });
+
+    it("dry-run では本文を読まない", async () => {
+      const { runDir, dictionaryPath, config } = await setup();
+      const memoBody = vi.fn(async () => MEMO);
+      const stage = createScriptStage({ env: {}, dictionaryPath, memoBody });
+      await runStages({
+        stages: [stage],
+        to: "script",
+        ctx: { runId: "r", runDir, config, dryRun: true, log: () => {} },
+      });
+      expect(memoBody).not.toHaveBeenCalled();
+    });
+  });
 });
