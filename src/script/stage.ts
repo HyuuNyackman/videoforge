@@ -309,6 +309,13 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         model: result.model,
         attempts: result.attempts,
         promptVersion: result.promptVersion,
+        ...(result.retries && result.retries.length > 0
+          ? {
+              retryCount: result.retries.length,
+              // 作り直させた段・モデル・検査の誤り (本文は伏せてある)
+              retries: result.retries,
+            }
+          : {}),
         ...(staged
           ? {
               stageAttempts: staged.stageAttempts,
@@ -335,6 +342,12 @@ export function createScriptStage(deps: ScriptStageDeps): StageDefinition {
         for (const name of [FACTS_FILE, OUTLINE_FILE, DRAFT_FILE, REVIEW_FILE]) {
           await write(name, { skipped: "dry-run" });
         }
+      }
+      if (result.retries && result.retries.length > 0) {
+        const detail = result.retries.map((r) => `${r.stage} (${r.model})`).join("、");
+        ctx.log(
+          `script: 検査の誤りを添えて ${result.retries.length} 回作り直させました: ${detail}`,
+        );
       }
       const llm = llmSince(usage, usageBefore);
       const form = llm?.schemaForm === "json" ? "JSON モード" : "簡単なスキーマ";

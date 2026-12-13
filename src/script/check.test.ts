@@ -10,6 +10,7 @@ import {
   checkTitles,
 } from "./check.js";
 import { fixtureScript } from "./fixture.js";
+import { sanitizeProblems } from "./llm-stage.js";
 import { topic } from "./testing.js";
 
 function withLine(text: string) {
@@ -79,6 +80,21 @@ describe("checkCopy", () => {
     const { problems, stats } = checkCopy(script, all.join("。"));
     expect(stats.copyRatio).toBeGreaterThan(0.2);
     expect(problems.some((p) => p.code === "copy-ngram")).toBe(true);
+  });
+
+  it("重なりの誤りに、前回の率と言い換えの指示を添え、元の本文は引用しない", () => {
+    const script = fixtureScript(topic.key);
+    const lines = script.sections.flatMap((s) => s.lines).map((l) => l.text);
+    const { problems, stats } = checkCopy(script, lines.join("。"));
+    const message = problems.find((p) => p.code === "copy-ngram")!.message;
+    expect(message).toContain(`前回の重なり ${(stats.copyRatio * 100).toFixed(0)}%`);
+    expect(message).toContain("上限 20%");
+    expect(message).toContain("元の記事・メモの語順と文の作りを避け");
+    expect(message).toContain("数字と固有名詞以外はすべて自分の言葉で言い換える");
+    expect(message).toContain("重なりを 10% 以下にする目標");
+    for (const line of lines) expect(message).not.toContain(line);
+    // 作り直しに添える形に整えても、指示は切れない
+    expect(sanitizeProblems([message])[0]).toBe(message);
   });
 
   it("元の本文と関係のない台本は通る", () => {

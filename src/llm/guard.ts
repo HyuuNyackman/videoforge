@@ -59,9 +59,9 @@ export class LlmUsage {
   }
 
   /** API を呼ぶ直前に 1 回分を数える。全体かモデルごとの上限を超えるなら、数えずに理由を返す */
-  reserve(model: string): "ok" | "run-limit" | "model-limit" {
+  reserve(model: string, skipModelLimit = false): "ok" | "run-limit" | "model-limit" {
     if (this.calls >= this.maxCalls) return "run-limit";
-    if (this.callsFor(model) >= this.maxCallsPerModel) return "model-limit";
+    if (!skipModelLimit && this.callsFor(model) >= this.maxCallsPerModel) return "model-limit";
     this.calls++;
     this.callsByModel.set(model, this.callsFor(model) + 1);
     return "ok";
@@ -133,6 +133,11 @@ export interface LimitOptions {
   usage: LlmUsage;
   now?: () => number;
   log?: (message: string) => void;
+  /**
+   * モデルごとの回数の上限を使わない。この上限は Gemini の無料枠 (モデルごと) を守るためのもので、
+   * 定額の契約で動く `claude -p` には当てない (同じモデルが複数の段と作り直しで使われるため)。
+   */
+  skipModelLimit?: boolean;
 }
 
 /** 使い切りで飛ばしたことを表す失敗 */
@@ -166,6 +171,9 @@ export function withLimits(client: LlmClient, options: LimitOptions): LlmClient 
   return {
     id: client.id,
     model: client.model,
+    ...(client.invalidOutputRetries === undefined
+      ? {}
+      : { invalidOutputRetries: client.invalidOutputRetries }),
     async generateJson(request: LlmRequest): Promise<string> {
       if (usage.exhaustedModels.has(client.model)) {
         // 使い切ったモデルは、API を呼ばず (回数にも数えず) すぐ次へ回す
@@ -178,7 +186,7 @@ export function withLimits(client: LlmClient, options: LimitOptions): LlmClient 
         : request;
       for (;;) {
         if (usage.remainingMs() <= 0) throw budgetError(label, usage);
-        const reserved = usage.reserve(client.model);
+        const reserved = usage.reserve(client.model, options.skipModelLimit);
         if (reserved === "run-limit") {
           throw new LlmError(
             `${label}: 1 回の実行で LLM を呼ぶ回数の上限 (${usage.maxCalls}) に達しました`,

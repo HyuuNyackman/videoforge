@@ -172,7 +172,7 @@ export function llmClientsFromEnv(
   return llmStageClientsFromEnv(env, options).default;
 }
 
-/** `claude -p` だけで、段ごとのクライアントを作る。段ごとのモデルは `CLAUDE_CODE_STAGE_MODELS`。 */
+/** `claude -p` だけで、段ごとのクライアントを作る。段ごとのモデルは、設定の `claudeCodeModels` か `CLAUDE_CODE_STAGE_MODELS`。 */
 function claudeCodeStageClients(
   env: Record<string, string | undefined>,
   options: LlmClientOptions,
@@ -196,6 +196,9 @@ function claudeCodeStageClients(
       createClaudeCodeClient({
         model,
         env,
+        ...(settings.claudeCodeRetries === undefined
+          ? {}
+          : { invalidOutputRetries: settings.claudeCodeRetries }),
         onUsage: ({ inputTokens, outputTokens }) => {
           usage.addTokens(inputTokens, outputTokens);
           options.log?.(
@@ -206,6 +209,7 @@ function claudeCodeStageClients(
       }),
       {
         usage,
+        skipModelLimit: true,
         ...(options.now ? { now: options.now } : {}),
         ...(options.log ? { log: options.log } : {}),
       },
@@ -213,11 +217,12 @@ function claudeCodeStageClients(
     built.set(model, client);
     return client;
   };
+  const modelFor = (stage: LlmStage): string =>
+    settings.claudeCodeModels?.[stage] ?? CLAUDE_CODE_STAGE_MODELS[stage];
   const result: LlmStageClients = {
-    default: [clientFor(CLAUDE_CODE_STAGE_MODELS.write)],
+    default: [clientFor(modelFor("write"))],
     stages: {},
   };
-  for (const stage of LLM_STAGES)
-    result.stages[stage] = [clientFor(CLAUDE_CODE_STAGE_MODELS[stage])];
+  for (const stage of LLM_STAGES) result.stages[stage] = [clientFor(modelFor(stage))];
   return result;
 }
