@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { loadInboxCandidates } from "./candidates.js";
+import { loadInboxCandidates, loadVaultInboxCandidates } from "./candidates.js";
 import { addNotes, InboxStore, type BranchLike } from "./queue.js";
 
 async function storeWith(notes: Parameters<typeof addNotes>[1]) {
@@ -91,5 +91,96 @@ describe("loadInboxCandidates", () => {
     });
     expect(candidates).toHaveLength(1);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("loadVaultInboxCandidates", () => {
+  const BODY = "ひみつの本文はここ";
+
+  async function vaultWith(files: Record<string, string>) {
+    const dir = await mkdtemp(join(tmpdir(), "vf-vault-cand-"));
+    await mkdir(join(dir, "Inbox"));
+    for (const [name, text] of Object.entries(files)) {
+      await writeFile(join(dir, "Inbox", name), text);
+    }
+    return join(dir, "Inbox");
+  }
+
+  it("メモの題・本文は候補にも警告にも出さず、URL 先の公開の情報だけで候補を作る", async () => {
+    const dir = await vaultWith({
+      "a.md": `# ひみつの題\n${BODY}\nhttps://example.com/post\nhttps://gone.example/x\n`,
+      "b.md": `# 別の題\nhttps://github.com/Acme/Widget\n`,
+    });
+    const warn = vi.fn();
+    const fetch = fetchMock({
+      "https://example.com/post": () => new Response(HTML),
+      "https://api.github.com/repos/acme/widget": () =>
+        new Response(
+          JSON.stringify({
+            full_name: "Acme/Widget",
+            html_url: "https://github.com/Acme/Widget",
+            description: "小さな部品",
+          }),
+        ),
+    });
+    const inbox = await loadVaultInboxCandidates({
+      dir,
+      fetch,
+      maxCandidates: 10,
+      warn,
+    });
+    expect(inbox.candidates.map((c) => c.key)).toEqual([
+      "https://example.com/post",
+      "github:acme/widget",
+    ]);
+    const dumped = JSON.stringify(inbox.candidates) + JSON.stringify(warn.mock.calls);
+    expect(dumped).not.toContain(BODY);
+    expect(dumped).not.toContain("ひみつ");
+    expect(dumped).not.toContain("別の題");
+    expect(dumped).not.toContain("gone.example");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("1 件");
+  });
+
+  it("note を指定すると、そのメモの URL だけを候補にする", async () => {
+    const dir = await vaultWith({
+      "a.md": "# A\nhttps://example.com/post\n",
+      "b.md": "# B\nhttps://github.com/Acme/Widget\n",
+    });
+    const fetch = fetchMock({
+      "https://api.github.com/repos/acme/widget": () =>
+        new Response(
+          JSON.stringify({ full_name: "Acme/Widget", html_url: "https://github.com/Acme/Widget" }),
+        ),
+    });
+    const inbox = await loadVaultInboxCandidates({
+      dir,
+      note: "b.md",
+      fetch,
+      maxCandidates: 10,
+      warn: () => {},
+    });
+    expect(inbox.candidates.map((c) => c.key)).toEqual(["github:acme/widget"]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("指定のメモがないか URL がないときは、理由に題を入れずに失敗する", async () => {
+    const dir = await vaultWith({ "url なし.md": "# 題だけ\n本文\n" });
+    const options = { dir, fetch: fetchMock({}), maxCandidates: 10, warn: () => {} };
+    await expect(loadVaultInboxCandidates({ ...options, note: "url なし.md" })).rejects.toThrow(
+      "題材にできません",
+    );
+    await expect(loadVaultInboxCandidates({ ...options, note: "ない.md" })).rejects.toThrow(
+      "題材にできません",
+    );
+  });
+
+  it("vault は書き換えず、使った印の関数は何もしない", async () => {
+    const dir = await vaultWith({ "a.md": "# A\nhttps://example.com/post\n" });
+    const fetch = fetchMock({ "https://example.com/post": () => new Response(HTML) });
+    const inbox = await loadVaultInboxCandidates({ dir, fetch, maxCandidates: 10, warn: () => {} });
+    await expect(inbox.markUsed("https://example.com/post", "2026-12-05")).resolves.toBeUndefined();
+    const again = await loadVaultInboxCandidates({ dir, fetch, maxCandidates: 10, warn: () => {} });
+    expect(again.candidates).toHaveLength(1);
   });
 });

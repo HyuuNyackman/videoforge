@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { InboxQueue } from "../inbox/index.js";
+import { localInboxFromArgs } from "./inbox.js";
 import { main } from "./main.js";
 
 async function vault() {
@@ -93,5 +94,62 @@ describe("vf inbox push", () => {
       await main(["inbox", "push", "--vault", dir], { log: (m) => lines.push(m), env: {} }),
     ).toBe(1);
     expect(await main(["inbox", "push"], { log: (m) => lines.push(m), env: {} })).toBe(2);
+  });
+});
+
+describe("手元のメモ (--inbox-vault / --inbox-note)", () => {
+  const base = { command: "generate", vault: undefined, inbox: undefined, note: undefined };
+
+  it("指定がなければ何もしない", async () => {
+    expect(await localInboxFromArgs(base, {})).toBeUndefined();
+  });
+
+  it("vault があれば、Inbox の場所を返す (既定は Inbox)", async () => {
+    const dir = await vault();
+    expect(await localInboxFromArgs({ ...base, vault: dir }, {})).toEqual({
+      dir: join(dir, "Inbox"),
+    });
+    expect(await localInboxFromArgs({ ...base, vault: dir, note: "ダミー.md" }, {})).toEqual({
+      dir: join(dir, "Inbox"),
+      note: "ダミー.md",
+    });
+  });
+
+  it("GitHub Actions では、vault の指定を拒否する", async () => {
+    const dir = await vault();
+    await expect(
+      localInboxFromArgs({ ...base, vault: dir }, { GITHUB_ACTIONS: "true" }),
+    ).rejects.toThrow("GitHub Actions では使えません");
+  });
+
+  it("generate 以外と、vault のない --inbox-note・--inbox は拒否する", async () => {
+    const dir = await vault();
+    await expect(
+      localInboxFromArgs({ ...base, command: "publish", vault: dir }, {}),
+    ).rejects.toThrow("generate だけ");
+    await expect(localInboxFromArgs({ ...base, note: "x.md" }, {})).rejects.toThrow(
+      "--inbox-vault が要ります",
+    );
+    await expect(localInboxFromArgs({ ...base, inbox: "Inbox" }, {})).rejects.toThrow(
+      "--inbox-vault と一緒",
+    );
+  });
+
+  it("Inbox がなければ、場所を書いて失敗する", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "vf-novault-"));
+    await expect(localInboxFromArgs({ ...base, vault: dir }, {})).rejects.toThrow(
+      "Inbox のディレクトリが見つかりません",
+    );
+  });
+
+  it("main は CI で vault を使うと、段階を動かさずに 1 を返す", async () => {
+    const dir = await vault();
+    const lines: string[] = [];
+    const code = await main(["generate", "--run-id", "r1", "--inbox-vault", dir], {
+      log: (m) => lines.push(m),
+      env: { GITHUB_ACTIONS: "true" },
+    });
+    expect(code).toBe(1);
+    expect(lines.join("\n")).not.toMatch(/ひみつ|secret|ダミー/);
   });
 });

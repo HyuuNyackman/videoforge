@@ -44,7 +44,8 @@ export interface SelectResult {
   /** 重複の判定に使うキー。state の `selected` にはこれを書く */
   key: string;
   reason: string;
-  method: "llm" | "score";
+  /** "fixed" は、メモで題材を指定したとき (選ぶ段は動かさない) */
+  method: "llm" | "score" | "fixed";
 }
 
 export class NoCandidateError extends Error {
