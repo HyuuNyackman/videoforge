@@ -77,7 +77,7 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Spark",
         "lit": [],
@@ -88,7 +88,7 @@
         "lang": "bash",
         "lines": ["$ spark init", "$ spark run --fast", "# 一瞬で結果が出る"],
         "marks": [1],
-        "lineId": "s2-l1"
+        "lineIds": ["s2-l1"]
       },
       {
         "component": "stack",
@@ -107,15 +107,15 @@
           }
         ],
         "focus": 1,
-        "lineId": "s2-l2"
+        "lineIds": ["s2-l2"]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["巨大なファイルはメモリに注意", "手元で確かめる"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?"
       }

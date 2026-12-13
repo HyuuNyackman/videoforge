@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Docker VMM",
         "lit": [],
         "removed": [],
-        "caption": "Docker VMM が\n一般提供に",
-        "highlights": ["Docker VMM"]
+        "captions": [
+          {
+            "caption": "Docker VMM が\n一般提供に",
+            "highlights": ["Docker VMM"]
+          }
+        ]
       },
       {
-        "lineId": "pain-l1",
+        "lineIds": ["pain-l1"],
         "component": "beforeafter",
         "title": "動かす土台",
         "rows": [
@@ -106,11 +110,15 @@
             "after": "Docker VMM"
           }
         ],
-        "caption": "Docker VMM が\nこれに代わる",
-        "highlights": ["Docker VMM"]
+        "captions": [
+          {
+            "caption": "Docker VMM が\nこれに代わる",
+            "highlights": ["Docker VMM"]
+          }
+        ]
       },
       {
-        "lineId": "ben-l1",
+        "lineIds": ["ben-l1"],
         "component": "benefits",
         "benefits": [
           {
@@ -144,14 +152,22 @@
             "text": "どの環境でも同じ基盤"
           }
         ],
-        "caption": "コードの検索が\n約 7 倍速い",
-        "highlights": ["約 7 倍"]
+        "captions": [
+          {
+            "caption": "コードの検索が\n約 7 倍速い",
+            "highlights": ["約 7 倍"]
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "あなたの環境でも、試しますか?",
-        "caption": "Docker VMM を\n試してみる"
+        "captions": [
+          {
+            "caption": "Docker VMM を\n試してみる"
+          }
+        ]
       }
     ]
   },

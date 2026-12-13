@@ -77,7 +77,7 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Quark",
         "lit": [],
@@ -96,7 +96,7 @@
           }
         ],
         "unit": "件/秒",
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "better": "high"
       },
       {
@@ -119,15 +119,15 @@
             "after": "同じ"
           }
         ],
-        "lineId": "s2-l2"
+        "lineIds": ["s2-l2"]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["古い形式は変換", "先に写しを取る"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?"
       }

@@ -76,7 +76,7 @@ const ReviewOutput = z.object({ findings: z.array(Finding).max(30), script: z.un
 export async function generateStagedScript(options: GenerateScriptOptions): Promise<StagedScript> {
   const { topic, dictionary } = options;
   const log = options.log ?? (() => {});
-  const shorts = options.shorts ?? { targetMs: 30_000, charsPerSecond: 5 };
+  const shorts = options.shorts ?? { targetMs: 50_000, charsPerSecond: 5 };
   const dictionarySurfaces = dictionary.entries.map((entry) => entry.surface);
   const label = (client: LlmClient) => `${client.id}:${client.model}`;
   /** これまでの段階で失敗したモデル。後の段階では、順の最後に回す (呼び直しは、ほかが全部だめなときだけ) */

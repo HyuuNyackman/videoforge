@@ -93,7 +93,7 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "removed": [
           {
@@ -112,11 +112,15 @@
           }
         ],
         "title": "CrowdGPT",
-        "caption": "英字だけの題",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "英字だけの題",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "hook",
         "removed": [
           {
@@ -135,11 +139,15 @@
           }
         ],
         "title": "分散学習",
-        "caption": "日本語だけの題",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "日本語だけの題",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "hook",
         "removed": [
           {
@@ -158,15 +166,23 @@
           }
         ],
         "title": "AIの分散学習",
-        "caption": "混ざった題",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "混ざった題",
+            "highlights": []
+          }
+        ]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "題の位置を確かめます",
-        "caption": "題の位置\n確かめます",
-        "highlights": []
+        "captions": [
+          {
+            "caption": "題の位置\n確かめます",
+            "highlights": []
+          }
+        ]
       }
     ]
   },

@@ -77,7 +77,7 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Aster",
         "lit": [],
@@ -88,7 +88,7 @@
         "lang": "js",
         "lines": ["const { name } = user;", "print(name);  // 1 行で取り出す"],
         "marks": [0],
-        "lineId": "s2-l1"
+        "lineIds": ["s2-l1"]
       },
       {
         "component": "timeline",
@@ -106,15 +106,15 @@
             "label": "新版に入る"
           }
         ],
-        "lineId": "s2-l2"
+        "lineIds": ["s2-l2"]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["古い版では動かない", "版を確かめる"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?"
       }

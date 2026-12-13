@@ -38,7 +38,10 @@ export interface CheckProblem {
     | "points-heavy"
     | "counter-standalone"
     | "stack-misuse"
-    | "beforeafter-unbalanced";
+    | "beforeafter-unbalanced"
+    | "shorts-too-long"
+    | "scenes-count"
+    | "hook-announce-only";
   message: string;
   /** 問題のあるセリフの id */
   lineId?: string;
@@ -138,8 +141,8 @@ export function checkCopy(
     if (copied !== undefined) {
       problems.push({
         code: "copy-run",
-        lineId: scene.lineId,
-        message: `${scene.lineId}: コードの場面の行が、元の本文と同じです (「${copied}」)。説明のための短い例に変えてください`,
+        lineId: scene.lineIds[0]!,
+        message: `${scene.lineIds[0]}: コードの場面の行が、元の本文と同じです (「${copied}」)。説明のための短い例に変えてください`,
       });
     }
   }
@@ -383,7 +386,7 @@ export function checkScenes(script: Script): CheckProblem[] {
   if (counters.length > countersMax) {
     problems.push({
       code: "counter-standalone",
-      ...(counters[0] === undefined ? {} : { lineId: counters[0].lineId }),
+      ...(counters[0] === undefined ? {} : { lineId: counters[0].lineIds[0]! }),
       message: `数字 (counter) の場面が ${counters.length} 個あります (上限 ${countersMax} 個${hasBenefits ? "。メリット列挙があるので、数は項目の stat に入れます" : "。数が主役の題材のときだけ使います"})。数を含む利点は、メリット列挙の項目の数 (stat) にしてください`,
     });
   }
@@ -393,7 +396,7 @@ export function checkScenes(script: Script): CheckProblem[] {
   if (stacks.length > stacksMax) {
     problems.push({
       code: "stack-misuse",
-      ...(stacks[0] === undefined ? {} : { lineId: stacks[0].lineId }),
+      ...(stacks[0] === undefined ? {} : { lineId: stacks[0].lineIds[0]! }),
       message: `積み重ね (stack) の場面が ${stacks.length} 個あります (上限 ${stacksMax} 個。層が主題のときだけ使い、前と後で足りるときは使いません)。前と後・メリット列挙・仕組みに替えてください`,
     });
   }
@@ -404,10 +407,92 @@ export function checkScenes(script: Script): CheckProblem[] {
     if (bad !== undefined) {
       problems.push({
         code: "beforeafter-unbalanced",
-        lineId: scene.lineId,
-        message: `${scene.lineId}: 前と後の字数が離れています (「${bad.before}」と「${bad.after}」)。長いほうが短いほうの ${BEFORE_AFTER_RATIO_MAX} 倍以内 (差が ${BEFORE_AFTER_SLACK} 字以内でもよい) になるよう、長いほうを短く言い換えてください`,
+        lineId: scene.lineIds[0]!,
+        message: `${scene.lineIds[0]}: 前と後の字数が離れています (「${bad.before}」と「${bad.after}」)。長いほうが短いほうの ${BEFORE_AFTER_RATIO_MAX} 倍以内 (差が ${BEFORE_AFTER_SLACK} 字以内でもよい) になるよう、長いほうを短く言い換えてください`,
       });
     }
+  }
+  return problems;
+}
+
+/** Shorts の場面の数 (1 つの場面が 2〜4 文にまたがり、画面の切り替えを数秒ごとにしない) */
+export const SCENES_MIN = 4;
+export const SCENES_MAX = 6;
+
+/** Shorts で語るセリフ (つかみ・選んだ節・締め) を、語りの順に並べる */
+export function shortsLines(script: Script): { id: string; text: string }[] {
+  return [
+    script.shorts.hook,
+    ...script.sections
+      .filter((section) => script.shorts.sectionIds.includes(section.id))
+      .flatMap((section) => section.lines),
+    script.shorts.outro,
+  ];
+}
+
+/** 「何が起きたか」だけを言う語。つかみの 1 文目がこれだけで終わると、得られることが伝わらない */
+export const ANNOUNCE_TERMS = ["一般提供", "発表", "リリース", "公開", "登場", "提供開始"] as const;
+/** 得られること (楽になる・減る・できる) を言う語 */
+export const BENEFIT_TERMS = [
+  "で済",
+  "だけで",
+  "ずに",
+  "なくて",
+  "不要",
+  "楽",
+  "簡単",
+  "速く",
+  "早く",
+  "減",
+  "できる",
+  "できます",
+  "になる",
+  "なります",
+  "使える",
+  "使えます",
+  "1 つ",
+  "ひとつ",
+  "一つ",
+] as const;
+
+/** 文末から、最初の文 (。！？まで) を取り出す */
+function firstSentence(text: string): string {
+  const end = text.search(/[。！？!?]/u);
+  return (end < 0 ? text : text.slice(0, end)).normalize("NFKC");
+}
+
+/**
+ * Shorts の形の検査。
+ * - 語りの字数が上限 (1 分に収まる字数) を超えない (`limits.shortsMaxChars` があるとき)。
+ * - 場面は 4〜6 個 (場面があるとき)。
+ * - つかみの 1 文目が、「〜が一般提供に」のような出来事だけで終わらず、得られることを言う。
+ */
+export function checkShorts(script: Script, limits: TitleLimits): CheckProblem[] {
+  const problems: CheckProblem[] = [];
+  const chars = shortsLines(script).reduce((n, line) => n + [...line.text].length, 0);
+  if (limits.shortsMaxChars !== undefined && chars > limits.shortsMaxChars) {
+    problems.push({
+      code: "shorts-too-long",
+      message: `Shorts の語りが ${chars} 字で、上限 ${limits.shortsMaxChars} 字 (1 分に収まる長さ) を超えています。節のセリフを減らすか、短くしてください`,
+    });
+  }
+  const scenes = script.shorts.scenes;
+  if (scenes !== undefined && (scenes.length < SCENES_MIN || scenes.length > SCENES_MAX)) {
+    problems.push({
+      code: "scenes-count",
+      message: `Shorts の場面が ${scenes.length} 個です (${SCENES_MIN}〜${SCENES_MAX} 個にしてください)。1 つの場面を、続く 2〜4 文にまたがらせてください`,
+    });
+  }
+  const opening = firstSentence(script.shorts.hook.text);
+  if (
+    ANNOUNCE_TERMS.some((term) => opening.includes(term)) &&
+    !BENEFIT_TERMS.some((term) => opening.includes(term))
+  ) {
+    problems.push({
+      code: "hook-announce-only",
+      lineId: script.shorts.hook.id,
+      message: `${script.shorts.hook.id}: つかみの 1 文目が、出来事 (「一般提供」「発表」など) だけです。「〜で、〜が 1 つで済みます」のように、だれが・何が楽になるかを平易な言葉で言い切り、出来事は説明の文に回してください`,
+    });
   }
   return problems;
 }
@@ -444,6 +529,8 @@ export function topicMemo(topic: Topic): string {
 /** 題とサムネイルの文字の上限。設定 `script.thumbnailMaxChars` から渡す。 */
 export interface TitleLimits {
   thumbnailMaxChars: number;
+  /** Shorts で話す字数の上限 (つかみ・節のセリフ・締めの合計)。省くと見ない */
+  shortsMaxChars?: number;
 }
 
 export const DEFAULT_TITLE_LIMITS: TitleLimits = { thumbnailMaxChars: 18 };
@@ -499,6 +586,7 @@ export function checkScript(
     ...checkLoop(script),
     ...checkVoice(script),
     ...checkScenes(script),
+    ...checkShorts(script, limits),
     ...checkTitles(script, limits),
     ...copy.problems,
   ];

@@ -189,7 +189,7 @@ describe("コードの写しの検査", () => {
       ...script,
       shorts: {
         ...script.shorts,
-        scenes: [{ component: "snippet" as const, lineId: script.shorts.hook.id, lines }],
+        scenes: [{ component: "snippet" as const, lineIds: [script.shorts.hook.id], lines }],
       },
     };
   };

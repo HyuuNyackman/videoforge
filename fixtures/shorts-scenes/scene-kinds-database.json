@@ -77,16 +77,20 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "removed": [],
         "lit": [],
         "title": "MiniDB",
-        "caption": "サーバーなしで\nデータを扱う",
-        "highlights": ["サーバーなし"]
+        "captions": [
+          {
+            "caption": "サーバーなしで\nデータを扱う",
+            "highlights": ["サーバーなし"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l1",
+        "lineIds": ["s2-l1"],
         "component": "versus",
         "left": {
           "icon": "file",
@@ -121,11 +125,15 @@
             "right": "簡単"
           }
         ],
-        "caption": "導入は楽だが\n同時書込は少なめ",
-        "highlights": ["導入は楽"]
+        "captions": [
+          {
+            "caption": "導入は楽だが\n同時書込は少なめ",
+            "highlights": ["導入は楽"]
+          }
+        ]
       },
       {
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "component": "procedure",
         "stages": [
           {
@@ -149,20 +157,28 @@
             "label": "保存"
           }
         ],
-        "caption": "作って 入れて\n探して 書き戻す",
-        "highlights": ["書き戻す"]
+        "captions": [
+          {
+            "caption": "作って 入れて\n探して 書き戻す",
+            "highlights": ["書き戻す"]
+          }
+        ]
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["同時に書くとぶつかる", "バックアップを取る"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "あなたの用途に、合いますか?",
-        "caption": "用途に合いますか",
-        "highlights": ["合います"]
+        "captions": [
+          {
+            "caption": "用途に合いますか",
+            "highlights": ["合います"]
+          }
+        ]
       }
     ]
   },

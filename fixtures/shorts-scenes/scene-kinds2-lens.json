@@ -77,7 +77,7 @@
     },
     "scenes": [
       {
-        "lineId": "sh-hook",
+        "lineIds": ["sh-hook"],
         "component": "hook",
         "title": "Lens",
         "lit": [],
@@ -104,7 +104,7 @@
             "label": "共有"
           }
         ],
-        "lineId": "s2-l1"
+        "lineIds": ["s2-l1"]
       },
       {
         "component": "chart",
@@ -119,16 +119,16 @@
           }
         ],
         "unit": "ms",
-        "lineId": "s2-l2",
+        "lineIds": ["s2-l2"],
         "better": "low"
       },
       {
-        "lineId": "bd-l1",
+        "lineIds": ["bd-l1"],
         "component": "points",
         "items": ["閲覧の記録を読む", "許可の範囲を確かめる"]
       },
       {
-        "lineId": "sh-outro",
+        "lineIds": ["sh-outro"],
         "component": "outro",
         "question": "どうですか?"
       }
