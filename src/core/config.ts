@@ -184,6 +184,11 @@ export const Config = z.strictObject({
       thumbnailChars: z.number().int().positive().default(15),
       /** サムネイルの文字の上限 (字数)。台本の検査で、これを超えると作り直す */
       thumbnailMaxChars: z.number().int().positive().default(18),
+      /**
+       * 語れる材料 (説明・抜粋・リリースの注記・記事の本文・メモの本文) の合計の下限 (字数)。
+       * これより少ない題材は、LLM を呼ばずに台本の段で止める (中身のない台本になるため)。0 で検査しない。初めの値で、使いながら見直す。
+       */
+      minMaterialChars: z.number().int().nonnegative().default(1000),
     })
     .refine((script) => script.thumbnailChars <= script.thumbnailMaxChars, {
       message: "script.thumbnailChars は thumbnailMaxChars 以下にしてください",

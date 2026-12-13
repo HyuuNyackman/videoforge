@@ -25,7 +25,7 @@ async function setup() {
   await writeFile(join(runDir, "topic.json"), JSON.stringify(topic));
   const dictionaryPath = join(dir, "dict.json");
   await writeFile(dictionaryPath, JSON.stringify({ version: 1, entries: [] }));
-  const config = parseConfig({ sources: ["rss"] });
+  const config = parseConfig({ sources: ["rss"], script: { minMaterialChars: 0 } });
   return { runDir, dictionaryPath, config };
 }
 
@@ -84,8 +84,23 @@ describe("createScriptStage", () => {
     expect(await read("script.check.json")).toMatchObject({
       stageAttempts: { facts: 1, outline: 1, write: 1, review: 1 },
       attempts: 4,
-      promptVersion: "script-11",
+      promptVersion: "script-12",
     });
+  });
+
+  it("材料が少ない題材は、LLM を呼ばずに止める", async () => {
+    const { runDir, dictionaryPath } = await setup();
+    const config = parseConfig({ sources: ["rss"], script: { minMaterialChars: 100_000 } });
+    const client = stagedClient("gemini", happyReplies(topic.key));
+    const stage = createScriptStage({ env: {}, dictionaryPath, clients: [client] });
+    await expect(
+      runStages({
+        stages: [stage],
+        to: "script",
+        ctx: { runId: "r", runDir, config, dryRun: false, log: () => {} },
+      }),
+    ).rejects.toThrow("材料が少なすぎます");
+    expect(client.calls).toBe(0);
   });
 
   it("書いたモデルと、呼んだ回数、Claude のトークン数を manifest に残す", async () => {
